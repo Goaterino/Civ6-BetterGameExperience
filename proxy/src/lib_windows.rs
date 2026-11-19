@@ -263,6 +263,9 @@ pub(crate) fn read_config() {
         if let Some(v) = line.trim().strip_prefix("ui_bandeau=") {
             mods_ui::set_bandeau(v.trim() != "off");
         }
+        if let Some(v) = line.trim().strip_prefix("ui_luxes=") {
+            mods_ui::set_luxes(v.trim() != "off");
+        }
         if let Some(v) = line.trim().strip_prefix("ui_politiques=") {
             mods_ui::set_politiques(v.trim() != "off");
         }
@@ -344,6 +347,7 @@ const NOUVEAUTES_UI: &[(&str, fn())] = &[
     ("ui_routes", || mods_ui::set_routes(false)),
     ("ui_notifications", || mods_ui::set_notifications(false)),
     ("ui_bandeau", || mods_ui::set_bandeau(false)),
+    ("ui_luxes", || mods_ui::set_luxes(false)),
     ("ui_politiques", || mods_ui::set_politiques(false)),
     ("ui_rapports", || mods_ui::set_rapports(false)),
 ];
