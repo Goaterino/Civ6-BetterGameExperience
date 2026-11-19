@@ -264,7 +264,7 @@ pub(crate) fn read_config() {
             mods_ui::set_bandeau(v.trim() != "off");
         }
         if let Some(v) = line.trim().strip_prefix("ui_luxes=") {
-            mods_ui::set_luxes(v.trim() != "off");
+            mods_ui::set_luxes(v.trim() == "on");
         }
         if let Some(v) = line.trim().strip_prefix("ui_politiques=") {
             mods_ui::set_politiques(v.trim() != "off");
