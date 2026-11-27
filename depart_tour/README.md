@@ -323,6 +323,31 @@ comprise), ou si plus aucun humain n'a son tour actif. Une ligne locale prévien
 (`LOC_BGD_ACCORD_FIN_TOUR`) ; il propose au tour suivant. Les accords avec les IA ne changent pas.
 Test hors jeu : `lua proxy/tests/test_ui_accord_fin.lua`.
 
+**Minuteur écoulé sans fin de tour (rapport BGE-5CDE64).** Premier tour après le rechargement
+d'une sauvegarde de fin de T7 : le minuteur du joueur était écoulé, mais l'exe n'a pas fini son tour
+(aucun « Turn Timer Sending TurnComplete » au T8). Ses dons ont été refusés tout le tour.
+`UI.IsTurnTimerElapsed` (`1400f5860`) ne teste que le type de minuteur et le temps. La fin de tour
+automatique (`1400f7fb0` dans le projet `civ6exe1105`) passe d'abord une porte (`1400f5740`) :
+
+| condition | piloté par |
+|---|---|
+| minuteur différent de `TURNTIMER_NONE` | `TURN_TIMER_TYPE` local |
+| `+0xf` du gestionnaire du tour à 0 | levé au `TurnEnd` (`1400f62e0`), remis à 0 à l'activation du tour local qui suit un `PhaseBegin` (`1400f60e0` lève `+0x11`, `1400f6140` remet `+0x11` et `+0xf` à 0) |
+| `+0xe` à 0 | 1 à la mise en place du gestionnaire, à chaque chargement (`1400f53e0`, `mov dword [rcx+0xd],0x100`) ; 0 au premier `TurnEnd` (`mov word [rcx+0xe],0x100`) |
+| tour en cours différent de `GAME_START_TURN` | `GameConfiguration.GetStartTurn()` |
+
+Événements numérotés dans l'ordre de leurs noms (`TurnEnd` 5e, `PhaseBegin` 6e, comme
+`LocalPlayerTurnBegin` 8e et `PlayerTurnActivated` 15e). Au premier tour de la partie et au
+premier tour après un chargement, la porte est donc fermée : le minuteur écoulé ne finit pas le
+tour, la fin forcée par l'hôte non plus.
+
+Le proxy appelle cette porte (`Civ6RolloverProxy_FinAuto`, `depart.rs`) avec le gestionnaire vu
+par le détour du minuteur. Elle ne fait que lire, sur le fil principal comme la fin de tour
+automatique. Elle est retrouvée par signature, unique dans les exe .58 et .74 (DX11 et DX12). La garde ne
+retient plus l'accord pour « minuteur écoulé » quand la porte est fermée. Sans réponse (porte
+introuvable, gestionnaire pas encore vu), elle bloque comme avant. Le test « passage de tour »
+ne change pas.
+
 Pas de marge avant la fin du minuteur : les deux accords en cause sont partis après la fin du tour
 de leur expéditeur (son `PlayerTurnComplete` arrive avant eux chez l'hôte). Un accord envoyé
 pendant que l'on joue arrive avant notre `PlayerTurnComplete`, donc avant la fin du tour. Seul cas
@@ -404,7 +429,7 @@ fini ». Il ne garantit pas que l'action soit appliquée au même moment sur tou
 | [proxy/src/ui_depart.lua](../proxy/src/ui_depart.lua) | à la fin de `InGame.lua` : `CPL_SYNCTURN` coupé, protocole prêt / départ, fin envoyée par l'hôte |
 | [proxy/src/ui_depart_panneau.lua](../proxy/src/ui_depart_panneau.lua) | à la fin de `ActionPanel.lua` : pendant la retenue, `UI.IsProcessingMessages()` vrai par une table `UI` propre au contexte (bouton de fin de tour en attente : `OnRefresh` lit l'état réel de la simulation, et `EndTurnDirty` / `EndTurnBlockingChanged` arrivent avant `LocalPlayerTurnBegin`), `OnEndTurnBlockingChanged` rejoué au début du tour, jauge du minuteur figée ; journal `depart : panneau : …` |
 | [proxy/src/ui_depart_chat.lua](../proxy/src/ui_depart_chat.lua) | à la fin de `ChatPanel.lua` : signaux `.bgd_` cachés, lignes locales `BGE - …` |
-| [proxy/src/ui_accord_fin.lua](../proxy/src/ui_accord_fin.lua) | à la fin de `DiplomacyDealView.lua` : pas d'accord vers un humain une fois le minuteur écoulé ni pendant le passage de tour (voir plus haut) |
+| [proxy/src/ui_accord_fin.lua](../proxy/src/ui_accord_fin.lua) | à la fin de `DiplomacyDealView.lua` : pas d'accord vers un humain une fois le minuteur écoulé (fin de tour automatique de l'exe ouverte) ni pendant le passage de tour (voir plus haut) |
 | [proxy/src/fin_tour.rs](../proxy/src/fin_tour.rs) | correctif POL : après `EndTurn`, `DiplomacyAction`, `DiplomacyDeal` et `DiplomacySession` ne lancent plus la mise à jour qui démarre le tour suivant (voir plus haut) |
 | [startup_proxy/src/option_partie.lua](../startup_proxy/src/option_partie.lua) | à la fin de `SetupParameters.lua` : ligne `BGD_DEPART_SIMULTANE` insérée dans `Parameters` (approche n° 2) |
 

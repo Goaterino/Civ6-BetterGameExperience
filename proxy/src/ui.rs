@@ -1349,6 +1349,9 @@ unsafe fn patch_ui(l: *mut c_void, chunk: &str, src: &[u8], what: &mut Vec<Strin
         let fixed = match patch_accord_fin(fixed.as_deref().unwrap_or(src)) {
             Ok(text) => {
                 what.push("pas d'accord vers un humain pendant le passage de tour".into());
+                if !crate::depart::publier_accords(l) {
+                    log(&format!("ui : {chunk} : porte de la fin de tour automatique non posée, accords bloqués au minuteur écoulé seul"));
+                }
                 Some(text)
             }
             Err(e) => {

@@ -434,6 +434,11 @@ que dans les builds locaux : la release est compilée sans la feature `diag`
     table dont seule `SendWorkingDeal` change, le reste venant du jeu. Vers un humain, en
     multijoueur en réseau, l'accord ne part pas minuteur local écoulé (fin forcée comprise), ou
     quand plus aucun humain n'a son tour actif ; une ligne locale le dit au joueur.
+  - Le minuteur écoulé ne compte que si l'exe va vraiment finir le tour. Le proxy pose dans ce
+    contexte `Civ6RolloverProxy_FinAuto()` (`depart::publier_accords`). Elle appelle la porte de
+    la fin de tour automatique de l'exe (`PORTE_SIG`, `depart.rs`), fermée au premier tour d'une
+    partie et au premier tour après un chargement (rapport BGE-5CDE64). Sans réponse, la garde
+    bloque comme avant.
   - Toujours actif, sans réglage. Interface seule : rien ne part sur le réseau, il suffit que le
     joueur qui envoie l'accord ait le proxy.
   - Test hors jeu : `lua proxy/tests/test_ui_accord_fin.lua`.
