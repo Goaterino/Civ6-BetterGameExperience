@@ -20,7 +20,7 @@
 //! Les réglages de diagnostic `ui_journal`, `ui_mesure_epingles` et `ui_diag_accords` ne sont lus
 //! qu'avec la feature `diag` (builds locaux) : la release l'omet, ils y restent sur off. De même pour
 //! `unites_promises=on|count|off`, `visibilite_chargee`, `ecouteurs_charges`,
-//! `preferences_chargees` et `vision_guerre` (correctifs POL, toujours actifs en release, sans réglage joueur). Journal :
+//! `preferences_chargees`, `vision_guerre` et `progression_unites` (correctifs POL, toujours actifs en release, sans réglage joueur). Journal :
 //! `%LOCALAPPDATA%\Civ6RolloverProxy\RolloverProxy.log`, hors du dossier Logs du jeu.
 
 #![allow(non_snake_case)] // le nom de la DLL produite, BGD_GameCore_XP2.
@@ -53,6 +53,7 @@ mod pings;
 mod pol;
 mod ports;
 mod production_modifiers;
+mod progression_unites;
 mod relecture;
 mod rendements;
 mod rendements_empire;
@@ -316,6 +317,9 @@ pub(crate) fn read_config() {
             if let Some(v) = line.trim().strip_prefix("vision_guerre=") {
                 vision_guerre::set_enabled(v.trim() != "off");
             }
+            if let Some(v) = line.trim().strip_prefix("progression_unites=") {
+                progression_unites::set_enabled(v.trim() != "off");
+            }
         }
         if let Some(v) = line.trim().strip_prefix("relecture_fidele=") {
             relecture::set_enabled(v.trim() != "off");
@@ -400,6 +404,7 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, reserve
             spectateurs::on_proxy_unload();
             ports::on_proxy_unload();
             production_modifiers::on_proxy_unload();
+            progression_unites::on_proxy_unload();
             fin_tour::on_proxy_unload();
             drop_slot::on_proxy_unload();
             absent_reactivation::on_proxy_unload();

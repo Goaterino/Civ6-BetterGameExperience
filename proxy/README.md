@@ -673,6 +673,24 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   `ST_POL` est retiré.
 - **Tests.** `cargo test`, `check_hooks.py`.
 
+## Pas de progression négative après une amélioration d'unité (correctif POL)
+
+[src/progression_unites.rs](src/progression_unites.rs). Analyse :
+[modificateurs_production/README.md](../modificateurs_production/README.md#progression-négative-après-une-amélioration-dunité)
+(rapport BGE-FB6F10).
+
+- **Le défaut du jeu.** Quand l'unité en tête de file ne peut plus être formée, `180105850` la
+  remplace par son amélioration et lui transfère sa progression, puis soustrait le total au lieu de
+  l'ancienne progression (`180105d31`). L'ancienne unité garde moins la production du tour, visible
+  quand on la remet en file (Hetairoi à −183,7).
+- **Le détour.** À l'entrée de `180105850`, sous POL : une progression négative de l'unité de tête
+  est remise à 0 avant l'appel (réparation des parties en cours), et le reste laissé par une
+  conversion est remis à 0 après. La progression de la nouvelle unité reste celle du jeu.
+- **Correctif POL, sans réglage.** `progression_unites=on|off` dans les seuls builds de diagnostic.
+- **Garde-fou.** Le site et quatre instructions de la fonction doivent correspondre, sinon aucun
+  détour et `ST_POL` est retiré. Adresses identiques en 1.0.12.58 et 1.0.12.74.
+- **Tests.** `cargo test`, `check_hooks.py`.
+
 ## Départ et fin de tour simultanés (option de partie « No First/Last moves (BGE) »)
 
 [src/depart.rs](src/depart.rs), [src/ui_depart.lua](src/ui_depart.lua),

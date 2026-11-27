@@ -56,7 +56,7 @@ pub fn unsupported_game() -> Option<String> {
 static MOVED_BUILD: AtomicBool = AtomicBool::new(false);
 
 /// Every address the modules use, and where it is in the 1.0.12.74 build.
-const MOVED: [(u64, u64); 163] = [
+const MOVED: [(u64, u64); 168] = [
     (0x1_8003_514f, 0x1_8003_514f), (0x1_8003_53b8, 0x1_8003_53b8), (0x1_8003_58f2, 0x1_8003_58f2),
     (0x1_8003_66b0, 0x1_8003_66b0), (0x1_8003_72f0, 0x1_8003_72f0), (0x1_8003_7b50, 0x1_8003_7b50), (0x1_8003_83e0, 0x1_8003_83e0),
     (0x1_8003_9920, 0x1_8003_9920), (0x1_8004_1c30, 0x1_8004_1c30),
@@ -71,6 +71,8 @@ const MOVED: [(u64, u64); 163] = [
     (0x1_800c_4b40, 0x1_800c_4b40), (0x1_800c_6e90, 0x1_800c_6e90), (0x1_800f_d160, 0x1_800f_d160), (0x1_800f_d620, 0x1_800f_d620),
     (0x1_800f_e300, 0x1_800f_e300), (0x1_800f_e420, 0x1_800f_e420), (0x1_800f_e610, 0x1_800f_e610),
     (0x1_800f_e780, 0x1_800f_e780), (0x1_800f_e8b0, 0x1_800f_e8b0), (0x1_800f_e9b0, 0x1_800f_e9b0),
+    (0x1_8010_5850, 0x1_8010_5850), (0x1_8010_5ae1, 0x1_8010_5ae1), (0x1_8010_5b1b, 0x1_8010_5b1b),
+    (0x1_8010_5d17, 0x1_8010_5d17), (0x1_8010_5e58, 0x1_8010_5e58),
     (0x1_8010_f050, 0x1_8010_f050), (0x1_8013_2210, 0x1_8013_2210), (0x1_8015_6ae0, 0x1_8015_6ad0),
     (0x1_8015_8af0, 0x1_8015_8ae0), (0x1_8015_a2b0, 0x1_8015_a2a0), (0x1_8016_4d60, 0x1_8016_4d50),
     (0x1_8016_9dc0, 0x1_8016_9db0), (0x1_8016_a000, 0x1_8016_9ff0), (0x1_8016_b840, 0x1_8016_b830),
@@ -167,6 +169,12 @@ fn moved(addr: u64) -> u64 {
         Err(0) => addr,
         Err(i) => addr.wrapping_add(MOVED[i - 1].1.wrapping_sub(MOVED[i - 1].0)),
     }
+}
+
+/// Where a 2026-11-02 address is in the 1.0.12.74 build, for the tests that read its GameCore file.
+#[cfg(test)]
+pub fn moved_for_tests(addr: u64) -> u64 {
+    moved(addr)
 }
 
 /// Offset from the module base of a 2026-11-02 address, in the build that is loaded.

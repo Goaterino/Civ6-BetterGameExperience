@@ -77,6 +77,7 @@ pub(crate) fn real_module() -> usize {
         crate::relecture::on_gamecore_loaded(h);
         crate::ports::on_gamecore_loaded(h);
         crate::production_modifiers::on_gamecore_loaded(h);
+        crate::progression_unites::on_gamecore_loaded(h);
         crate::fin_tour::on_gamecore_loaded(h);
         crate::drop_slot::on_gamecore_loaded(h);
         crate::absent_reactivation::on_gamecore_loaded(h);
