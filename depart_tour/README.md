@@ -450,6 +450,13 @@ Choix faits à l'implémentation :
   retenus jusqu'au délai de sécurité (partie de test avec BSM, hôte spectateur).
 - **Délais** : l'hôte part sans les retardataires après 60 s et les nomme (ligne locale) ; sans
   départ reçu, le proxy lève l'attente au premier ordre tenté après 120 s.
+- **Signal perdu** : un client encore retenu renvoie `.bgd_pret` toutes les 10 s. Un hôte déjà
+  parti répond par un nouveau `.bgd_depart`, ce qui couvre aussi un départ perdu. Si une machine
+  est retenue depuis 10 s sans avoir encore envoyé son signal, elle journalise pourquoi (écran de
+  chargement encore ouvert, relais en reconnexion) : BGE-C7965F, client resté muet après un remap
+  de MPH, dont le journal manquait. Une machine en ligne où le départ simultané ne s'active pas
+  journalise aussi pourquoi, une fois, au premier début de tour : option cochée ou non, état du
+  proxy (`available`, `timer`, `publish`, ou `absent`).
 - **`CivicsCommand`** (choix de recherche ou de dogme) passe : son ordre n'a pas d'enjeu.
 - **Annonce** : au chargement, l'hôte écrit dans le chat, pour tous, si le départ simultané est
   actif, ou pourquoi il ne l'est pas.

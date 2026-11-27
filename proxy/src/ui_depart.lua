@@ -28,6 +28,9 @@
 --    - A client whose ready signal gets no start from the host within SANS_HOTE seconds starts by
 --      itself and says so; on the following turns it waits SANS_HOTE_SUITE seconds only, until the
 --      host gives a start again.
+--    - A client still held sends its ready signal again every RENVOI seconds, in case it or the
+--      host's start got lost: a host that already started answers with the start again. A hold
+--      with no ready signal sent after BLOQUE seconds logs why (loading screen, re-link).
 --    Les signaux passent par le chat, en message privé, et ChatPanel.lua les cache
 --    (ui_depart_chat.lua). Le proxy lève lui-même l'attente au bout de 120 s.
 -- 3. Même option, mêmes conditions, et minuteur de l'exe détourné : quand le
@@ -49,6 +52,8 @@ local BGD_DepartOk, BGD_DepartErr = pcall(function()
 	local DELAI_HOTE = 60;
 	local SANS_HOTE = 75;        -- client: seconds without the host's start (the host waits DELAI_HOTE at most)
 	local SANS_HOTE_SUITE = 5;   -- the same on later turns, while the host stays silent
+	local RENVOI = 10;           -- client: ready signal sent again every RENVOI s until the start arrives
+	local BLOQUE = 10;           -- seconds held without a ready signal sent before the reason is logged
 
 	local function J(texte)
 		if Civ6RolloverProxy_DepartJournal ~= nil then
@@ -109,6 +114,23 @@ local BGD_DepartOk, BGD_DepartErr = pcall(function()
 			D.actif = Reseau() and OptionCochee() and Dispo();
 		end
 		return D.actif;
+	end
+
+	-- Online game where the start is not held at a turn start: why, once (BGE-C7965F left no trace).
+	local function NoterInactif(tour)
+		if D.actif or D.inactifVu or not Reseau() then
+			return;
+		end
+		D.inactifVu = true;
+		local dispo, minuteur, publication;
+		if Civ6RolloverProxy_DepartDispo ~= nil then
+			dispo, minuteur, publication = Civ6RolloverProxy_DepartDispo();
+		end
+		J("turn " .. tostring(tour) .. ": simultaneous start inactive (option "
+			.. (OptionCochee() and "checked" or "unchecked") .. ", proxy "
+			.. (Civ6RolloverProxy_DepartDispo == nil and "absent"
+				or ("available " .. tostring(dispo) .. ", timer " .. tostring(minuteur)
+					.. ", publish " .. tostring(publication))) .. ")");
 	end
 
 	-- Le début du tour peut-il être retenu avant l'interface (publication des événements détournée) ?
@@ -206,6 +228,10 @@ local BGD_DepartOk, BGD_DepartErr = pcall(function()
 	D.ignores = {};       -- host: players no longer waited for (never ready)
 	D.pretA = nil;        -- client: os.clock() when its ready signal left
 	D.hoteMuet = false;   -- client: the host gave no start for the last turn held
+	D.renvoiA = nil;      -- client: os.clock() of the last ready signal sent
+	D.attenteA = nil;     -- os.clock() when the hold of D.tour started here
+	D.bloqueVu = false;   -- reason of a ready signal not sent already logged for D.tour
+	D.inactifVu = false;  -- reason of an inactive simultaneous start already logged
 	local MANQUES_MAX = 2;
 
 	local Partir, Evaluer, SurRetenue, EnvoyerPret;
@@ -268,6 +294,23 @@ local BGD_DepartOk, BGD_DepartErr = pcall(function()
 		local ok, err = pcall(function()
 			if D.relink and not D.pret then
 				EnvoyerPret();
+			end
+			-- Held with no ready signal sent yet: say why once, the start will come from the host's
+			-- delay (BGE-C7965F: a client never sent it after a remap, its log is missing).
+			if D.attente and not D.pret and not D.bloqueVu and D.attenteA ~= nil
+				and os.clock() - D.attenteA >= BLOQUE then
+				D.bloqueVu = true;
+				J("turn " .. D.tour .. ": ready not sent after " .. BLOQUE .. " s (loading screen "
+					.. (D.chargement and "open" or "closed") .. ", re-link " .. (D.relink and "held" or "no")
+					.. ", to send at next publish " .. (D.aEnvoyer and "yes" or "no") .. ")");
+			end
+			-- Client: the ready signal or the host's start may get lost. The signal goes again every
+			-- RENVOI s; a host that already started answers it with the start again.
+			if D.attente and D.pret and not Network.IsGameHost() and D.recu < D.tour
+				and D.renvoiA ~= nil and os.clock() - D.renvoiA >= RENVOI then
+				D.renvoiA = os.clock();
+				Envoyer(PRET .. D.tour, Network.GetGameHostPlayerID());
+				J("turn " .. D.tour .. ": ready sent again, no start yet");
 			end
 			if D.attente and Civ6RolloverProxy_DepartEtat ~= nil then
 				local enAttente, rejets = Civ6RolloverProxy_DepartEtat();
@@ -385,6 +428,7 @@ local BGD_DepartOk, BGD_DepartErr = pcall(function()
 			Evaluer(D.tour);
 		else
 			D.pretA = os.clock();
+			D.renvoiA = D.pretA;
 			Envoyer(PRET .. D.tour, Network.GetGameHostPlayerID());
 		end
 		J("prêt pour le tour " .. D.tour);
@@ -392,6 +436,7 @@ local BGD_DepartOk, BGD_DepartErr = pcall(function()
 
 	local function Entrer(tour)
 		if D.tour == tour or not Actif() or Spectateur(Moi()) then
+			NoterInactif(tour);
 			return;
 		end
 		D.tour = tour;
@@ -399,6 +444,8 @@ local BGD_DepartOk, BGD_DepartErr = pcall(function()
 		D.relink = false;
 		D.pretDepuis = nil;
 		D.avisRejets = 0;
+		D.attenteA = os.clock();
+		D.bloqueVu = false;
 		if D.recu >= tour or D.parti >= tour then
 			return;  -- départ déjà donné (reconnexion après le départ, ou retard rattrapé)
 		end
@@ -425,6 +472,7 @@ local BGD_DepartOk, BGD_DepartErr = pcall(function()
 	SurRetenue = function()
 		local tour = Game.GetCurrentGameTurn();
 		if D.recu >= tour or D.parti >= tour or not Actif() then
+			NoterInactif(tour);
 			Civ6RolloverProxy_DepartPartir((Actif() and "start already given, turn " or "simultaneous start inactive, turn ") .. tour);
 			return;
 		end
@@ -433,6 +481,8 @@ local BGD_DepartOk, BGD_DepartErr = pcall(function()
 			D.pret = false;
 			D.pretDepuis = nil;
 			D.avisRejets = 0;
+			D.attenteA = os.clock();
+			D.bloqueVu = false;
 		end
 		D.attente = true;
 		D.aEnvoyer = false;

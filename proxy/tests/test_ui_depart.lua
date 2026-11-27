@@ -686,6 +686,87 @@ do
 end
 
 do
+	-- A lost signal: the client sends its ready signal again every 10 s until the start arrives; a
+	-- host that already started answers with the start again (lost start).
+	local G = NewGame({ option = true, players = {
+		[0] = { version = V, connecte = true }, [1] = { version = V, connecte = true },
+	} });
+	local h, a = G.machines[0], G.machines[1];
+	for _, m in pairs(G.machines) do m.Charger(); end
+	G.sent = {};
+	G.tour = 11;
+	h.Debut(); h.Publie();
+	-- Ready signal lost on the way.
+	G.players[0].connecte = false;
+	a.Debut(); a.Publie();
+	G.players[0].connecte = true;
+	Check("lost ready: host still waiting", h.natives.attente and a.natives.attente);
+	G.clock = 9; a.Tic(1);
+	Check("lost ready: nothing sent again before 10 s", #G.sent == 1);
+	G.clock = 10; a.Tic(1);
+	Check("lost ready: sent again at 10 s, both start", #G.sent == 3 and G.sent[2].text == ".bgd_pret 11"
+		and G.sent[3].text == ".bgd_depart 11" and not h.natives.attente and not a.natives.attente);
+	G.clock = 30; a.Tic(1);
+	Check("lost ready: nothing more once started", #G.sent == 3);
+
+	-- The host's start lost: the next ready signal gets it again.
+	G.sent = {};
+	G.tour = 12;
+	a.Debut(); a.Publie();
+	G.players[1].connecte = false;
+	h.Debut(); h.Publie();
+	G.players[1].connecte = true;
+	Check("lost start: host started, client still held", not h.natives.attente and a.natives.attente);
+	G.clock = 40; a.Tic(1);
+	Check("lost start: ready sent again, start sent again", G.sent[#G.sent].text == ".bgd_depart 12" and not a.natives.attente);
+	Check("lost start: host started once", h.natives.partir == 2);
+end
+
+do
+	-- Held with no ready signal sent (loading screen never closed): the reason is logged once.
+	local G = NewGame({ option = true, players = {
+		[0] = { version = V, connecte = true }, [1] = { version = V, connecte = true },
+	} });
+	local a = G.machines[1];
+	G.tour = 11;
+	a.Debut(); a.Publie();
+	G.clock = 11; a.Tic(1);
+	G.clock = 12; a.Tic(1);
+	local n = 0;
+	for _, t in ipairs(a.journal) do
+		if t:find("ready not sent after 10 s %(loading screen open") then n = n + 1; end
+	end
+	Check("ready not sent: reason logged once", n == 1 and #G.sent == 0);
+end
+
+do
+	-- Simultaneous start inactive on a player: the reason is logged once, nothing is held or sent.
+	local function Inactif(opts, motif)
+		opts.players = { [0] = { version = V, connecte = true }, [1] = { version = V, connecte = true } };
+		local G = NewGame(opts);
+		local a = G.machines[1];
+		a.Charger();
+		for tour = 11, 12 do G.tour = tour; a.Debut(); a.Publie(); end
+		local n, ok = 0, false;
+		for _, t in ipairs(a.journal) do
+			if t:find("simultaneous start inactive %(") then
+				n = n + 1;
+				ok = t:find(motif, 1, true) ~= nil;
+			end
+		end
+		return n == 1 and ok and not a.natives.attente and #G.sent == 0;
+	end
+	Check("inactive: proxy unavailable logged once", Inactif({ option = true, dispo = false }, "option checked, proxy available 0"));
+	Check("inactive: option unchecked logged once", Inactif({ option = false }, "option unchecked"));
+	local G = NewGame({ option = true, players = { [0] = { version = V, connecte = true }, [1] = { version = V, connecte = true } } });
+	local a = G.machines[1];
+	a.Charger(); G.tour = 11; a.Debut(); a.Publie();
+	local vu = false;
+	for _, t in ipairs(a.journal) do vu = vu or t:find("simultaneous start inactive", 1, true) ~= nil; end
+	Check("active: nothing logged as inactive", not vu);
+end
+
+do
 	-- ChatPanel.lua suivi de ui_depart_chat.lua : signaux cachés, sauf réglage ; lignes locales.
 	local CHAT = ReadFile(dir .. "/../../textes/bgd_textes.lua") .. ReadFile(dir .. "/../../textes/bgd_texte.lua") .. ReadFile(dir .. "/../src/ui_depart_chat.lua");
 	local function Panel(signaux)
