@@ -252,6 +252,15 @@ alors d'une machine à l'autre.
 5. À chaque reconnexion, toutes les machines font `SetTurnTimerType("TURNTIMER_NONE")` et
    `BroadcastGameConfig`.
 
+6. **Restitution par ajout.** `RestoreUnits` ajoute les PM notés à ceux des unités. Si un début de
+   tour les a remis à neuf entre le départ et le retour, les unités ont leur maximum plus la valeur
+   notée (4 PM pour un colon au T1, rapports BGE-804165 et BGE-407E6F du 2026-11-27 : départ
+   pendant le chargement, sorti de la file avant le premier `GameUpdate` du T1).
+
+Depuis le 2026-11-27, quand le slot d'un joueur parti reste humain (POL), le proxy neutralise
+`OnDrop` et `RestoreUnits` : voir [proxy/README.md](../../proxy/README.md), section « Mouvements
+des absents laissés au jeu ». Sans POL, tout ce qui précède vaut toujours.
+
 Réserve : les mouvements sont remis à neuf au début de chaque tour. Cette divergence seule devrait se
 résorber au tour suivant. Elle suffit à expliquer une désynchro au retour, pas forcément une boucle.
 La boucle demande un état qui ne se recalcule pas. Candidats :

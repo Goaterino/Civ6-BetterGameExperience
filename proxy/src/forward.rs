@@ -70,6 +70,7 @@ pub(crate) fn real_module() -> usize {
         // Avant `ui` : l'accroche Lua n'est posée que si une fonctionnalité en a besoin.
         crate::spectateurs::on_gamecore_loaded(h);
         crate::congres::on_gamecore_loaded(h);
+        crate::drop_slot::on_gamecore_loaded(h);
         crate::ui::on_gamecore_loaded();
         crate::citoyens::on_gamecore_loaded(h);
         crate::unites_promises::on_gamecore_loaded(h);
@@ -79,7 +80,6 @@ pub(crate) fn real_module() -> usize {
         crate::production_modifiers::on_gamecore_loaded(h);
         crate::progression_unites::on_gamecore_loaded(h);
         crate::fin_tour::on_gamecore_loaded(h);
-        crate::drop_slot::on_gamecore_loaded(h);
         crate::absent_reactivation::on_gamecore_loaded(h);
         crate::empilement::on_gamecore_loaded(h);
         crate::vision_guerre::on_gamecore_loaded(h);

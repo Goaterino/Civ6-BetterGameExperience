@@ -82,6 +82,8 @@ const ATTENTE_BLOCK: &str = concat!(include_str!("../../textes/bgd_textes.lua"),
 const ATTENTE_XML: &str = include_str!("ui_congres_attente.xml");
 const INTRO_BLOCK: &str = include_str!("ui_congres_intro.lua");
 const PAUSE_BLOCK: &str = include_str!("ui_pause.lua");
+const MPH_PM_BLOCK: &str = include_str!("ui_mph_pm.lua");
+const MPH_PM_DONE: &str = "mouvements des absents laissés au jeu quand leur slot reste humain (POL)";
 const DIAG_ACCORDS_BLOCK: &str = include_str!("ui_diag_accords.lua");
 const ACCORD_OR_BLOCK: &str = include_str!("ui_accord_or.lua");
 /// Block of the `ui_accord_quantites` setting (DiplomacyDealView.lua). It shows no text.
@@ -211,6 +213,8 @@ fn active() -> bool {
         || crate::rendements_empire::enabled()
         || crate::mods_ui::any()
         || crate::spectateurs::poses()
+        // MP_helper.lua de MPH : la même décision chez tous les joueurs (ui_mph_pm.lua).
+        || crate::drop_slot::pose()
         || crate::depart::interface_requise()
 }
 
@@ -832,6 +836,45 @@ unsafe fn publish_revote(l: *mut c_void) {
     }
 }
 
+/// `Civ6RolloverProxy_SlotGarde()` → 1 si le slot d'un joueur parti reste humain
+/// (`drop_slot::garde` : détours posés, correctifs POL actifs), sinon 0. Relu à chaque départ.
+const SLOT_GARDE_NAME: &[u8] = b"Civ6RolloverProxy_SlotGarde\0";
+
+unsafe extern "C-unwind" fn lua_slot_garde(l: *mut c_void) -> i32 {
+    if let Some(h) = hks() {
+        (h.push_number)(l, if crate::drop_slot::garde() { 1.0 } else { 0.0 });
+        return 1;
+    }
+    0
+}
+
+unsafe extern "C-unwind" fn install_slot_garde(l: *mut c_void) -> i32 {
+    if let Some(h) = hks() {
+        (h.push_closure)(l, lua_slot_garde, 0, SLOT_GARDE_NAME.as_ptr() as *const c_char, 0);
+        (h.set_field)(l, LUA_GLOBALSINDEX, SLOT_GARDE_NAME.as_ptr() as *const c_char);
+    }
+    0
+}
+
+/// Pose `Civ6RolloverProxy_SlotGarde` dans la table globale de MP_helper.lua. Absente, MPH
+/// immobilise et rend les unités comme avant : faux. Vrai si elle est posée.
+unsafe fn publish_slot_garde(l: *mut c_void) -> bool {
+    let r = match hks() {
+        Some(h) => {
+            let r = (h.cpcall)(l, install_slot_garde, std::ptr::null_mut());
+            if r != 0 {
+                (h.set_top)(l, -2);
+            }
+            r
+        }
+        None => -1,
+    };
+    if r != 0 {
+        log(&format!("ui : Civ6RolloverProxy_SlotGarde non posée ({r}), mouvements des absents laissés à MPH"));
+    }
+    r == 0
+}
+
 /// Le script suivi du bloc d'optimisation (`opti`), puis du bloc de mesure (`mesure`), chacun
 /// précédé de son contexte (`EpinglesOpti_Ctx`, `MesureEpingles_Ctx`). La mesure vient en dernier :
 /// elle enveloppe les fonctions déjà optimisées. Octets laissés tels quels : les fichiers du jeu ne
@@ -1100,6 +1143,31 @@ pub fn patch_pause(src: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// data/MP_helper.lua de Multiplayer Helper (script de gameplay) suivi de `ui_mph_pm.lua` : quand
+/// le slot d'un joueur parti reste humain (POL), OnDrop n'immobilise plus ses unités et OnConnect ne
+/// leur ajoute plus rien. Correctif de bug, sans réglage (BGE-804165, BGE-407E6F).
+pub fn patch_mph_pm(src: &[u8]) -> Result<Vec<u8>, String> {
+    let has = |pat: &str| src.windows(pat.len()).any(|w| w == pat.as_bytes());
+    if has("Civ6RolloverProxy (src/ui_mph_pm.lua)") {
+        return Err("déjà corrigé".into());
+    }
+    for pat in [
+        "CPL Helper Gameplay Script",
+        "function OnDrop(",
+        "function OnConnect(",
+        "LuaEvents.UICPLPlayerDrop.Add( OnDrop )",
+        "LuaEvents.UICPLPlayerConnect.Add( OnConnect )",
+    ] {
+        if !has(pat) {
+            return Err(format!("{pat} introuvable"));
+        }
+    }
+    let mut out = src.to_vec();
+    out.extend_from_slice(b"\r\n");
+    out.extend_from_slice(MPH_PM_BLOCK.as_bytes());
+    Ok(out)
+}
+
 /// WorldCongress.lua (script de gameplay) précédé de `ui_congres_cibles.lua` : les cibles
 /// « joueur » des résolutions tirées de `BGD_MajorsCibles()`, sans les spectateurs, et la liste des
 /// luxes recalculée à chaque session (`BGD_LuxesARecalculer()`).
@@ -1275,6 +1343,19 @@ unsafe fn patch_ui(l: *mut c_void, chunk: &str, src: &[u8], what: &mut Vec<Strin
                 what.push("bouton de retour au vote".into());
                 Some(text)
             }
+            Err(e) => {
+                log(&format!("ui : {chunk} laissé tel quel : {e}"));
+                None
+            }
+        };
+    }
+    if crate::drop_slot::pose() && is_file(chunk, "MP_helper.lua") {
+        return match patch_mph_pm(src) {
+            Ok(text) if publish_slot_garde(l) => {
+                what.push(MPH_PM_DONE.into());
+                Some(text)
+            }
+            Ok(_) => None,
             Err(e) => {
                 log(&format!("ui : {chunk} laissé tel quel : {e}"));
                 None
@@ -2124,6 +2205,16 @@ mod tests {
             assert!(patch_pause(&new).is_err(), "pas deux fois");
         }
         assert!(patch_pause(b"function Autre() end").is_err());
+    }
+
+    #[test]
+    fn mph_sans_immobilisation_des_absents_sous_pol() {
+        let Some(src) = read(format!(r"{MPH}\data\MP_helper.lua")) else { return };
+        let new = patch_mph_pm(&src).unwrap();
+        assert!(new.starts_with(&src) && new.ends_with(MPH_PM_BLOCK.as_bytes()));
+        assert!(patch_mph_pm(&new).is_err(), "pas deux fois");
+        assert!(patch_mph_pm(b"function OnDrop(playerID) end").is_err(), "pas le script de MPH");
+        assert!(is_file(r"C:\x\3307282026\data\MP_helper.lua", "MP_helper.lua"));
     }
 
     #[test]
