@@ -4,8 +4,8 @@
 --    HavokScript retirées) et appelle bien DealManager.SendWorkingDeal.
 -- 2. Dans un environnement simulé : un accord vers un humain part en cours de tour, ne part pas
 --    jusqu'à la dernière seconde, ne part pas minuteur écoulé ou passage de tour commencé, et le
---    joueur est prévenu. Vers une IA, ou hors multijoueur en réseau, tout part. Le reste de DealManager
---    est celui du jeu.
+--    joueur est prévenu. Minuteur écoulé mais fin de tour automatique de l'exe fermée : part. Vers
+--    une IA, ou hors multijoueur en réseau, tout part. Le reste de DealManager est celui du jeu.
 
 local dir = arg[0]:match("^(.*)[/\\]") or ".";
 local function ReadFile(path)
@@ -111,6 +111,29 @@ Check(#env.sent == 3, "plus aucun humain actif (passage de tour) : retenu");
 env.actifs[1] = true;
 env.DealManager.SendWorkingDeal(2, 0, 1);
 Check(#env.sent == 4, "l'autre joue encore, minuteur pas écoulé : part");
+
+-- Porte de la fin de tour automatique de l'exe (Civ6RolloverProxy_FinAuto, BGE-5CDE64).
+env.actifs[0] = true;
+env.elapsed = true;
+env.Civ6RolloverProxy_FinAuto = function() return 0; end;
+env.DealManager.SendWorkingDeal(1, 0, 1);
+Check(#env.sent == 5, "minuteur écoulé, fin de tour automatique fermée (1er tour après chargement) : part");
+env.Civ6RolloverProxy_FinAuto = function() return 1; end;
+env.DealManager.SendWorkingDeal(1, 0, 1);
+Check(#env.sent == 5, "minuteur écoulé, fin de tour automatique ouverte : retenu");
+env.Civ6RolloverProxy_FinAuto = function() end;
+env.DealManager.SendWorkingDeal(1, 0, 1);
+Check(#env.sent == 5, "minuteur écoulé, porte inconnue : retenu comme avant");
+env.Civ6RolloverProxy_FinAuto = function() error("x"); end;
+env.DealManager.SendWorkingDeal(1, 0, 1);
+Check(#env.sent == 5, "minuteur écoulé, porte en erreur : retenu comme avant");
+env.Civ6RolloverProxy_FinAuto = function() return 0; end;
+env.actifs[0], env.actifs[1] = false, false;
+env.DealManager.SendWorkingDeal(1, 0, 1);
+Check(#env.sent == 5, "fin de tour automatique fermée mais passage de tour : retenu");
+env.Civ6RolloverProxy_FinAuto = nil;
+env.actifs[0], env.actifs[1] = true, true;
+env.elapsed = false;
 
 local solo = NewEnv({ reseau = false });
 solo.elapsed = true;

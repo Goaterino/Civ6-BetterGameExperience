@@ -46,6 +46,23 @@ const MINUTEUR_SIG: &[Option<u8>] = &sig(&[
     "75", "1c", "48", "8b", "5e", "18", "e8",
 ]);
 const MINUTEUR_PROLOGUE: usize = 15;
+/// Porte de la fin de tour automatique, `1400f5740` dans le projet Ghidra (civ6exe1105) : la fin
+/// de tour que l'exe envoie quand le minuteur est écoulé (`1400f7fb0`, « Turn Timer Sending
+/// TurnComplete ») ne part que si elle rend 1. Elle reçoit le gestionnaire du tour, le même `this`
+/// que la pause du minuteur, et ne fait que lire : minuteur différent de `TURNTIMER_NONE`, drapeaux
+/// `+0xf` et `+0xe` à 0, tour en cours différent de `GAME_START_TURN`. `+0xe` vaut 1 à la mise en
+/// place du gestionnaire (chaque chargement, `1400f53e0`) jusqu'au premier `TurnEnd` (`1400f62e0`),
+/// qui lève `+0xf` jusqu'à l'activation du tour local suivante (`1400f6140`). Au premier tour d'une
+/// partie et au premier tour après un chargement, le minuteur écoulé ne finit donc pas le tour
+/// (`UI.IsTurnTimerElapsed` ne teste que le type et le temps). Rapport BGE-5CDE64. Unique dans les
+/// exe .58 et .74, DX11 et DX12.
+const PORTE_SIG: &[Option<u8>] = &sig(&[
+    "48", "89", "5c", "24", "08", "48", "89", "74", "24", "10", "57", "48", "83", "ec", "20", "48", "8b", "f9", "e8", "?", "?", "?",
+    "?", "48", "8b", "c8", "48", "8b", "f0", "e8", "?", "?", "?", "?", "3d", "ab", "6d", "19", "a5", "74", "5f", "48", "8b", "8f",
+    "50", "04", "00", "00", "48", "8b", "11", "ff", "92", "98", "00", "00", "00", "80", "7f", "0f", "00", "48", "8b", "d8", "75",
+    "38", "80", "7f", "0e", "00", "75", "32", "48", "8b", "00", "48", "8b", "cb", "ff", "50", "58", "48", "8b", "ce", "8b", "f8",
+    "e8", "?", "?", "?", "?", "3b", "f8", "74", "1b",
+]);
 /// Chronos : (départ QPC, cumul en secondes f64, en marche u8).
 const CHRONOS: [(usize, usize, usize); 2] = [(0x18, 0x20, 0x28), (0x30, 0x38, 0x40)];
 
@@ -170,6 +187,8 @@ static MINUTEUR_SITE: AtomicUsize = AtomicUsize::new(0);
 static MINUTEUR_TRAMP: AtomicUsize = AtomicUsize::new(0);
 /// Gestionnaire du tour, vu au dernier appel de la pause (`this`).
 static MINUTEUR_THIS: AtomicUsize = AtomicUsize::new(0);
+/// Porte de la fin de tour automatique (`PORTE_SIG`), 0 si introuvable.
+static PORTE: AtomicUsize = AtomicUsize::new(0);
 
 static PUBLIER_SITE: AtomicUsize = AtomicUsize::new(0);
 static PUBLIER_TRAMP: AtomicUsize = AtomicUsize::new(0);
@@ -648,6 +667,32 @@ unsafe extern "C-unwind" fn lua_fin_lever(_l: *mut c_void) -> i32 {
     0
 }
 
+/// La fin de tour automatique de l'exe partirait-elle si le minuteur était écoulé ? `None` tant que
+/// le gestionnaire du tour n'a pas été vu ou si la porte est introuvable. Appelée depuis le Lua de
+/// l'interface, sur le fil principal, comme la fin de tour automatique elle-même.
+unsafe fn fin_auto() -> Option<bool> {
+    let this = MINUTEUR_THIS.load(Ordering::Relaxed);
+    let porte = PORTE.load(Ordering::Relaxed);
+    if this == 0 || porte == 0 || MINUTEUR_TRAMP.load(Ordering::Relaxed) == 0 {
+        return None;
+    }
+    let f: unsafe extern "system" fn(usize) -> u8 = std::mem::transmute(porte);
+    Some(f(this) != 0)
+}
+
+/// `Civ6RolloverProxy_FinAuto()` → 1 si la fin de tour automatique de l'exe est ouverte, 0 si elle
+/// est fermée (minuteur écoulé sans effet) ; rien si on ne sait pas.
+unsafe extern "C-unwind" fn lua_fin_auto(l: *mut c_void) -> i32 {
+    let Some(h) = hks() else { return 0 };
+    match fin_auto() {
+        Some(ouverte) => {
+            (h.push_number)(l, ouverte as u8 as f64);
+            1
+        }
+        None => 0,
+    }
+}
+
 /// `Civ6RolloverProxy_DepartJournal(texte)` : une ligne dans le journal du proxy.
 unsafe extern "C-unwind" fn lua_journal(l: *mut c_void) -> i32 {
     let Some(h) = hks() else { return 0 };
@@ -716,13 +761,36 @@ unsafe extern "C-unwind" fn installer(l: *mut c_void) -> i32 {
     0
 }
 
-unsafe fn publier(l: *mut c_void) -> bool {
+/// Fonctions natives de l'écran d'accord (`ui_accord_fin.lua`).
+const NATIVES_ACCORDS: [(&[u8], LuaCFn); 1] = [(b"Civ6RolloverProxy_FinAuto\0", lua_fin_auto)];
+
+unsafe extern "C-unwind" fn installer_accords(l: *mut c_void) -> i32 {
+    if let Some(h) = hks() {
+        for (name, f) in NATIVES_ACCORDS {
+            (h.push_closure)(l, f, 0, name.as_ptr() as *const c_char, 0);
+            (h.set_field)(l, LUA_GLOBALSINDEX, name.as_ptr() as *const c_char);
+        }
+    }
+    0
+}
+
+unsafe fn poser(l: *mut c_void, f: LuaCFn) -> bool {
     let Some(h) = hks() else { return false };
-    let r = (h.cpcall)(l, installer, std::ptr::null_mut());
+    let r = (h.cpcall)(l, f, std::ptr::null_mut());
     if r != 0 {
         (h.set_top)(l, -2);
     }
     r == 0
+}
+
+unsafe fn publier(l: *mut c_void) -> bool {
+    poser(l, installer)
+}
+
+/// Pose `NATIVES_ACCORDS` dans le contexte qui compile DiplomacyDealView.lua. Faux si elles n'ont
+/// pas pu l'être : `ui_accord_fin.lua` garde alors sa garde d'avant (minuteur écoulé seul).
+pub unsafe fn publier_accords(l: *mut c_void) -> bool {
+    poser(l, installer_accords)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -798,10 +866,30 @@ pub unsafe fn on_gamecore_loaded(base: usize) {
         Ok(rva) => log(&format!("depart : détours posés (envoi des ordres, minuteur en exe+{rva:#x})")),
         Err(e) => log(&format!("depart : envoi des ordres détourné, minuteur laissé tel quel : {e}")),
     }
+    match trouver_porte(exe) {
+        Ok(rva) => log(&format!("depart : porte de la fin de tour automatique en exe+{rva:#x}")),
+        Err(e) => log(&format!("depart : porte de la fin de tour automatique introuvable, accords bloqués au minuteur écoulé seul : {e}")),
+    }
     match poser_publication(exe) {
         Ok(rva) => log(&format!("depart : publication des événements détournée (exe+{rva:#x}), début de tour retenu avant l'interface")),
         Err(e) => log(&format!("depart : publication laissée telle quelle, attente après le début du tour : {e}")),
     }
+}
+
+/// Retrouve la porte de la fin de tour automatique (rien n'y est posé : elle est seulement appelée).
+unsafe fn trouver_porte(exe: usize) -> Result<usize, String> {
+    let deja = PORTE.load(Ordering::Relaxed);
+    if deja != 0 {
+        return Ok(deja - exe);
+    }
+    let (start, size) = text_section(exe).ok_or("section .text de l'exe introuvable")?;
+    let text = std::slice::from_raw_parts(start as *const u8, size);
+    let at = match &find_sig(text, PORTE_SIG)[..] {
+        [at] => start + at,
+        v => return Err(format!("trouvée {} fois au lieu d'une", v.len())),
+    };
+    PORTE.store(at, Ordering::Relaxed);
+    Ok(at - exe)
 }
 
 /// Détourne la publication des événements GameCore, une seule fois (GameCore peut être rechargé).
@@ -903,6 +991,7 @@ mod tests {
                 continue;
             };
             assert_eq!(find_sig(&data, MINUTEUR_SIG).len(), 1, "{path}");
+            assert_eq!(find_sig(&data, PORTE_SIG).len(), 1, "{path} : porte de la fin de tour automatique");
             let publier = find_sig(&data, PUBLIER_SIG);
             assert_eq!(publier.len(), 1, "{path}");
             assert_eq!(&data[publier[0] + LEA_FONCTEUR..publier[0] + LEA_FONCTEUR + 3], &[0x4c, 0x8d, 0x3d]);
@@ -911,6 +1000,28 @@ mod tests {
             }
             // Le prologue recopié s'arrête sur une fin d'instruction (xor eax,eax).
             assert_eq!(&data[publier[0] + PUBLIER_PROLOGUE - 2..publier[0] + PUBLIER_PROLOGUE], &[0x33, 0xc0]);
+        }
+    }
+
+    /// Les exe archivés des deux versions prises en charge : porte unique, et les deux drapeaux
+    /// qu'elle lit sont levés comme décrit (`mov dword [rcx+0xd],0x100` à la mise en place,
+    /// `mov byte [rcx+8],1 / mov word [rcx+0xe],0x100` au `TurnEnd`), une seule fois chacun.
+    #[test]
+    fn porte_dans_les_exe_archives() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../binaires_jeu");
+        let mise_en_place: &[Option<u8>] = &sig(&["c7", "41", "0d", "00", "01", "00", "00"]);
+        let fin_de_tour: &[Option<u8>] = &sig(&["c6", "41", "08", "01", "66", "c7", "41", "0e", "00", "01"]);
+        for version in ["1.0.12.58", "1.0.12.74"] {
+            for exe in ["CivilizationVI.exe", "CivilizationVI_DX12.exe"] {
+                let path = format!("{dir}/{version}/{exe}");
+                let Ok(data) = std::fs::read(&path) else {
+                    eprintln!("absent, test sauté : {path}");
+                    continue;
+                };
+                assert_eq!(find_sig(&data, PORTE_SIG).len(), 1, "{path}");
+                assert_eq!(find_sig(&data, mise_en_place).len(), 1, "{path}");
+                assert_eq!(find_sig(&data, fin_de_tour).len(), 1, "{path}");
+            }
         }
     }
 
@@ -935,6 +1046,10 @@ mod tests {
         for (name, _) in NATIVES {
             let name = std::str::from_utf8(&name[..name.len() - 1]).unwrap();
             assert!(BLOC_PARTIE.contains(name) || BLOC_CHAT.contains(name), "{name} posée mais pas utilisée");
+        }
+        for (name, _) in NATIVES_ACCORDS {
+            let name = std::str::from_utf8(&name[..name.len() - 1]).unwrap();
+            assert!(include_str!("ui_accord_fin.lua").contains(name), "{name} posée mais pas utilisée");
         }
     }
 }

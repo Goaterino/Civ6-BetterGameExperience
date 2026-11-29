@@ -101,6 +101,19 @@ pub unsafe fn on_gamecore_loaded(base: usize) {
     }
 }
 
+/// A departing player's slot stays human in this game: both detours are installed and the POL fixes
+/// are on, which is the case on every machine or none. `ui` hands it to Multiplayer Helper's
+/// gameplay script (`Civ6RolloverProxy_SlotGarde`), whose immobilisation of the absent player's
+/// units is then switched off (src/ui_mph_pm.lua).
+pub fn garde() -> bool {
+    pose() && pol::actifs()
+}
+
+/// Both detours are installed. `ui` then installs its Lua hook, which `garde` needs.
+pub fn pose() -> bool {
+    T_HANDLER.load(Ordering::Relaxed) != 0 && T_SET_STATUS.load(Ordering::Relaxed) != 0
+}
+
 /// The proxy is unloaded while the original stays in memory: its bytes are put back.
 pub unsafe fn on_proxy_unload() {
     let base = BASE.swap(0, Ordering::Relaxed);

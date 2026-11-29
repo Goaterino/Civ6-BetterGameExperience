@@ -32,7 +32,9 @@ Aucun fichier du jeu n'est remplacé, et Steam ne retire donc pas les proxys :
   bonus plats de gouvernement (fascisme), corrigé dans le proxy ;
 - [modificateurs_production](modificateurs_production/README.md) : bonus de production d'unités en
   pourcentage (Ilkum, bonus de ville) qui retirent plus qu'ils n'ajoutaient, corrigé dans le proxy
-  (correctif POL, contribution de Serianol étendue aux villes) ;
+  (correctif POL, contribution de Serianol étendue aux villes), et progression négative laissée à
+  une unité que la file remplace par son amélioration (rapport BGE-FB6F10, correctif POL
+  `progression_unites`, pas encore essayé en partie) ;
 - [wonder_queue](wonder_queue/README.md) : merveille retirée de la file de production après deux
   échanges, rattrapée par l'interface du proxy sans désynchro ;
 - production dans l'interface du proxy (voir [proxy/README.md](proxy/README.md)) : clic droit

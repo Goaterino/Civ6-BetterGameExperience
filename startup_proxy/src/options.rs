@@ -554,13 +554,14 @@ mod tests {
         // Correctifs de stabilité (POL) : pas de réglage joueur. Leurs clés ne sont lues que par les
         // builds de diagnostic (feature `diag`), pour comparer avec le jeu d'origine. Les seuils de
         // la resynchro au volume (hôte seulement) se règlent dans le fichier, sans onglet.
-        const SANS_ONGLET: [&str; 9] = [
+        const SANS_ONGLET: [&str; 10] = [
             "unites_promises",
             "visibilite_chargee",
             "ecouteurs_charges",
             "preferences_chargees",
             "maths_communes",
             "vision_guerre",
+            "progression_unites",
             "resynchro_volume",
             "resynchro_volume_ko",
             "resynchro_volume_archives",
