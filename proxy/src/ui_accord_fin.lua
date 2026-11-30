@@ -10,7 +10,8 @@
 -- pendant un passage de tour ont donné les deux seuls tours bloqués.
 -- On enveloppe donc DealManager.SendWorkingDeal (proposition, acceptation, refus, exigence) dans
 -- ce contexte : vers un humain, en multijoueur en réseau, l'accord ne part pas
---   - si le minuteur du tour local est écoulé (fin forcée par l'hôte comprise) ;
+--   - si le minuteur du tour local est écoulé (fin forcée par l'hôte comprise) et que l'exe va
+--     donc finir le tour (fin de tour automatique ouverte) ;
 --   - ou si plus aucun humain n'a son tour actif (le passage de tour a commencé).
 -- Les deux accords en cause sont partis après la fin du tour de leur expéditeur : son
 -- PlayerTurnComplete arrive avant eux chez l'hôte, minuteur déjà écoulé. Un accord envoyé pendant
@@ -51,10 +52,23 @@ do
 			return false;
 		end
 
+		-- Le minuteur écoulé ne finit le tour que si la fin de tour automatique de l'exe est ouverte.
+		-- Elle est fermée au premier tour de la partie, au premier tour après un chargement et pendant
+		-- le passage de tour (porte 1400f5740, depart.rs) ; UI.IsTurnTimerElapsed n'en sait rien.
+		-- Rapport BGE-5CDE64 : premier tour après un rechargement, minuteur écoulé sans fin de tour,
+		-- dons refusés tout le tour. Sans réponse du proxy, on garde le minuteur écoulé seul.
+		local function FinAutoFermee()
+			if Civ6RolloverProxy_FinAuto == nil then
+				return false;
+			end
+			local ok, ouverte = pcall(Civ6RolloverProxy_FinAuto);
+			return ok and ouverte == 0;
+		end
+
 		-- Pourquoi l'accord ne doit pas partir maintenant, ou nil.
 		local function Raison(moi)
 			local ok, elapsed = pcall(UI.IsTurnTimerElapsed, moi);
-			if ok and elapsed == true then
+			if ok and elapsed == true and not FinAutoFermee() then
 				return "minuteur écoulé";
 			end
 			if not TourEnCours() then

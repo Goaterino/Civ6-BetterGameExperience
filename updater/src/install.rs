@@ -6,8 +6,14 @@
 //! Jusqu'à la v0.3.0, chaque proxy prenait le nom de l'original, renommé `<nom>_orig.dll`.
 //! L'installation et la désinstallation remettent ces originaux en place.
 //!
-//! Commun à Windows et Linux ; seul `run` diffère : relance en administrateur sous Windows, erreur
+//! Commun à Windows, Linux et macOS ; `run` diffère : relance en administrateur sous Windows, erreur
 //! qui nomme le dossier sous Linux.
+//!
+//! Sous macOS, rien n'est posé dans le jeu : `Civ6.app` est scellé par sa signature. Les deux dylibs
+//! vont dans `dylib/` du dossier de BetterGameExperience (`root`), sans droits d'administrateur, et
+//! le lanceur les injecte au lancement du jeu (macos/app.rs, `launch`). Les fonctions de ce module
+//! prennent la racine de pose : le dossier du jeu sous Windows et Linux, celui de
+//! BetterGameExperience sous macOS.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -28,10 +34,38 @@ pub struct Target {
     marker: &'static [u8],
 }
 
+/// Windows, et Linux (le jeu Windows sous Proton) : à côté des fichiers du jeu.
+#[cfg(not(target_os = "macos"))]
 pub const TARGETS: [Target; 2] = [
     Target { name: noms::GAMECORE_PROXY, dest: "DLC/Expansion2/Binaries/Win64", marker: b"RolloverProxyStatus" },
     Target { name: noms::DEMARRAGE, dest: "Base/Binaries/Win64Steam", marker: b"StartupProxyStatus" },
 ];
+
+/// macOS : les mêmes marques, les dylibs étant compilées depuis les mêmes crates.
+#[cfg(target_os = "macos")]
+pub const TARGETS: [Target; 2] = [
+    Target { name: noms::MAC_GAMECORE_PROXY, dest: noms::MAC_DOSSIER_DYLIBS, marker: b"RolloverProxyStatus" },
+    Target { name: noms::MAC_CHARGEUR, dest: noms::MAC_DOSSIER_DYLIBS, marker: b"StartupProxyStatus" },
+];
+
+/// Racine de pose sous macOS : le dossier de BetterGameExperience (le jeu n'est pas touché). Sous
+/// Windows et Linux, c'est le dossier du jeu lui-même.
+#[cfg(target_os = "macos")]
+pub fn root(_game: &Path) -> PathBuf {
+    release::data_dir().unwrap_or_else(release::work_dir)
+}
+
+/// Chemin de la dylib `name` posée sous `root` (macOS : injection au lancement).
+#[cfg(target_os = "macos")]
+pub fn target_path(root: &Path, name: &str) -> Option<PathBuf> {
+    TARGETS.iter().find(|t| t.name == name).map(|t| t.path(root))
+}
+
+/// Anciennes installations (v0.3.0 et avant) : Windows et Linux, pas macOS.
+#[cfg(not(target_os = "macos"))]
+const ANCIENS: [(&str, &str); 2] = noms::ANCIENS;
+#[cfg(target_os = "macos")]
+const ANCIENS: [(&str, &str); 0] = [];
 
 /// Images et sons des signaux d'équipe : posés au lancement du jeu par le proxy de démarrage
 /// (startup_proxy/src/medias.rs), qui les embarque, et non par l'installeur : un installeur déjà
@@ -99,7 +133,7 @@ impl Target {
 
 /// Ancienne installation : (original, `_orig`) de chaque fichier concerné.
 fn old_files(game: &Path) -> impl Iterator<Item = (PathBuf, PathBuf)> + '_ {
-    noms::ANCIENS.iter().map(move |(dest, name)| {
+    ANCIENS.iter().map(move |(dest, name)| {
         let dll = game.join(dest).join(name);
         let orig = dll.with_file_name(name.replace(".dll", "_orig.dll"));
         (dll, orig)
@@ -122,7 +156,7 @@ fn is_old_proxy(dll: &Path) -> Result<bool, String> {
 pub fn status(game: &Path, m: Option<&Manifest>) -> Vec<(&'static str, State)> {
     let mut out: Vec<(&'static str, State)> =
         TARGETS.iter().map(|t| (t.name, t.state(game, m).unwrap_or(State::Foreign))).collect();
-    for ((_, name), (dll, _)) in noms::ANCIENS.iter().zip(old_files(game)) {
+    for ((_, name), (dll, _)) in ANCIENS.iter().zip(old_files(game)) {
         if is_old_proxy(&dll).unwrap_or(false) {
             out.push((name, State::Old));
         }
@@ -152,12 +186,19 @@ pub fn run(action: Action, game: &Path, work: &Path) -> Result<(), String> {
 
 /// Linux : jamais de `sudo`. Un dossier du jeu en lecture seule (disque monté en lecture seule,
 /// bibliothèque appartenant à root, permissions NTFS) est une erreur qui le nomme.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub fn run(action: Action, game: &Path, work: &Path) -> Result<(), String> {
     if let Some(dir) = not_writable(game) {
         return Err(f(tx::LINUX_FOLDER_NOT_WRITABLE_X, &[&dir.display()]));
     }
     apply(action, game, work)
+}
+
+/// macOS : la racine de pose est le dossier de BetterGameExperience, toujours modifiable par
+/// l'utilisateur.
+#[cfg(target_os = "macos")]
+pub fn run(action: Action, root: &Path, work: &Path) -> Result<(), String> {
+    apply(action, root, work)
 }
 
 /// Point d'entrée du processus administrateur : son erreur va dans `work`. Ses arguments viennent
@@ -191,7 +232,8 @@ fn apply(action: Action, game: &Path, work: &Path) -> Result<(), String> {
     }
 }
 
-/// Le premier dossier de destination où l'on ne peut pas écrire, s'il y en a un.
+/// Le premier dossier de destination où l'on ne peut pas écrire, s'il y en a un (Windows, Linux).
+#[cfg(not(target_os = "macos"))]
 fn not_writable(game: &Path) -> Option<PathBuf> {
     TARGETS.iter().map(|t| game.join(t.dest)).find(|dir| {
         let probe = dir.join(".bgd_test");
@@ -337,6 +379,12 @@ mod tests {
         fs::read(dir.join(path)).ok()
     }
 
+    /// Chemin de la cible `i` sous `dir`, relatif.
+    fn cible(i: usize) -> String {
+        format!("{}/{}", TARGETS[i].dest, TARGETS[i].name)
+    }
+
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn ancienne_installation_remise() {
         let dir = game(
@@ -358,6 +406,7 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn ancien_proxy_sans_orig() {
         let dir = game("sans_orig", &[("Base/Binaries/Win64Steam/DatabaseDLL_FinalRelease.dll", b"proxy StartupProxyStatus")]);
@@ -367,10 +416,10 @@ mod tests {
 
     #[test]
     fn winmm_d_un_autre_mod() {
-        let dir = game("autre", &[("Base/Binaries/Win64Steam/winmm.dll", b"chargeur ASI")]);
+        let dir = game("autre", &[(&cible(1), b"chargeur ASI")]);
         let st = status(&dir, None);
-        assert!(st.iter().any(|(n, s)| *n == noms::DEMARRAGE && *s == State::Foreign));
-        assert!(st.iter().any(|(n, s)| *n == noms::GAMECORE_PROXY && *s == State::Absent));
+        assert!(st.iter().any(|(n, s)| *n == TARGETS[1].name && *s == State::Foreign));
+        assert!(st.iter().any(|(n, s)| *n == TARGETS[0].name && *s == State::Absent));
         assert!(check_foreign(&dir).is_err());
         fs::remove_dir_all(&dir).unwrap();
     }
@@ -391,9 +440,10 @@ mod tests {
         // Le dossier de travail n'est pas relu : seuls les octets donnés sont écrits.
         let (m, data) = release_de([b"proxy RolloverProxyStatus", b"demarrage StartupProxyStatus"]);
         install(&dir, &m, &data).unwrap();
-        assert_eq!(read(&dir, "DLC/Expansion2/Binaries/Win64/BGD_GameCore_XP2.dll").unwrap(), data[0]);
-        assert_eq!(read(&dir, "Base/Binaries/Win64Steam/winmm.dll").unwrap(), data[1]);
-        assert!(read(&dir, "DLC/Expansion2/Binaries/Win64/BGD_GameCore_XP2.dll.new").is_none());
+        assert_eq!(read(&dir, &cible(0)).unwrap(), data[0]);
+        assert_eq!(read(&dir, &cible(1)).unwrap(), data[1]);
+        let restes: Vec<_> = fs::read_dir(dir.join(TARGETS[0].dest)).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().contains(".bge-new-")).collect();
+        assert!(restes.is_empty(), "fichiers temporaires restés");
         assert!(status(&dir, Some(&m)).iter().all(|(_, s)| *s == State::UpToDate));
         // Une release qui ne pose pas exactement nos cibles est refusée.
         assert!(install(&dir, &m, &data[..1]).is_err());
@@ -422,7 +472,7 @@ mod tests {
     }
 
     /// Linux : un dossier du jeu en lecture seule est nommé dans l'erreur, sans `sudo`.
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     #[test]
     fn dossier_en_lecture_seule_nomme() {
         use std::os::unix::fs::PermissionsExt;
@@ -439,6 +489,7 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn dossiers_modifiables() {
         let dir = game("modifiable", &[]);
@@ -467,7 +518,7 @@ mod tests {
     fn desinstallation() {
         let dir = game(
             "desinstallation",
-            &[("Base/Binaries/Win64Steam/winmm.dll", b"StartupProxyStatus"), ("DLC/Expansion2/Binaries/Win64/BGD_GameCore_XP2.dll", b"RolloverProxyStatus")],
+            &[(&cible(1), b"StartupProxyStatus"), (&cible(0), b"RolloverProxyStatus")],
         );
         uninstall(&dir).unwrap();
         assert!(status(&dir, None).iter().all(|(_, s)| *s == State::Absent));

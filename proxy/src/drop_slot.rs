@@ -17,6 +17,9 @@
 
 use crate::patch::{self, Site};
 use crate::{log, pol};
+#[path = "drop_slot_regle.rs"]
+mod regle;
+use regle::{bit, decide, kept, Change};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 /// `PlayerConnectionChange::Execute`: `mov r11,rsp ; push rbp ; push rdi ; lea rbp,[r11-0D8h] ;
@@ -43,8 +46,6 @@ const SITES: [&Site; 2] = [&HANDLER, &SET_STATUS];
 const MSG_PLAYER: usize = 0x18;
 const MSG_CONNECTING: usize = 0x1c;
 const MSG_KICKED: usize = 0x1d;
-const SLOT_COMPUTER: i32 = 1;
-const SLOT_TAKEN: i32 = 3;
 
 static BASE: AtomicUsize = AtomicUsize::new(0);
 static T_HANDLER: AtomicUsize = AtomicUsize::new(0);
@@ -56,42 +57,6 @@ static AWAY: AtomicU64 = AtomicU64::new(0);
 
 type Handler = unsafe extern "system" fn(*const u8);
 type SetStatus = unsafe extern "system" fn(usize, i32);
-
-/// What to do with a connection change.
-#[derive(Debug, PartialEq, Eq)]
-enum Change {
-    /// The game's handler, untouched.
-    Game,
-    /// The game's handler, with the slot kept human.
-    KeepHuman,
-    /// Nothing: the second message of a departure already handled.
-    Skip,
-}
-
-fn decide(on: bool, connecting: bool, kicked: bool, away: bool) -> Change {
-    match (on, connecting, kicked, away) {
-        (false, ..) | (_, true, ..) | (_, _, true, _) => Change::Game,
-        (true, false, false, false) => Change::KeepHuman,
-        (true, false, false, true) => Change::Skip,
-    }
-}
-
-fn bit(player: u32) -> u64 {
-    if player < 64 {
-        1 << player
-    } else {
-        0
-    }
-}
-
-/// The status the slot gets: "taken" in place of "computer" during a kept departure.
-fn kept(leaving: bool, status: i32) -> i32 {
-    if leaving && status == SLOT_COMPUTER {
-        SLOT_TAKEN
-    } else {
-        status
-    }
-}
 
 unsafe extern "system" fn hook_handler(msg: *const u8) {
     let original: Handler = std::mem::transmute(T_HANDLER.load(Ordering::Relaxed));
@@ -139,6 +104,19 @@ pub unsafe fn on_gamecore_loaded(base: usize) {
     }
 }
 
+/// A departing player's slot stays human in this game: both detours are installed and the drop
+/// protection is on (`pol::departs`), which is the case on every machine or none. `ui` hands it to
+/// Multiplayer Helper's gameplay script (`Civ6RolloverProxy_SlotGarde`), whose immobilisation of
+/// the absent player's units is then switched off (src/ui_mph_pm.lua).
+pub fn garde() -> bool {
+    pose() && pol::departs()
+}
+
+/// Both detours are installed. `ui` then installs its Lua hook, which `garde` needs.
+pub fn pose() -> bool {
+    T_HANDLER.load(Ordering::Relaxed) != 0 && T_SET_STATUS.load(Ordering::Relaxed) != 0
+}
+
 /// The proxy is unloaded while the original stays in memory: its bytes are put back.
 pub unsafe fn on_proxy_unload() {
     let base = BASE.swap(0, Ordering::Relaxed);
@@ -162,32 +140,7 @@ pub fn reset() {
 mod tests {
     use super::*;
 
-    #[test]
-    fn only_a_plain_departure_keeps_the_slot() {
-        assert_eq!(decide(true, false, false, false), Change::KeepHuman, "a player drops");
-        assert_eq!(decide(true, false, false, true), Change::Skip, "the second message of that departure");
-        assert_eq!(decide(true, false, true, false), Change::Game, "a kick hands the player to the AI");
-        assert_eq!(decide(true, false, true, true), Change::Game, "kicked while away");
-        assert_eq!(decide(true, true, false, true), Change::Game, "the player is back");
-        for away in [false, true] {
-            for kicked in [false, true] {
-                for connecting in [false, true] {
-                    assert_eq!(decide(false, connecting, kicked, away), Change::Game, "drop protection off");
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn only_computer_becomes_taken() {
-        assert_eq!(kept(true, SLOT_COMPUTER), SLOT_TAKEN);
-        assert_eq!(kept(false, SLOT_COMPUTER), SLOT_COMPUTER, "outside a kept departure");
-        for status in [0, 2, 3, 4, 5] {
-            assert_eq!(kept(true, status), status);
-        }
-        assert_eq!(bit(64), 0);
-    }
-
+    // The rule's tests are in drop_slot_regle.rs.
     #[test]
     fn sites_hold_the_jump() {
         for site in SITES {

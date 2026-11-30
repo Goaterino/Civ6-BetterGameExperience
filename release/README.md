@@ -17,6 +17,7 @@ fichiers compilés par le workflow, sans les recompiler.
 | `BetterGameExperience-linux-x86_64` | l'installeur Linux (même crate, [updater/](../updater/README.md#linux-proton)), hors manifeste |
 | `BetterGameExperience-linux-x86_64.sig` | sa signature ed25519 (même clé, `manifest.py sign-file`), en base64 : `install.sh` la vérifie avec openssl avant de le lancer. `signer.ps1` ne touche ni l'un ni l'autre |
 | `install.sh` | télécharge l'installeur Linux et sa signature, la vérifie, puis lance `install` (`curl … \| sh`) |
+| `manifest-macos.json`, `.sig` | macOS, plus tard : les dylibs `libBGE_Chargeur.dylib` et `BGD_GameCore_XP2.dylib` (`build --platform macos`), lues par le lanceur macOS ([updater/README.md](../updater/README.md#macos)) |
 
 Les scripts Lua et XML sont compilés dans les DLL (`include_str!`) : aucun autre fichier à installer.
 Les images et sons des signaux d'équipe (`ping_assets/`) sont embarqués dans `winmm.dll`

@@ -434,6 +434,11 @@ que dans les builds locaux : la release est compilée sans la feature `diag`
     table dont seule `SendWorkingDeal` change, le reste venant du jeu. Vers un humain, en
     multijoueur en réseau, l'accord ne part pas minuteur local écoulé (fin forcée comprise), ou
     quand plus aucun humain n'a son tour actif ; une ligne locale le dit au joueur.
+  - Le minuteur écoulé ne compte que si l'exe va vraiment finir le tour. Le proxy pose dans ce
+    contexte `Civ6RolloverProxy_FinAuto()` (`depart::publier_accords`). Elle appelle la porte de
+    la fin de tour automatique de l'exe (`PORTE_SIG`, `depart.rs`), fermée au premier tour d'une
+    partie et au premier tour après un chargement (rapport BGE-5CDE64). Sans réponse, la garde
+    bloque comme avant.
   - Toujours actif, sans réglage. Interface seule : rien ne part sur le réseau, il suffit que le
     joueur qui envoie l'accord ait le proxy.
   - Test hors jeu : `lua proxy/tests/test_ui_accord_fin.lua`.
@@ -673,6 +678,24 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   `ST_POL` est retiré.
 - **Tests.** `cargo test`, `check_hooks.py`.
 
+## Pas de progression négative après une amélioration d'unité (correctif POL)
+
+[src/progression_unites.rs](src/progression_unites.rs). Analyse :
+[modificateurs_production/README.md](../modificateurs_production/README.md#progression-négative-après-une-amélioration-dunité)
+(rapport BGE-FB6F10).
+
+- **Le défaut du jeu.** Quand l'unité en tête de file ne peut plus être formée, `180105850` la
+  remplace par son amélioration et lui transfère sa progression, puis soustrait le total au lieu de
+  l'ancienne progression (`180105d31`). L'ancienne unité garde moins la production du tour, visible
+  quand on la remet en file (Hetairoi à −183,7).
+- **Le détour.** À l'entrée de `180105850`, sous POL : une progression négative de l'unité de tête
+  est remise à 0 avant l'appel (réparation des parties en cours), et le reste laissé par une
+  conversion est remis à 0 après. La progression de la nouvelle unité reste celle du jeu.
+- **Correctif POL, sans réglage.** `progression_unites=on|off` dans les seuls builds de diagnostic.
+- **Garde-fou.** Le site et quatre instructions de la fonction doivent correspondre, sinon aucun
+  détour et `ST_POL` est retiré. Adresses identiques en 1.0.12.58 et 1.0.12.74.
+- **Tests.** `cargo test`, `check_hooks.py`.
+
 ## Départ et fin de tour simultanés (option de partie « No First/Last moves (BGE) »)
 
 [src/depart.rs](src/depart.rs), [src/ui_depart.lua](src/ui_depart.lua),
@@ -901,6 +924,45 @@ répond « non ». Correctif POL, parties réseau seulement.
   version.
 - Vérifié hors jeu par `check_hooks.py` sur les GameCore .58, du 2024-06-26 et .74 ; pas encore
   essayé en partie.
+
+## Mouvements des absents laissés au jeu, Multiplayer Helper (POL)
+
+Rapports BGE-804165 et BGE-407E6F : un joueur parti pendant le chargement revient au T1 avec un
+colon et un guerrier à 4 PM. Au départ d'un joueur, MPH (`OnDrop`, `data/MP_helper.lua`) note les
+PM de ses unités et les met à 0, pour que l'IA qui reprend le joueur ne les joue pas. Au retour,
+`RestoreUnits` les **ajoute** (`UnitManager.ChangeMovesRemaining`). Quand un début de tour les a
+remis à neuf entre les deux, les unités ont leur maximum plus la valeur notée. Ici, chez les
+clients, le départ sortait de la file avant le premier `GameUpdate` du T1 (Lua.log : `Ondrop`, puis
+`OnGameTurnStarted: Turn 1`, puis `RestoreUnits` → `65536 4`).
+
+Quand le slot d'un joueur parti reste humain ([drop_slot](src/drop_slot.rs) : détours posés et
+protection des départs active, avec les correctifs POL ou le même niveau des départs chez tous),
+aucune IA ne joue pour lui et l'immobilisation n'a plus d'objet.
+[src/ui_mph_pm.lua](src/ui_mph_pm.lua), ajouté à la fin de `MP_helper.lua`, réenregistre
+`OnDrop` et `OnConnect` :
+- `OnDrop` ne fait rien si `Civ6RolloverProxy_SlotGarde()` vaut 1 (`drop_slot::garde`, relue à
+  chaque départ, posée par `ui` dans l'état de ce script) ;
+- `OnConnect` ne rend que ce qu'`OnDrop` a retenu sur cette machine. Slot gardé, rien. Pour un joueur
+  dont le départ n'a pas été vu (machine qui a rechargé), plus d'erreur Lua sur `Drop_Data`.
+
+Ce qui change et ce qui reste :
+- Sans cette protection (un joueur sans BGE, ou sur une version d'un autre niveau des départs),
+  l'IA reprend le joueur et MPH fait comme avant, ajout compris : un départ et un retour de part et d'autre d'un début de tour donnent
+  encore trop de PM.
+- Un joueur expulsé est repris par l'IA même avec cette protection. Ses unités ne sont plus immobilisées : l'IA
+  peut les jouer dès le tour de l'expulsion (avec MPH, elle ne les jouait qu'au tour suivant).
+- Les ordres déjà donnés continuent : quand l'hôte finit le tour d'un absent (`absent_turn`),
+  l'automatisation de fin de tour de GameCore fait avancer ses unités en déplacement sur plusieurs
+  tours ou en exploration automatique, dans le message `PlayerTurnComplete`, donc chez tout le
+  monde. Avec des PM à 0, elles restaient sur place.
+- La pause de MPH au départ d'un joueur (`DropControl.lua`, côté interface) n'est pas touchée.
+- La décision est la même chez tous : la protection est fixée au chargement par les verdicts de
+  l'hôte, ce bloc compte dans le niveau des départs (`version::NIVEAU_DEPARTS`), et
+  `drop_slot` est posé avant `ui`, qui pose alors son accroche Lua (`ui::active`). Une machine où
+  la fonction native manquerait (journal : « Civ6RolloverProxy_SlotGarde non posée ») garderait
+  le script d'origine : elle seule immobiliserait les absents.
+- Correctif de bug, sans réglage. Test hors jeu : `lua proxy/tests/test_mph_pm.lua` (le vrai
+  `MP_helper.lua` et le bloc, avec et sans POL). Pas encore essayé en partie.
 
 ## Messages exécutés comptés, pour le cache des contrôles de synchro
 

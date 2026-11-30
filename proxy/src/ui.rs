@@ -75,13 +75,9 @@ const MESURE_BLOCK: &str = include_str!("ui_epingles.lua");
 const OPTI_BLOCK: &str = include_str!("ui_epingles_opti.lua");
 const MERVEILLES_BLOCK: &str = include_str!("ui_merveilles.lua");
 const RENDEMENTS_BLOCK: &str = include_str!("ui_rendements.lua");
-const CONGRES_BLOCK: &str = concat!(include_str!("../../textes/bgd_textes.lua"), include_str!("../../textes/bgd_texte.lua"), include_str!("ui_congres.lua"));
-const CIBLES_BLOCK: &str = include_str!("ui_congres_cibles.lua");
-const VOTE_BLOCK: &str = include_str!("ui_congres_vote.lua");
-const ATTENTE_BLOCK: &str = concat!(include_str!("../../textes/bgd_textes.lua"), include_str!("../../textes/bgd_texte.lua"), include_str!("ui_congres_attente.lua"));
-const ATTENTE_XML: &str = include_str!("ui_congres_attente.xml");
-const INTRO_BLOCK: &str = include_str!("ui_congres_intro.lua");
 const PAUSE_BLOCK: &str = include_str!("ui_pause.lua");
+const MPH_PM_BLOCK: &str = include_str!("ui_mph_pm.lua");
+const MPH_PM_DONE: &str = "mouvements des absents laissés au jeu quand leur slot reste humain (protection des départs)";
 const DIAG_ACCORDS_BLOCK: &str = include_str!("ui_diag_accords.lua");
 const ACCORD_OR_BLOCK: &str = include_str!("ui_accord_or.lua");
 /// Block of the `ui_accord_quantites` setting (DiplomacyDealView.lua). It shows no text.
@@ -211,6 +207,8 @@ fn active() -> bool {
         || crate::rendements_empire::enabled()
         || crate::mods_ui::any()
         || crate::spectateurs::poses()
+        // MP_helper.lua de MPH : la même décision chez tous les joueurs (ui_mph_pm.lua).
+        || crate::drop_slot::pose()
         || crate::depart::interface_requise()
 }
 
@@ -832,6 +830,45 @@ unsafe fn publish_revote(l: *mut c_void) {
     }
 }
 
+/// `Civ6RolloverProxy_SlotGarde()` → 1 si le slot d'un joueur parti reste humain
+/// (`drop_slot::garde` : détours posés, protection des départs active), sinon 0. Relu à chaque départ.
+const SLOT_GARDE_NAME: &[u8] = b"Civ6RolloverProxy_SlotGarde\0";
+
+unsafe extern "C-unwind" fn lua_slot_garde(l: *mut c_void) -> i32 {
+    if let Some(h) = hks() {
+        (h.push_number)(l, if crate::drop_slot::garde() { 1.0 } else { 0.0 });
+        return 1;
+    }
+    0
+}
+
+unsafe extern "C-unwind" fn install_slot_garde(l: *mut c_void) -> i32 {
+    if let Some(h) = hks() {
+        (h.push_closure)(l, lua_slot_garde, 0, SLOT_GARDE_NAME.as_ptr() as *const c_char, 0);
+        (h.set_field)(l, LUA_GLOBALSINDEX, SLOT_GARDE_NAME.as_ptr() as *const c_char);
+    }
+    0
+}
+
+/// Pose `Civ6RolloverProxy_SlotGarde` dans la table globale de MP_helper.lua. Absente, MPH
+/// immobilise et rend les unités comme avant : faux. Vrai si elle est posée.
+unsafe fn publish_slot_garde(l: *mut c_void) -> bool {
+    let r = match hks() {
+        Some(h) => {
+            let r = (h.cpcall)(l, install_slot_garde, std::ptr::null_mut());
+            if r != 0 {
+                (h.set_top)(l, -2);
+            }
+            r
+        }
+        None => -1,
+    };
+    if r != 0 {
+        log(&format!("ui : Civ6RolloverProxy_SlotGarde non posée ({r}), mouvements des absents laissés à MPH"));
+    }
+    r == 0
+}
+
 /// Le script suivi du bloc d'optimisation (`opti`), puis du bloc de mesure (`mesure`), chacun
 /// précédé de son contexte (`EpinglesOpti_Ctx`, `MesureEpingles_Ctx`). La mesure vient en dernier :
 /// elle enveloppe les fonctions déjà optimisées. Octets laissés tels quels : les fichiers du jeu ne
@@ -950,71 +987,6 @@ pub fn patch_top_panel(src: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// WorldCongressPopup.lua suivi de `ui_congres.lua` si `spectateurs` (la fenêtre du congrès en
-/// lecture seule pour un spectateur), puis de `ui_congres_vote.lua` (retour au vote). Les blocs
-/// lisent les locales du fichier : on vérifie qu'elles y sont.
-pub fn patch_congres(src: &[u8], spectateurs: bool) -> Result<Vec<u8>, String> {
-    let has = |pat: &str| src.windows(pat.len()).any(|w| w == pat.as_bytes());
-    if has("Civ6RolloverProxy (src/ui_congres") {
-        return Err("déjà corrigé".into());
-    }
-    for pat in [
-        "local m_IsInSession",
-        "local m_CurrentPhase",
-        "local m_CurrentStage",
-        "local m_StartingFavor",
-        "local m_WorkingFavor",
-        "local PHASE_STEP_MAX",
-        "local WORLD_CONGRESS_STAGE_1",
-        "local WORLD_CONGRESS_STAGE_2",
-        "local m_kResolutionVotes",
-        "local m_kResolutionChoices",
-        "local m_kProposalVotes",
-        "function UpdateWorkingFavor(",
-        "function OnAccept(",
-        "function SetupWorldCongress(",
-        "function OnLocalPlayerTurnEnd(",
-        "function OnResumeCongress(",
-    ] {
-        if !has(pat) {
-            return Err(format!("{pat} introuvable"));
-        }
-    }
-    let mut out = src.to_vec();
-    if spectateurs {
-        out.extend_from_slice(b"\r\n");
-        out.extend_from_slice(CONGRES_BLOCK.as_bytes());
-    }
-    out.extend_from_slice(b"\r\n");
-    out.extend_from_slice(VOTE_BLOCK.as_bytes());
-    Ok(out)
-}
-
-/// WorldCongressBetweenTurns.lua suivi de `ui_congres_attente.lua` : bouton de retour au vote.
-pub fn patch_congres_attente(src: &[u8]) -> Result<Vec<u8>, String> {
-    let has = |pat: &str| src.windows(pat.len()).any(|w| w == pat.as_bytes());
-    if has("Civ6RolloverProxy (src/ui_congres_attente.lua)") {
-        return Err("déjà corrigé".into());
-    }
-    for pat in [
-        "local m_kPlayerStages",
-        "local m_uiPlayersByID",
-        "local COLOR_WAITING",
-        "local LOC_PROPOSAL_WAITING",
-        "function UpdateCanContinue(",
-        "function OnHide(",
-    ] {
-        if !has(pat) {
-            return Err(format!("{pat} introuvable"));
-        }
-    }
-    let mut out = src.to_vec();
-    out.extend_from_slice(b"\r\n");
-    out.extend_from_slice(ATTENTE_BLOCK.as_bytes());
-    Ok(out)
-}
-
-/// WorldCongressBetweenTurns.xml : le bouton `BGD_Revoter` sous la description de l'écran d'attente.
 /// WorldTrackerResearch.xml / WorldTrackerCivic.xml : libellé `BGD_Avancement` dans l'en-tête du
 /// panneau, après le bouton du nom (`ui_avancement.lua` le remplit).
 pub fn patch_avancement_xml(src: &[u8]) -> Result<Vec<u8>, String> {
@@ -1046,39 +1018,9 @@ pub fn patch_avancement(src: &[u8]) -> Result<Vec<u8>, String> {
     Ok(append_blocks(src, &[AVANCEMENT_BLOCK]))
 }
 
-pub fn patch_congres_attente_xml(src: &[u8]) -> Result<Vec<u8>, String> {
-    let text = std::str::from_utf8(src).map_err(|_| "texte non UTF-8".to_string())?;
-    if text.contains("BGD_Revoter") {
-        return Err("déjà corrigé".into());
-    }
-    let at = text.find("LOC_WORLD_CONGRESS_BETWEEN_TURNS_DESCRIPTION").ok_or("description introuvable")?;
-    let end = text[at..].find("/>").ok_or("description non fermée")? + at + 2;
-    let mut out = String::with_capacity(text.len() + ATTENTE_XML.len() + 2);
-    out.push_str(&text[..end]);
-    out.push_str("\r\n");
-    out.push_str(ATTENTE_XML.trim_end());
-    out.push_str(&text[end..]);
-    Ok(out.into_bytes())
-}
-
-/// WorldCongressIntro.lua suivi de `ui_congres_intro.lua` : l'intro ne s'ouvre qu'une fois par tour
-/// et par session, même si l'annulation de fin de tour d'un autre joueur relance l'événement.
-pub fn patch_congres_intro(src: &[u8]) -> Result<Vec<u8>, String> {
-    let has = |pat: &str| src.windows(pat.len()).any(|w| w == pat.as_bytes());
-    if has("Civ6RolloverProxy (src/ui_congres_intro.lua)") {
-        return Err("déjà corrigé".into());
-    }
-    // Les rappels des événements appellent OnOpen par son nom global : l'enveloppe les atteint.
-    for pat in ["function OnOpen(", "OnOpen(1); end", "OnOpen(2); end"] {
-        if !has(pat) {
-            return Err(format!("{pat} introuvable"));
-        }
-    }
-    let mut out = src.to_vec();
-    out.extend_from_slice(b"\r\n");
-    out.extend_from_slice(INTRO_BLOCK.as_bytes());
-    Ok(out)
-}
+pub(crate) use crate::congres_texte::{patch_congres, patch_congres_attente, patch_congres_attente_xml, patch_congres_cibles, patch_congres_intro};
+#[cfg(test)]
+use crate::congres_texte::{ATTENTE_BLOCK, CIBLES_BLOCK, CONGRES_BLOCK, INTRO_BLOCK, VOTE_BLOCK};
 
 /// PausePanel.lua (du jeu ou de Multiplayer Helper) suivi de `ui_pause.lua` : la fenêtre « Partie
 /// en pause » n'est plus remise dans la file des popups tant qu'elle y est, ce qui l'empilait
@@ -1100,37 +1042,28 @@ pub fn patch_pause(src: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// WorldCongress.lua (script de gameplay) précédé de `ui_congres_cibles.lua` : les cibles
-/// « joueur » des résolutions tirées de `BGD_MajorsCibles()`, sans les spectateurs, et la liste des
-/// luxes recalculée à chaque session (`BGD_LuxesARecalculer()`).
-pub fn patch_congres_cibles(src: &[u8]) -> Result<Vec<u8>, String> {
-    const APPEL: &str = "PlayerManager.GetAliveMajors()";
-    // Le test du cache des luxes de WC_Validate_LuxuryBan, entre les parenthèses de son `if`.
-    const LUXES: &str = "(cachedLuxuryResources == nil)";
-    let text = String::from_utf8_lossy(src);
-    if text.contains("BGD_MajorsCibles") {
+/// data/MP_helper.lua de Multiplayer Helper (script de gameplay) suivi de `ui_mph_pm.lua` : quand
+/// le slot d'un joueur parti reste humain (POL), OnDrop n'immobilise plus ses unités et OnConnect ne
+/// leur ajoute plus rien. Correctif de bug, sans réglage (BGE-804165, BGE-407E6F).
+pub fn patch_mph_pm(src: &[u8]) -> Result<Vec<u8>, String> {
+    let has = |pat: &str| src.windows(pat.len()).any(|w| w == pat.as_bytes());
+    if has("Civ6RolloverProxy (src/ui_mph_pm.lua)") {
         return Err("déjà corrigé".into());
     }
-    let n = text.matches(APPEL).count();
-    if n == 0 {
-        return Err(format!("{APPEL} introuvable"));
-    }
-    // Octets hors appel laissés tels quels : les fichiers du jeu ne sont pas tous en UTF-8.
-    let mut out = CIBLES_BLOCK.as_bytes().to_vec();
-    out.extend_from_slice(b"\r\n");
-    let mut i = 0;
-    while i < src.len() {
-        if src[i..].starts_with(APPEL.as_bytes()) {
-            out.extend_from_slice(b"BGD_MajorsCibles()");
-            i += APPEL.len();
-        } else if src[i..].starts_with(LUXES.as_bytes()) {
-            out.extend_from_slice(b"(cachedLuxuryResources == nil or BGD_LuxesARecalculer())");
-            i += LUXES.len();
-        } else {
-            out.push(src[i]);
-            i += 1;
+    for pat in [
+        "CPL Helper Gameplay Script",
+        "function OnDrop(",
+        "function OnConnect(",
+        "LuaEvents.UICPLPlayerDrop.Add( OnDrop )",
+        "LuaEvents.UICPLPlayerConnect.Add( OnConnect )",
+    ] {
+        if !has(pat) {
+            return Err(format!("{pat} introuvable"));
         }
     }
+    let mut out = src.to_vec();
+    out.extend_from_slice(b"\r\n");
+    out.extend_from_slice(MPH_PM_BLOCK.as_bytes());
     Ok(out)
 }
 
@@ -1281,6 +1214,19 @@ unsafe fn patch_ui(l: *mut c_void, chunk: &str, src: &[u8], what: &mut Vec<Strin
             }
         };
     }
+    if crate::drop_slot::pose() && is_file(chunk, "MP_helper.lua") {
+        return match patch_mph_pm(src) {
+            Ok(text) if publish_slot_garde(l) => {
+                what.push(MPH_PM_DONE.into());
+                Some(text)
+            }
+            Ok(_) => None,
+            Err(e) => {
+                log(&format!("ui : {chunk} laissé tel quel : {e}"));
+                None
+            }
+        };
+    }
     if crate::spectateurs::poses() && is_file(chunk, "WorldCongress.lua") {
         publish_pol(l);
         return match patch_congres_cibles(src) {
@@ -1349,6 +1295,9 @@ unsafe fn patch_ui(l: *mut c_void, chunk: &str, src: &[u8], what: &mut Vec<Strin
         let fixed = match patch_accord_fin(fixed.as_deref().unwrap_or(src)) {
             Ok(text) => {
                 what.push("pas d'accord vers un humain pendant le passage de tour".into());
+                if !crate::depart::publier_accords(l) {
+                    log(&format!("ui : {chunk} : porte de la fin de tour automatique non posée, accords bloqués au minuteur écoulé seul"));
+                }
                 Some(text)
             }
             Err(e) => {
@@ -2121,6 +2070,16 @@ mod tests {
             assert!(patch_pause(&new).is_err(), "pas deux fois");
         }
         assert!(patch_pause(b"function Autre() end").is_err());
+    }
+
+    #[test]
+    fn mph_sans_immobilisation_des_absents_sous_pol() {
+        let Some(src) = read(format!(r"{MPH}\data\MP_helper.lua")) else { return };
+        let new = patch_mph_pm(&src).unwrap();
+        assert!(new.starts_with(&src) && new.ends_with(MPH_PM_BLOCK.as_bytes()));
+        assert!(patch_mph_pm(&new).is_err(), "pas deux fois");
+        assert!(patch_mph_pm(b"function OnDrop(playerID) end").is_err(), "pas le script de MPH");
+        assert!(is_file(r"C:\x\3307282026\data\MP_helper.lua", "MP_helper.lua"));
     }
 
     #[test]

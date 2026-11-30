@@ -1,6 +1,7 @@
 //! Lecture d'une release : manifeste signé, puis fichiers contrôlés par leur SHA-256 (voir
-//! release/README.md). Commun à Windows et Linux : seuls les dossiers (`work_dir`, `data_dir`)
-//! diffèrent. Les téléchargements passent par `http` : WinHTTP sous Windows, ureq sous Linux.
+//! release/README.md). Commun à Windows, Linux et macOS : seuls les dossiers (`work_dir`, `data_dir`)
+//! et le nom du manifeste (`MANIFEST`) diffèrent. Les téléchargements passent par `http` : WinHTTP
+//! sous Windows, ureq sous Linux et macOS.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -17,7 +18,12 @@ const RELEASES: &str = "https://github.com/Goaterino/Civ6-BetterGameExperience/r
 /// Liste des releases publiées (les brouillons n'y sont pas sans jeton), pour le canal pré-release :
 /// `releases/latest` ne désigne jamais une pré-release.
 const API_RELEASES: &str = "https://api.github.com/repos/Goaterino/Civ6-BetterGameExperience/releases?per_page=30";
+#[cfg(not(feature = "cle-de-test"))]
 const PUBLIC_KEY: &str = include_str!("../../release/public_key.txt");
+/// Installeur de test : la clé de test, dont la clé privée est publique dans le dépôt
+/// (updater/macos/test). Un installeur ainsi compilé ne doit jamais être distribué.
+#[cfg(feature = "cle-de-test")]
+const PUBLIC_KEY: &str = include_str!("../macos/test/public_key.txt");
 
 #[derive(Deserialize)]
 pub struct Manifest {
@@ -33,15 +39,16 @@ pub struct File {
 }
 
 /// Dossier de travail, où le manifeste et les fichiers sont téléchargés avant l'installation.
-/// Windows : `%TEMP%\BetterGameExperience`.
-#[cfg(windows)]
+/// Windows : `%TEMP%\BetterGameExperience` ; macOS : `$TMPDIR/BetterGameExperience`, déjà privé à
+/// l'utilisateur.
+#[cfg(not(target_os = "linux"))]
 pub fn work_dir() -> PathBuf {
     std::env::temp_dir().join("BetterGameExperience")
 }
 
 /// Linux : `$XDG_CACHE_HOME/BetterGameExperience` (`~/.cache` par défaut), privé à l'utilisateur.
 /// Pas de dossier prévisible dans `/tmp` : un autre utilisateur pourrait le créer avant.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub fn work_dir() -> PathBuf {
     crate::sys::xdg_dir("XDG_CACHE_HOME", ".cache", &crate::sys::env)
         .unwrap_or_else(std::env::temp_dir)
@@ -49,18 +56,26 @@ pub fn work_dir() -> PathBuf {
 }
 
 /// Crée `dir` et ses parents ; sous Linux, privé à l'utilisateur (mode 0700).
-#[cfg(windows)]
+#[cfg(not(target_os = "linux"))]
 pub fn create_private_dir(dir: &Path) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub fn create_private_dir(dir: &Path) -> Result<(), String> {
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     let err = |e: std::io::Error| format!("{}: {e}", dir.display());
     fs::DirBuilder::new().recursive(true).mode(0o700).create(dir).map_err(err)?;
     fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).map_err(err)
 }
+
+/// Manifeste de la release pour cette plateforme. Celui de Windows ne liste que les deux DLL (un
+/// installeur Windows déjà distribué refuse tout autre fichier) : macOS a le sien.
+/// Linux pose les mêmes DLL que Windows (le jeu Windows sous Proton) : même manifeste.
+#[cfg(not(target_os = "macos"))]
+pub const MANIFEST: &str = "manifest.json";
+#[cfg(target_os = "macos")]
+pub const MANIFEST: &str = "manifest-macos.json";
 
 /// Dossier des choix du joueur et de la copie de l'installeur : `%LOCALAPPDATA%\BetterGameExperience`.
 #[cfg(windows)]
@@ -70,9 +85,20 @@ pub fn data_dir() -> Option<PathBuf> {
 
 /// Linux : `$XDG_DATA_HOME/BetterGameExperience` (`~/.local/share` par défaut). Le proxy de
 /// démarrage y cherche `bge-launch.sh` (startup_proxy/src/wine.rs).
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 pub fn data_dir() -> Option<PathBuf> {
     Some(crate::sys::xdg_dir("XDG_DATA_HOME", ".local/share", &crate::sys::env)?.join("BetterGameExperience"))
+}
+
+/// Sous macOS : `~/Library/Application Support/BetterGameExperience`, qui reçoit aussi les dylibs
+/// (`dylib/`) et la copie du lanceur (`BetterGameExperience.app`). `BGE_DATA_DIR` le remplace
+/// (tests).
+#[cfg(target_os = "macos")]
+pub fn data_dir() -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os("BGE_DATA_DIR").filter(|d| !d.is_empty()) {
+        return Some(PathBuf::from(dir));
+    }
+    Some(crate::sys::home()?.join("Library/Application Support/BetterGameExperience"))
 }
 
 /// Jusqu'à la v0.5.0 le projet s'appelait BetterGameDLLs : au premier lancement, les choix gardés
@@ -144,8 +170,8 @@ pub fn fetch_manifest(work: &Path) -> Result<Manifest, String> {
     } else {
         format!("{RELEASES}/latest/download")
     };
-    for name in ["manifest.json", "manifest.json.sig"] {
-        download(&format!("{base}/{name}"), &work.join(name))?;
+    for name in [MANIFEST.to_string(), format!("{MANIFEST}.sig")] {
+        download(&format!("{base}/{name}"), &work.join(&name))?;
     }
     verify_manifest(work)
 }
@@ -216,8 +242,8 @@ fn verify_manifest(work: &Path) -> Result<Manifest, String> {
     let b64 = base64::engine::general_purpose::STANDARD;
     let key: [u8; 32] = b64.decode(PUBLIC_KEY.trim()).unwrap().try_into().unwrap();
     let key = VerifyingKey::from_bytes(&key).unwrap();
-    let data = fs::read(work.join("manifest.json")).map_err(|e| format!("manifest.json : {e}"))?;
-    let sig = fs::read_to_string(work.join("manifest.json.sig")).map_err(|e| format!("manifest.json.sig : {e}"))?;
+    let data = fs::read(work.join(MANIFEST)).map_err(|e| format!("{MANIFEST} : {e}"))?;
+    let sig = fs::read_to_string(work.join(format!("{MANIFEST}.sig"))).map_err(|e| format!("{MANIFEST}.sig : {e}"))?;
     let sig = b64.decode(sig.trim()).ok().and_then(|s| <[u8; 64]>::try_from(s).ok());
     let sig = sig.ok_or(t(tx::UNREADABLE_MANIFEST_SIGNATURE))?;
     key.verify_strict(&data, &Signature::from_bytes(&sig)).map_err(|_| t(tx::INVALID_MANIFEST_SIGNATURE))?;
@@ -307,7 +333,14 @@ mod network {
     #[ignore]
     fn deux_canaux_sur_github() {
         let dir = std::env::temp_dir().join("bgd_test_canaux");
-        std::env::set_var(if cfg!(windows) { "LOCALAPPDATA" } else { "XDG_DATA_HOME" }, &dir);
+        let var = if cfg!(windows) {
+            "LOCALAPPDATA"
+        } else if cfg!(target_os = "macos") {
+            "BGE_DATA_DIR"
+        } else {
+            "XDG_DATA_HOME"
+        };
+        std::env::set_var(var, &dir);
         for on in [false, true] {
             set_prerelease(on);
             assert_eq!(prerelease(), on);

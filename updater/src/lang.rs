@@ -1,9 +1,9 @@
 //! Langues de l'installeur : celles de Better Balanced Game. Les textes sont dans `textes`, généré
 //! par `textes/gen_textes.py` depuis `textes/<langue>.xml` : un tableau `Texts` par texte, une entrée
 //! par langue de `LANGUAGES`, dans le même ordre. Le choix du joueur (liens en bas des fenêtres sous
-//! Windows, commande `lang` sous Linux) est gardé dans `langue.txt` du dossier de données ; sans choix,
-//! la langue du système (Windows : langue de l'interface ; Linux : `LC_ALL`, puis `LC_MESSAGES`, puis
-//! `LANG`), sinon l'anglais.
+//! Windows et macOS, commande `lang` sous Linux) est gardé dans `langue.txt` du dossier de données
+//! (`release::data_dir`) ; sans choix, la langue du système (Windows : langue de l'interface ; Linux :
+//! `LC_ALL`, puis `LC_MESSAGES`, puis `LANG` ; macOS : la première langue préférée), sinon l'anglais.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -55,27 +55,40 @@ fn system_language() -> Option<usize> {
     LANGUAGES.iter().position(|l| l.primary == primary)
 }
 
-/// Langue de la locale POSIX.
-#[cfg(unix)]
+/// Linux : langue de la locale POSIX.
+#[cfg(target_os = "linux")]
 fn system_language() -> Option<usize> {
     system_locale(&|name| std::env::var_os(name)).and_then(|l| from_locale(&l))
 }
 
 /// Langue d'une locale POSIX (`fr_FR.UTF-8`, `pt_BR`, `zh_CN@x`) : le préfixe avant `_`, `.` ou `@`.
-/// Compilé partout, pour que ses tests tournent aussi sous Windows.
-#[cfg_attr(not(unix), allow(dead_code))]
+/// Compilé partout, pour que ses tests tournent aussi sous Windows et macOS.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn from_locale(locale: &str) -> Option<usize> {
     let prefix = locale.split(['_', '.', '@']).next()?.to_ascii_lowercase();
     LANGUAGES.iter().position(|l| l.code == prefix)
 }
 
 /// Première variable de locale définie et non vide, dans l'ordre de priorité POSIX.
-#[cfg_attr(not(unix), allow(dead_code))]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn system_locale(env: &dyn Fn(&str) -> Option<std::ffi::OsString>) -> Option<String> {
     ["LC_ALL", "LC_MESSAGES", "LANG"]
         .iter()
         .find_map(|v| env(v).filter(|s| !s.is_empty()))
         .map(|s| s.to_string_lossy().into_owned())
+}
+
+/// Première des langues préférées de macOS que l'installeur connaît (`fr-FR` → `fr`).
+#[cfg(target_os = "macos")]
+fn system_language() -> Option<usize> {
+    crate::sys::preferred_languages().iter().find_map(|tag| from_tag(tag))
+}
+
+/// Rang dans `LANGUAGES` d'une étiquette BCP 47 (`pt-BR`, `zh-Hans-CN`).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn from_tag(tag: &str) -> Option<usize> {
+    let code = tag.split(['-', '_']).next()?.to_ascii_lowercase();
+    LANGUAGES.iter().position(|l| l.code == code)
 }
 
 pub fn init() {
@@ -163,6 +176,14 @@ mod tests {
             _ => None,
         };
         assert_eq!(system_locale(&env).as_deref(), Some("it_IT.UTF-8"));
+    }
+
+    #[test]
+    fn etiquettes_du_systeme() {
+        assert_eq!(from_tag("fr-FR"), Some(1));
+        assert_eq!(from_tag("pt-BR"), Some(8));
+        assert_eq!(from_tag("zh-Hans-CN"), Some(10));
+        assert_eq!(from_tag("nl-NL"), None);
     }
 
     #[test]

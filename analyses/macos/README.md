@@ -143,17 +143,163 @@ Reste à lancer l'essai sur un Mac ordinaire, SIP actif (la commande ci-dessus, 
 les outils en ligne de commande de Xcode). La variante `strict` doit alors refuser l'injection, et
 la variante `jeu` tranche.
 
+## Résultats sur un Mac ordinaire (2026-11-16)
+
+MacBook Apple Silicon, macOS 26.6.2, **SIP actif**. Cette fois la variante `strict` refuse
+l'injection (« different Team IDs ») : le système applique les règles de signature d'un Mac de
+joueur, et la variante `jeu` tranche. Elle démarre avec les drapeaux `0x22011301` en arm64
+(`VALID HARD KILL ENFORCEMENT RUNTIME`) et `0x22010301` sous Rosetta (sans `ENFORCEMENT`).
+
+| Essai, variante `jeu` | arm64 | x86_64 (Rosetta) |
+|---|---|---|
+| injection par `DYLD_INSERT_LIBRARIES` | OK | OK |
+| `MAP_JIT` | OK | OK |
+| page RW passée RX | **processus tué** | OK |
+| accroche de l'import `dlopen`, appelée pour `GameCore_XP2.dll` | OK | OK |
+| exe : `mprotect` RW, ou RWX | refusé | refusé |
+| exe : `mach_vm_protect` avec `VM_PROT_COPY` | **processus tué** | OK |
+| exe : copie anonyme posée par `mach_vm_remap` | processus tué | écrit, sans effet |
+| exe : **copie `MAP_JIT` posée par `mach_vm_remap`** | **OK** | écrit, sans effet |
+| bundle : `mprotect` RW puis RX | processus tué | OK |
+| bundle : `mach_vm_protect` avec `VM_PROT_COPY` | processus tué | OK |
+| bundle : copie `MAP_JIT` posée par `mach_vm_remap` | **OK** | écrit, sans effet |
+| signature du processus après les patchs | valide | valide |
+| bout en bout, fonctions de l'exe et du bundle détournées | **oui** | **oui** |
+
+Conclusions, qui remplacent celles tirées de la CI :
+
+- **Le portage des détours est possible**, dans les deux architectures, signature du jeu intacte.
+- **arm64 : seule la copie `MAP_JIT` posée par `mach_vm_remap` passe.** On copie la page de code
+  dans une zone `MAP_JIT`, on y écrit le patch (`pthread_jit_write_protect_np`), puis on pose la
+  copie à l'adresse de la page d'origine. Toute page de code rendue inscriptible autrement tue le
+  processus, et une page RW passée RX aussi : les trampolines vont en `MAP_JIT`.
+- **x86_64 sous Rosetta : `mach_vm_protect` avec `VM_PROT_COPY`** (la copie posée par
+  `mach_vm_remap` y est écrite, mais Rosetta exécute toujours sa traduction de l'ancien code). Un Mac
+  Intel reste à mesurer ; la CI y donnait `mach_vm_protect`.
+- Le patch choisit donc sa méthode par architecture, et vérifie l'effet (relire l'octet ne suffit
+  pas sous Rosetta).
+
 ## Plan
 
-1. Refaire l'essai sur un Mac dont SIP est actif, et en tirer la méthode de détour.
-2. Chargeur : dylib injectée qui accroche `dlopen` et charge le proxy à la place de
-   `GameCore_XP2.dll`. `win.rs`, `patch.rs` et `exe.rs` passent derrière une couche par plateforme.
+1. ~~Refaire l'essai sur un Mac dont SIP est actif~~ : fait, voir plus haut.
+2. ~~Chargeur~~ : **fait** (2026-11-16). `libBGE_Chargeur.dylib` ([startup_proxy/src/macos.rs](../../startup_proxy/src/macos.rs))
+   accroche l'import `dlopen` de l'exe et ouvre `BGD_GameCore_XP2.dylib` ([proxy/src/macos.rs](../../proxy/src/macos.rs))
+   à la place de `GameCore_XP2.dll` ; le proxy charge l'original et relaie ses deux exports par un saut
+   (fonctions nues : registres et pile intacts). Repli sur l'original si le proxy manque ou échoue.
+   Lecture Mach-O commune dans [proxy/src/macho.rs](../../proxy/src/macho.rs), journal dans
+   `~/Library/Application Support/BetterGameExperience/RolloverProxy.log`. Sous Windows, chaque crate
+   garde sa racine dans `lib_windows.rs`, inchangée. Construction : `bash macos_dylibs.sh`
+   (universelles, signées ad hoc). Vérifié dans le vrai jeu (arm64, Civ6 Aspyr 1.4.6, partie
+   Gathering Storm lancée) : chargeur injecté, proxy chargé à la place de GameCore, partie jouable.
+   Aucun correctif encore : les étapes 3 et 4 posent les détours, avec la méthode de patch par
+   architecture mesurée plus haut.
 3. Interface : retrouver `luaL_loadbuffer` et la lecture XML dans l'exe macOS. Tous les correctifs
    Lua, l'onglet d'options et le salon suivent.
+   **Accroches posées et vérifiées dans le jeu (arm64, 2026-11-16)** :
+   - **`luaL_loadbuffer`** ([startup_proxy/src/macos_lua.rs](../../startup_proxy/src/macos_lua.rs)) :
+     HavokScript est lié dans l'exe. Retrouvée depuis la chaîne `=(load)` (`luaB_load`), qui appelle
+     `hks_load(L, réglages, lecteur, données, nom)` ; parmi ses cinq appelants, `hksL_loadbuffer(L,
+     réglages, buff, taille, nom)` (lecteur `getS`), dont l'enveloppe à quatre arguments, appelée par
+     le seul chargeur de scripts du moteur (`LuaSystem`), est `luaL_loadbuffer`. arm64 0x100985898,
+     x86_64 0x100a1ed80, trouvées par signature. Le début est remplacé par un saut, l'accroche appelle
+     `hksL_loadbuffer` elle-même. Dans le jeu : les 225 scripts de l'interface y passent
+     (`C:\Emu\AppAssets\Base\Assets\UI\Options.lua` : le portage d'Aspyr émule les chemins Windows).
+   - **Lecture XML** ([startup_proxy/src/macos_xml.rs](../../startup_proxy/src/macos_xml.rs)) : pas de
+     `fopen` (le jeu ouvre par descripteur, puis `fdopen`). Retrouvée par une pile d'appels prise à
+     l'ouverture d'`Options.xml` (accroches de diagnostic sur `read`, `mmap`, `fdopen`, variable
+     `BGE_DIAG_FICHIERS`) : `load_file(doc, chemin wchar_t, options)` en 0x1005c57b8 lit le fichier dans
+     le tampon du document (`doc + 8`) puis appelle `parse(doc, texte, options)` en 0x1005c5920. Les
+     deux sont accrochées par trampoline (prologue de quatre instructions de pile) ; le texte est
+     remplacé dans le tampon du document par `Platform::MemoryBuffer::GrowToFit`, exportée. Vérifié :
+     `Options.xml` remplacé, analysé, écran d'options intact. x86_64 : signatures à relever.
+   - L'exe garde les noms de ses exports (`Platform::OpenFile`, `MemoryBuffer::GrowToFit`…) :
+     `objdump` les affiche dans le code désassemblé, une aide pour l'étape 4.
+   - **Onglet BetterGameExperience** ([startup_proxy/src/macos_options.rs](../../startup_proxy/src/macos_options.rs)) :
+     les textes d'`Options.xml` et d'`Options.lua` sont communs avec Windows
+     ([options_texte.rs](../../startup_proxy/src/options_texte.rs)). Les fonctions natives du bloc
+     Lua (lire, écrire, réinitialiser `rollover_proxy.cfg`, à côté du journal) sont publiées dans la
+     table globale juste avant la compilation d'`Options.lua`, par les exports
+     `hks_pushnamedcclosure` et `hks_obj_rawset` (table globale en `L + 0x70`) et `lua_pushlstring`,
+     non exportée, trouvée par signature (0x10090f828). Une courte cale Lua leur donne les noms du
+     bloc Windows. Vérifié dans le jeu (arm64, 2026-11-17) : onglet affiché, limiteur d'images
+     ajouté, `Options.lua` compilé. x86_64 : signature de `lua_pushlstring` à relever.
+   - **Salon** ([startup_proxy/src/macos_salon.rs](../../startup_proxy/src/macos_salon.rs)) : les
+     blocs de Windows (`salon.lua`, `partie.lua`, `chargement.lua`, le BGE Check dans
+     `StagingRoom.xml`), communs ([salon_texte.rs](../../startup_proxy/src/salon_texte.rs)), avec des
+     natives à une seule chaîne et une cale Lua. Tant que tous les correctifs POL ne sont pas
+     portés, le Mac annonce `<version>-macos-partiel` : seul (ou entre Mac), verdict 1 et correctifs
+     portés actifs ; avec un PC, versions différentes, POL coupé pour tous. Vérifié dans le jeu
+     (2026-11-17, partie multijoueur seul, salon de MPH) : annonce, verdict 1, POL actifs, relais
+     du verdict ajouté à `InGame.lua`. Le test a révélé une boucle du salon commune aux deux
+     systèmes : sans médias des signaux, `BGD_MEDIAS` vide relu `nil` relançait la publication à
+     chaque `PlayerInfoChanged` (corrigé dans `salon.lua`).
+   - Reste : les blocs Lua des correctifs d'interface.
 4. Correctifs de GameCore : reporter les `Site` par architecture, les correctifs POL d'abord
-   (ils conditionnent le multijoueur entre Mac et Windows).
+   (ils conditionnent le multijoueur entre Mac et Windows). Le GameCore macOS n'a plus ses noms de
+   fonctions mais garde ses chaînes de journal et ses noms RTTI (`N8GameCore8Messages15DiplomacyActionE`…) :
+   les vtables en découlent, et les fonctions se retrouvent par comparaison avec l'analyse Windows.
+   Les sites sont des adresses fixes vérifiées octet par octet au chargement, comme sous Windows.
+   - **Fin de tour** ([proxy/src/fin_tour_mac.rs](../../proxy/src/fin_tour_mac.rs)) : porté (arm64),
+     posé dans le jeu. État lu par l'export `BgdPolActifs` du chargeur
+     ([proxy/src/pol_mac.rs](../../proxy/src/pol_mac.rs)) ; bit `ST_POL` (16) du proxy levé quand
+     les correctifs portés sont posés.
+   - **Ports** ([proxy/src/ports_mac.rs](../../proxy/src/ports_mac.rs)) : porté (arm64), vérifié
+     dans le jeu (2026-11-17) : Sinbad repart d'un port et d'un autre district.
+   - **Modificateurs de production** ([proxy/src/production_mac.rs](../../proxy/src/production_mac.rs)) :
+     porté (arm64) par la vtable de `AdjustUnitProduction`. Le suivi de FAutoArchive y est en
+     ligne : l'accroche appelle l'originale puis ajoute l'écart. Conversion commune avec Windows
+     ([production_calcul.rs](../../proxy/src/production_calcul.rs)). Vérifié dans le jeu
+     (2026-11-17) : Ilkum retiré, -30 % corrigé de +1/256.
+   - **Empilement** ([proxy/src/empilement_mac.rs](../../proxy/src/empilement_mac.rs)) : porté
+     (arm64), compteurs retrouvés par les `GlobalParameters` qu'ils lisent (`+0x1b0`, `+0x234`),
+     règle commune avec Windows ([empilement_regle.rs](../../proxy/src/empilement_regle.rs)).
+     Offsets de l'unité : ceux de Windows plus 8. Posé dans le jeu (2026-11-17) ; un combat avec
+     unités empilées reste à observer.
+   - **Spectateurs** ([proxy/src/spectateurs_mac.rs](../../proxy/src/spectateurs_mac.rs)) : porté
+     (arm64). Tourisme `0x8e8c78`/`0x8e96e4`, votes `0xc1de04`/`0xc1e0a0` (retrouvés par l'exécution
+     des opérations `WORLD_CONGRESS_*_VOTE` ; `0xc1eb30`, d'abord accroché par erreur, est
+     `WORLD_CONGRESS_DISCUSSION_SELECTION`, proposer un sujet, corrigé le 2026-11-18), dépouillement `0xc28d78` ; spectateur par
+     `0x383328([0x1390240], id)` puis `0x38a0cc` (ce qu'appelle `GetLeaderTypeID`). Offsets du
+     joueur et de la culture : ceux de Windows plus 8. Formule commune
+     ([spectateurs_calcul.rs](../../proxy/src/spectateurs_calcul.rs)) ; `WorldCongress.lua` corrigé
+     par le chargeur avec le texte commun ([congres_texte.rs](../../proxy/src/congres_texte.rs)),
+     `Civ6RolloverProxy_Pol()` lisant l'export `BgdCongres` du proxy. Vérifié dans le jeu
+     (2026-11-17, BSM, 2 spectateurs) : tourisme divisé par 8 au lieu de 10, votes du spectateur
+     refusés, dépouillement sans sa voix d'office.
+   - **Congrès** ([proxy/src/congres_mac.rs](../../proxy/src/congres_mac.rs)) : porté (arm64).
+     L'annulation de fin de tour `0x8ae624` (appelée en `0x9f56a8`, `0x9f5b7c`, `0x9f5dd4`) est
+     réécrite avec la règle commune ([congres_regle.rs](../../proxy/src/congres_regle.rs)) ; segment
+     courant `[0x1394090]` indexé par `0x138e460`, drapeau en `+0x50` (bit 2), type en `+0x18`. Avant
+     un second vote (détours des spectateurs sur `0xc1de04` et `0xc1e0a0`), le coût des voix déjà
+     payées (`0xae0f4c`) est rendu par `0x8c460c`, raison 1 (résolution) ou 2 (proposition), puis
+     repris si le jeu refuse le vote ; le cumul gagné (`+0xe0`) est remis à la main, le suivi étant
+     en ligne sous macOS. Les écrans (`WorldCongressPopup`, `Intro`, `BetweenTurns` et son XML)
+     reçoivent les textes communs ([congres_texte.rs](../../proxy/src/congres_texte.rs)) par
+     [startup_proxy/src/macos_congres.rs](../../startup_proxy/src/macos_congres.rs), état par
+     l'export `BgdCongres`. Posé et compilé dans le jeu (2026-11-18) ; le retour au vote demande un
+     second joueur humain (les IA votent aussitôt) et reste à observer.
+   - **Citoyens** ([proxy/src/citoyens_mac.rs](../../proxy/src/citoyens_mac.rs)) : porté (arm64).
+     Retrouvé depuis `SetFavoredYield` (Lua `0x759d18` → `0x2c08ec` → placement `0x2bf290`). Le
+     choix des cases (`18010f050` sous Windows) est en ligne dans la notation des emplacements
+     `0x2bf5e8`, de `0x2bf964` à `0x2bff6c` : candidats de `x26` à `x26 + 0x18 × w23` (même
+     disposition), `K` en `[x21 + 0x68]`, `T` en `[sp + 0x14]`. `ldr w27, [x21, #0x68]` (`0x2bf968`)
+     saute vers un relais qui applique la règle commune
+     ([citoyens_regle.rs](../../proxy/src/citoyens_regle.rs)) et reprend en `0x2bff70` (pose des
+     citoyens, fin du choix dans `x19`), ou rejoue l'instruction. Le choix du jeu, reproduit
+     (`choix_du_jeu`, nœuds de `0x28` octets comparés en `0x2bfd50`), sert au journal des écarts.
+     Posé dans le jeu, tours joués (2026-11-18) ; aucun écart journalisé pendant ce test.
+   - Reste : départ simultané ; puis x86_64. Quand tout est porté, le suffixe `-macos-partiel` disparaît.
 5. Distribution : installation sous macOS, signature ad hoc des dylibs (obligatoire en arm64),
    compilation et tests sur une machine macOS de la CI, journal et réglages hors de `%LOCALAPPDATA%`.
+   **Le lanceur est fait** ([updater/README.md](../../updater/README.md#macos)) : il pose les deux
+   dylibs dans `~/Library/Application Support/BetterGameExperience/dylib`, sans toucher `Civ6.app`, et
+   lance le jeu avec `DYLD_INSERT_LIBRARIES` par l'option de lancement Steam. Le chargeur à écrire
+   (étape 2) s'appelle `libBGE_Chargeur.dylib`, trouve le proxy de GameCore dans `BGE_DYLIBS`, et doit
+   ne rien faire dans `Civ6_Exe`, le lanceur d'Aspyr, qui reçoit aussi la variable.
+
+Relevé sur un Mac M-series (macOS 26.6, build Steam 15296837, Civ6 Aspyr 1.4.6) : les dylibs du jeu
+sont dans `Civ6.app/Contents/MacOS`, pas dans `Frameworks` ; `SteamDefaultPlayExecutable` est
+`Contents/MacOS/Civ6_Exe_Child`.
 
 Reste à obtenir d'un joueur sous macOS : le tableau de l'essai lancé sur son Mac, la liste des
 fichiers du `.app` (`find "Civilization VI.app" -type f`), pour savoir où sont les dylibs livrées,

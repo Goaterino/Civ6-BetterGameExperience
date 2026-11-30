@@ -117,6 +117,81 @@ qu'une traduction peut placer dans un autre ordre.
   sinon l'anglais.
 - Les boutons standard de Windows (« Fermer », « OK ») suivent la langue de Windows, pas ce choix.
 
+## macOS
+
+La même crate compile en lanceur macOS, `BetterGameExperience.app` (universel arm64 et x86_64, comme
+le jeu). La partie propre à macOS est dans [src/macos/](src/macos/), sur le modèle de `src/windows/` :
+`app.rs` (le déroulé de `windows/app.rs`, plus l'option de lancement Steam et l'injection des
+dylibs), `game.rs`, `gui.rs` (NSAlert), `http.rs` (ureq 2 et le TLS du système) et `sys.rs`. Le
+reste (manifeste signé, canaux, langues, états, pose et retour en arrière) est commun. `cfg(unix)`
+couvrant aussi macOS, le code et les dépendances Linux sont sous `target_os = "linux"`.
+
+**État** : le lanceur est prêt, mais les dylibs qu'il pose (le chargeur et le proxy de GameCore pour
+macOS) ne sont pas encore écrites, voir [analyses/macos](../analyses/macos/README.md). Tant qu'aucune
+release n'a de `manifest-macos.json`, la fenêtre affiche « Dernière version inconnue » (HTTP 404).
+
+Différences avec Windows :
+
+- **Jeu** : le dossier Steam qui contient `Civ6.app/Contents/MacOS/GameCore_XP2.dll` (le GameCore du
+  port d'Aspyr, un bundle Mach-O malgré son extension), cherché dans les bibliothèques de
+  `~/Library/Application Support/Steam/steamapps/libraryfolders.vdf`. Jeu en cours : processus
+  `Civ6_Exe` (lanceur d'Aspyr) ou `Civ6_Exe_Child` (le jeu), lus par libproc.
+- **Rien n'est posé dans le jeu** : `Civ6.app` est scellé par sa signature. Les deux dylibs
+  (`libBGE_Chargeur.dylib`, `BGD_GameCore_XP2.dylib`, voir [proxy/src/noms.rs](../proxy/src/noms.rs))
+  vont dans `~/Library/Application Support/BetterGameExperience/dylib`, sans droits
+  d'administrateur. Même contrôle qu'à Windows : manifeste signé, SHA-256, marques
+  `StartupProxyStatus` et `RolloverProxyStatus`, pose par fichiers temporaires puis renommage.
+- **Manifeste** : `manifest-macos.json` et sa signature, à côté de `manifest.json` dans la release
+  (`release/manifest.py build --platform macos`). Les installeurs Windows déjà distribués refusent
+  tout manifeste qui liste autre chose que leurs deux DLL : macOS ne peut pas partager le leur.
+- **Option de lancement Steam, indispensable** : c'est elle qui charge BetterGameExperience.
+  ```
+  "~/Library/Application Support/BetterGameExperience/BetterGameExperience.app/Contents/MacOS/BetterGameExperience" %command%
+  ```
+  (chemin complet, sans `~`). Au lancement, le lanceur met à jour comme sous Windows, puis lance le
+  jeu avec `DYLD_INSERT_LIBRARIES` sur le chargeur, que les droits du jeu autorisent
+  (`allow-dyld-environment-variables`), et `BGE_DYLIBS` sur le dossier des dylibs. Si les deux dylibs
+  ne sont pas là (désinstallation), le jeu se lance tel quel.
+- **Steam configuré par le lanceur** : après l'installation, il écrit cette option pour Civilization VI
+  (`apps > 289070 > LaunchOptions`) dans `userdata/*/config/localconfig.vdf` de chaque compte Steam
+  du Mac, en gardant les options du joueur (le lanceur se place devant `%command%`) et en remplaçant
+  un ancien chemin du lanceur. Steam lit ce fichier au démarrage et le réécrit en quittant : s'il est
+  ouvert, la fenêtre propose **Redémarrer Steam** (`steam://exit`, écriture une fois Steam fermé, puis
+  réouverture). L'ancien fichier reste à côté (`localconfig.vdf.bge`), le nouveau le remplace d'un
+  coup. La désinstallation retire l'option si Steam est fermé (restée, elle ne gêne pas : le jeu se
+  lance alors sans BetterGameExperience). En cas d'échec, l'option est copiée dans le presse-papiers
+  avec la marche à suivre pour la coller dans Steam.
+- **Emplacement fixe** : le bundle se copie dans
+  `~/Library/Application Support/BetterGameExperience/BetterGameExperience.app` (copie dans un
+  dossier temporaire, puis renommage), d'où l'option de lancement le désigne. Pas de nettoyage des
+  anciens téléchargements.
+- **Fenêtres** : `NSAlert` d'AppKit (crates objc2). Les liens de commande deviennent des boutons,
+  leurs descriptions passent sous le texte ; les détails sont affichés en petit ; la case
+  pré-release et un menu des langues sont dans la vue accessoire, et les changer ferme la fenêtre,
+  comme les liens du TaskDialog.
+- **HTTPS** : ureq avec le TLS du système (Security.framework, par native-tls), proxy des variables
+  `HTTPS_PROXY`/`ALL_PROXY`. Mêmes essais qu'à Windows.
+- **Langue** : sans choix, la première des langues préférées de macOS que l'installeur connaît.
+- **Dossier des choix** (`langue.txt`, `canal.txt`, `installe.txt`) :
+  `~/Library/Application Support/BetterGameExperience`, ou `BGE_DATA_DIR` s'il est défini (tests).
+
+Construire le bundle et son archive (`updater/target/macos/BetterGameExperience_V<version>_macOS.zip`),
+avec les cibles `aarch64-apple-darwin` et `x86_64-apple-darwin` et les outils en ligne de commande de
+Xcode :
+```bash
+BGD_RELEASE=0.12.0 bash updater/macos/bundle.sh
+```
+La signature est ad hoc, sans certificat Developer ID ni notarisation : au premier lancement d'une
+archive téléchargée, Gatekeeper le refuse, et il faut passer par clic droit > Ouvrir (ou Réglages
+Système > Confidentialité et sécurité > Ouvrir quand même). La CI ([ci.yml](../.github/workflows/ci.yml),
+job `updater-macos`) lance les tests et garde l'archive comme artefact.
+
+**Installeur de test** : sans clé des releases ni release Mac publiée, l'artefact
+`BetterGameExperience-macOS-test` de la CI contient un installeur compilé avec la clé de test du dépôt,
+une fausse release signée avec elle (dylibs factices) et `essai.sh`, qui fait une installation de zéro
+sur un faux Steam et vérifie fichiers, configuration de Steam et injection. Voir
+[macos/test/README.md](macos/test/README.md).
+
 ## Tester sans GitHub
 
 `BGD_DIST` remplace GitHub par un dossier local qui contient une release signée (`manifest.json`,
@@ -136,10 +211,11 @@ et lance `install` (`curl -fsSL …/releases/latest/download/install.sh | sh`). 
 dans le manifeste : un installeur déjà distribué refuse tout manifeste qui liste plus que les deux DLL.
 
 Organisation du code ([src/main.rs](src/main.rs)) : `release.rs`, `install.rs`, `lang.rs` et
-`textes.rs` (généré par [textes/gen_textes.py](../textes/gen_textes.py)) sont communs aux deux
+`textes.rs` (généré par [textes/gen_textes.py](../textes/gen_textes.py)) sont communs aux
 systèmes, avec quelques `#[cfg]` : même manifeste signé, mêmes contrôles, mêmes états. L'interface
-et le système sont dans `src/windows/` (TaskDialog, WinHTTP, registre, élévation) et `src/linux/`
-(ligne de commande, ureq, racines de Steam, `vdf.rs`, `launch.rs`). Ce qui change sous Linux :
+et le système sont dans `src/windows/` (TaskDialog, WinHTTP, registre, élévation), `src/linux/`
+(ligne de commande, ureq, racines de Steam, `vdf.rs`, `launch.rs`) et `src/macos/` (voir
+[macOS](#macos)). Ce qui change sous Linux :
 
 - **En ligne de commande** : `status`, `install`, `uninstall`, `launch-option`,
   `channel release|prerelease`, `lang <code>`, avec `--game-dir "<dossier>"` et `--yes`. Sans
@@ -170,7 +246,7 @@ et le système sont dans `src/windows/` (TaskDialog, WinHTTP, registre, élévat
   ignore donc un `steam://rungameid` envoyé de là. Le joueur relance le jeu depuis Steam.
 - **Réseau** : ureq (rustls, certificats racine embarqués) au lieu de WinHTTP.
 
-Tests : `cargo test` dans `updater/`, sous Windows et sous Linux (les deux dans le workflow ci).
-Les modules communs, `vdf.rs` et la lecture des locales ont leurs tests sur les deux systèmes.
+Tests : `cargo test` dans `updater/`, sous Windows, Linux et macOS (les trois dans le workflow ci).
+Les modules communs, `vdf.rs` et la lecture des locales ont leurs tests sur chaque système.
 Depuis Windows, la partie Linux se vérifie avec `cargo check --target x86_64-unknown-linux-musl`
 (ring demande un compilateur C pour la cible). Signature d'install.sh : `sh release/test_install_sh.sh`.

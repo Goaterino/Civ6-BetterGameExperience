@@ -1,5 +1,5 @@
 # Tests à chaque push et pull request (SOMMAIRE.md, « Tests continus ») : les trois crates Rust sur
-# Windows, comme le workflow de release, puis les tests Lua, ceux du relais des rapports et les textes
+# Windows, comme le workflow de release, le lanceur macOS sur macOS, puis les tests Lua, ceux du relais des rapports et les textes
 # sur Linux, avec l'installeur compilé pour Linux et install.sh. Sans secret ni écriture : les tests Lua qui ont
 # besoin des fichiers du jeu sont sautés.
 name: ci
@@ -33,6 +33,57 @@ jobs:
           (cd proxy && cargo test --release --locked && cargo test --release --locked --no-default-features)
           (cd startup_proxy && cargo test --release --locked && cargo test --release --locked --no-default-features)
           (cd updater && cargo +stable-x86_64-pc-windows-msvc test --release --locked)
+
+  # Le lanceur macOS (updater/, même code que l'installeur Windows) : tests, puis le bundle .app
+  # universel, signé ad hoc, gardé comme artefact pour l'essayer sur un Mac.
+  updater-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust (arm64 et x86_64)
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Tests
+        run: cd updater && cargo test --release --locked
+
+      # Chargeur et proxy de GameCore macOS (analyses/macos/README.md, étape 2).
+      - name: Dylibs
+        run: |
+          (cd startup_proxy && cargo test --release --locked --no-default-features)
+          bash macos_dylibs.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BetterGameExperience-macOS-dylibs
+          path: target/macos/*.dylib
+
+      - name: Bundle
+        run: bash updater/macos/bundle.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BetterGameExperience-macOS
+          path: updater/target/macos/*.zip
+
+      # Installeur de test (clé de test du dépôt) et fausse release : updater/macos/test/README.md.
+      - name: Installeur de test
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
+          BGE_TEST=1 bash updater/macos/bundle.sh
+          PYTHON="$RUNNER_TEMP/venv/bin/python" bash updater/macos/test/fausse_release.sh
+          cp updater/macos/test/README.md updater/target/macos-test/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BetterGameExperience-macOS-test
+          path: |
+            updater/target/macos-test/*.zip
+            updater/target/macos-test/release/
+            updater/target/macos-test/faux_jeu/
+            updater/target/macos-test/essai.sh
+            updater/target/macos-test/README.md
 
   scripts:
     runs-on: ubuntu-latest
