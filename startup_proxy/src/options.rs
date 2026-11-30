@@ -538,6 +538,7 @@ mod tests {
         // Clés lues par le proxy de GameCore, et par celui-ci (verif_maj).
         let mut lib = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../proxy/src/lib_windows.rs")).unwrap();
         lib += include_str!("maj.rs");
+        lib += include_str!("logos.rs");
         lib += include_str!("zones.rs");
         lib += include_str!("debit_steam.rs");
         lib += include_str!("messages.rs");

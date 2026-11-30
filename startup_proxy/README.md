@@ -167,6 +167,16 @@ Pas de réglage dans l'onglet BetterGameExperience : rien ne change tant qu'on n
 entrées. Si la liste du jeu change de forme, elle reste telle quelle (journal :
 `liste du limiteur d'images introuvable`). Mesures : [rollover](../rollover/README.md).
 
+## Passer les logos au démarrage (`sauter_logos`)
+
+Activé par défaut sous Windows et Steam Play. Pour revoir les deux logos, désactiver le réglage
+dans **Options → BetterGameExperience**, puis relancer le jeu. Le réglage général `actif=off`
+les laisse aussi s'afficher. La cinématique d'introduction garde son réglage `PlayIntroVideo`.
+
+Le proxy détourne l'import `CreateFileA` de `bink2w64.dll` au démarrage. Seuls `logos.bk2` et
+`LOGO_2KFiraxis.bk2` dans `Base/Platforms/Windows/Movies` sont traités comme des fichiers
+absents. Les fichiers sur disque restent en place.
+
 ## Le profil des zones de l'exe (`profil_zones`)
 
 Réglage de diagnostic, désactivé par défaut (onglet BetterGameExperience, section Diagnostic, ou

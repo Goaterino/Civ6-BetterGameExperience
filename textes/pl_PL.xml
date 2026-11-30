@@ -59,6 +59,12 @@
 		<Row Tag="LOC_BGD_OPT_ACTIF_AIDE" Language="pl_PL">
 			<Text>Wyłącza naraz wszystkie zmiany proxy GameCore, bez odinstalowywania go: gra działa tak, jak bez proxy. Pozostałe ustawienia są zachowane, a ta karta pozostaje dostępna, aby je ponownie włączyć.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_NOM" Language="pl_PL">
+			<Text>Pomiń logotypy przy uruchamianiu</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_AIDE" Language="pl_PL">
+			<Text>Pomija dwa filmy z logotypami przy uruchamianiu gry. Nie zmienia ustawienia filmu wprowadzającego. Wymaga ponownego uruchomienia gry.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_VERIF_MAJ_NOM" Language="pl_PL">
 			<Text>Sprawdzaj aktualizacje</Text>
 		</Row>

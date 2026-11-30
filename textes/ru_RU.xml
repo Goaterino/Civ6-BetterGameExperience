@@ -59,6 +59,12 @@
 		<Row Tag="LOC_BGD_OPT_ACTIF_AIDE" Language="ru_RU">
 			<Text>Отключает сразу все изменения прокси GameCore, не удаляя его: игра ведёт себя так, как без прокси. Остальные настройки сохраняются, а эта вкладка остаётся доступной, чтобы снова его включить.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_NOM" Language="ru_RU">
+			<Text>Пропускать логотипы при запуске</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_AIDE" Language="ru_RU">
+			<Text>Пропускает два ролика с логотипами при запуске игры. Настройка вступительного ролика не меняется. Требуется перезапуск игры.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_VERIF_MAJ_NOM" Language="ru_RU">
 			<Text>Проверять обновления</Text>
 		</Row>

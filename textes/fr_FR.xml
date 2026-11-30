@@ -59,6 +59,12 @@
 		<Row Tag="LOC_BGD_OPT_ACTIF_AIDE" Language="fr_FR">
 			<Text>Désactive d'un coup tous les changements du proxy de GameCore, sans le désinstaller : le jeu se comporte comme sans proxy. Les autres réglages sont gardés, et cet onglet reste là pour le réactiver.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_NOM" Language="fr_FR">
+			<Text>Passer les logos au démarrage</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_AIDE" Language="fr_FR">
+			<Text>Passe les deux vidéos de logo au lancement. Le réglage de la cinématique d’introduction ne change pas. Nécessite de relancer le jeu.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_VERIF_MAJ_NOM" Language="fr_FR">
 			<Text>Recherche des mises à jour</Text>
 		</Row>

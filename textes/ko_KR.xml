@@ -59,6 +59,12 @@
 		<Row Tag="LOC_BGD_OPT_ACTIF_AIDE" Language="ko_KR">
 			<Text>GameCore 프록시의 모든 변경을 제거하지 않고 한 번에 끕니다. 게임은 프록시가 없는 것처럼 동작합니다. 다른 설정은 유지되며, 이 탭에서 다시 켤 수 있습니다.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_NOM" Language="ko_KR">
+			<Text>시작 로고 건너뛰기</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_AIDE" Language="ko_KR">
+			<Text>게임 시작 시 로고 영상 두 개를 건너뜁니다. 인트로 영상 설정은 바뀌지 않습니다. 게임을 다시 시작해야 합니다.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_VERIF_MAJ_NOM" Language="ko_KR">
 			<Text>업데이트 확인</Text>
 		</Row>
