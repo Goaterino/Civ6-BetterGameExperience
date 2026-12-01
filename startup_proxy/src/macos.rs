@@ -51,6 +51,8 @@ mod salon;
 #[path = "salon_texte.rs"]
 #[allow(dead_code)]
 mod salon_texte;
+#[path = "recherche_dirigeants.rs"]
+mod recherche_dirigeants;
 #[path = "xml_texte.rs"]
 mod xml_texte;
 #[path = "macos_absent.rs"]

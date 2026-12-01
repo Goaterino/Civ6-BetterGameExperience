@@ -292,6 +292,7 @@ unsafe extern "C" fn hook_loadbuffer(l: *mut c_void, buf: *const u8, size: usize
             (patch_options_lua(&src), "options : onglet des proxys et entrées du limiteur d'images ajoutés")
         }
         crate::salon::SCRIPT => (crate::salon::prepare(l, src), "salon : annonce de version ajoutée"),
+        crate::recherche_dirigeants::SCRIPT_SOLO => (crate::recherche_dirigeants::patch_lua_solo(src), "configuration solo : recherche de dirigeants ajoutée"),
         crate::salon::SCRIPT_PARTIE => {
             let text = crate::salon::prepare_partie(l, src);
             (crate::rapport::prepare_suivi(l, text), "partie : relais du verdict et suivi des rapports de bug ajoutés")
@@ -356,9 +357,19 @@ unsafe extern "C" fn hook_read_xml(path: *const u16, buf: *mut GameBuf) -> i32 {
         let b = &mut *buf;
         let Some(src) = b.text() else { return r };
         match crate::salon::patch_staging_xml(src) {
-            Ok(text) if replace_buffer(b, &text) => log(&format!("salon : {name} : bouton BGE Check et minuteur ajoutés")),
+            Ok(text) if replace_buffer(b, &text) => log(&format!("salon : {name} : bouton BGE Check, minuteur et recherche de dirigeants ajoutés")),
             Ok(_) => log(&format!("salon : {name} : allocation impossible, laissé tel quel")),
             Err(e) => log(&format!("salon : {name} laissé tel quel : {e}")),
+        }
+        return r;
+    }
+    if is_file(&name, crate::recherche_dirigeants::XML_SOLO) {
+        let b = &mut *buf;
+        let Some(src) = b.text() else { return r };
+        match crate::recherche_dirigeants::patch_xml_solo(src) {
+            Ok(text) if replace_buffer(b, &text) => log(&format!("configuration solo : {name} : champ de recherche ajouté")),
+            Ok(_) => log(&format!("configuration solo : {name} : allocation impossible, laissé tel quel")),
+            Err(e) => log(&format!("configuration solo : {name} laissé tel quel : {e}")),
         }
         return r;
     }

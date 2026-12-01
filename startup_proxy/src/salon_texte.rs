@@ -4,7 +4,12 @@
 use super::version::MARQUE;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-pub(crate) const LUA_BLOCK: &str = concat!(include_str!("../../textes/bgd_textes.lua"), include_str!("../../textes/bgd_texte.lua"), include_str!("salon.lua"));
+pub(crate) const LUA_BLOCK: &str = concat!(
+    include_str!("../../textes/bgd_textes.lua"),
+    include_str!("../../textes/bgd_texte.lua"),
+    include_str!("salon.lua"),
+    include_str!("recherche_dirigeants.lua"),
+);
 pub(crate) const SCRIPT: &str = "stagingroom.lua";
 pub(crate) const XML: &str = "StagingRoom.xml";
 /// Bouton de l'hôte, juste après celui-ci (même parent : la barre du haut du salon).
@@ -62,7 +67,7 @@ pub(crate) fn patch_staging_lua(src: &[u8]) -> Vec<u8> {
 }
 
 /// `StagingRoom.xml` avec le bouton du BGE Check après `BackButton` (même retrait) et le minuteur à
-/// la fin du contexte.
+/// la fin du contexte, avec l'instance du champ de recherche de dirigeants.
 pub(crate) fn patch_staging_xml(src: &[u8]) -> Result<Vec<u8>, String> {
     let text = std::str::from_utf8(src).map_err(|_| "texte non UTF-8".to_string())?;
     if text.contains("ID=\"BGD_CheckButton\"") {
@@ -81,6 +86,7 @@ pub(crate) fn patch_staging_xml(src: &[u8]) -> Result<Vec<u8>, String> {
     out.push_str(&text[fin..]);
     let fin = super::xml_texte::fin_du_contexte(&out)?;
     out.insert_str(fin, &format!("{MINUTEUR}\r\n"));
+    out.insert_str(fin, super::recherche_dirigeants::INSTANCE);
     Ok(out.into_bytes())
 }
 

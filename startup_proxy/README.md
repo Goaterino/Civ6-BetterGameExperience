@@ -267,6 +267,20 @@ piste « morceaux plus gros »
     correctif POL.
 - **Le journal.** `debit steam : …` dans `RolloverProxy.log`.
 
+## Recherche de dirigeants
+
+Dans le salon multijoueur, avec ou sans Multiplayer Helper (MPH), et dans la configuration solo,
+ouvrir le menu d'un dirigeant puis saisir une partie du nom du dirigeant ou de sa civilisation.
+Le champ reçoit le focus à l'ouverture et reste visible pendant le défilement. La recherche utilise
+les noms de la langue du jeu, sans tenir compte des majuscules ni des accents. Effacer le champ ou
+rouvrir le menu réaffiche la liste complète. Seul un clic sur un dirigeant change la sélection.
+Le menu est élargi d'une petite marge de chaque côté, avec une place réservée à la barre de
+défilement : les lignes ne couvrent plus la bordure et ne bougent pas quand la barre disparaît.
+
+Le proxy de démarrage ajoute le champ et le filtre au Lua et au XML chargés par le jeu
+(`StagingRoom` et `AdvancedSetup`). Le filtre passe les choix trouvés à la fonction d'affichage
+d'origine et laisse le jeu ou MPH gérer les droits de chaque emplacement et le clic sur un choix.
+
 ## Le salon multijoueur : qui a le proxy ?
 
 [src/salon.rs](src/salon.rs) et [src/salon.lua](src/salon.lua). Certains correctifs changent la

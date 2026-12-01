@@ -2,6 +2,9 @@
 <!-- Textes de BetterGameExperience en zh_Hans_CN : voir textes/README.md. -->
 <GameData>
 	<LocalizedText>
+		<Row Tag="LOC_BGD_RECHERCHE_DIRIGEANTS" Language="zh_Hans_CN">
+			<Text>搜索</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_CHOIX_ACTIVE" Language="zh_Hans_CN">
 			<Text>开启</Text>
 		</Row>

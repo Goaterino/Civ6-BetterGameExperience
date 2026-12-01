@@ -93,6 +93,8 @@ fn remplacement(chemin: &str, texte: &[u8]) -> Option<Vec<u8>> {
         (super::options_texte::patch_options_xml(texte), "options")
     } else if est(chemin, super::salon::XML) {
         (super::salon_texte::patch_staging_xml(texte), "salon")
+    } else if est(chemin, super::recherche_dirigeants::XML_SOLO) {
+        (super::recherche_dirigeants::patch_xml_solo(texte), "configuration solo")
     } else if est(chemin, super::congres::XML_ATTENTE) {
         (super::congres::xml_attente(texte), "congrès")
     } else {
