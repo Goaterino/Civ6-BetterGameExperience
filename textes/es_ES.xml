@@ -2,6 +2,9 @@
 <!-- Textes de BetterGameExperience en es_ES : voir textes/README.md. -->
 <GameData>
 	<LocalizedText>
+		<Row Tag="LOC_BGD_RECHERCHE_DIRIGEANTS" Language="es_ES">
+			<Text>Buscar</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_CHOIX_ACTIVE" Language="es_ES">
 			<Text>Activado</Text>
 		</Row>

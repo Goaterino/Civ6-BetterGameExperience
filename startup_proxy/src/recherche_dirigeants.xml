@@ -1,0 +1,9 @@
+  <Instance Name="BGD_RechercheDirigeants">
+    <Container ID="Conteneur" Anchor="L,T" Size="245,34">
+      <Grid ID="Fond" Texture="Controls_Search2" SliceCorner="30,13" SliceTextureSize="41,26" Anchor="C,C" Size="235,26">
+        <EditBox ID="Champ" Style="FontNormal16" Anchor="L,C" Offset="25,0" Size="202,22"
+                 MaxLength="64" CallOnChar="1" FocusStop="0" ConsumeMouse="1"/>
+        <Label ID="Indication" Style="FontNormal14" Anchor="L,C" Offset="25,0" ConsumeMouse="0"/>
+      </Grid>
+    </Container>
+  </Instance>
