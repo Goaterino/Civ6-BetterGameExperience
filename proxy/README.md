@@ -936,26 +936,28 @@ clients, le départ sortait de la file avant le premier `GameUpdate` du T1 (Lua.
 `OnGameTurnStarted: Turn 1`, puis `RestoreUnits` → `65536 4`).
 
 Quand le slot d'un joueur parti reste humain ([drop_slot](src/drop_slot.rs) : détours posés et
-correctifs POL actifs), aucune IA ne joue pour lui et l'immobilisation n'a plus d'objet.
+protection des départs active, avec les correctifs POL ou le même niveau des départs chez tous),
+aucune IA ne joue pour lui et l'immobilisation n'a plus d'objet.
 [src/ui_mph_pm.lua](src/ui_mph_pm.lua), ajouté à la fin de `MP_helper.lua`, réenregistre
 `OnDrop` et `OnConnect` :
 - `OnDrop` ne fait rien si `Civ6RolloverProxy_SlotGarde()` vaut 1 (`drop_slot::garde`, relue à
   chaque départ, posée par `ui` dans l'état de ce script) ;
-- `OnConnect` ne rend que ce qu'`OnDrop` a retenu sur cette machine. Sous POL, rien. Pour un joueur
+- `OnConnect` ne rend que ce qu'`OnDrop` a retenu sur cette machine. Slot gardé, rien. Pour un joueur
   dont le départ n'a pas été vu (machine qui a rechargé), plus d'erreur Lua sur `Drop_Data`.
 
 Ce qui change et ce qui reste :
-- Sans POL (un joueur sans BGE ou sur une autre version), l'IA reprend le joueur et MPH fait comme
-  avant, ajout compris : un départ et un retour de part et d'autre d'un début de tour donnent
+- Sans cette protection (un joueur sans BGE, ou sur une version d'un autre niveau des départs),
+  l'IA reprend le joueur et MPH fait comme avant, ajout compris : un départ et un retour de part et d'autre d'un début de tour donnent
   encore trop de PM.
-- Un joueur expulsé est repris par l'IA même sous POL. Ses unités ne sont plus immobilisées : l'IA
+- Un joueur expulsé est repris par l'IA même avec cette protection. Ses unités ne sont plus immobilisées : l'IA
   peut les jouer dès le tour de l'expulsion (avec MPH, elle ne les jouait qu'au tour suivant).
 - Les ordres déjà donnés continuent : quand l'hôte finit le tour d'un absent (`absent_turn`),
   l'automatisation de fin de tour de GameCore fait avancer ses unités en déplacement sur plusieurs
   tours ou en exploration automatique, dans le message `PlayerTurnComplete`, donc chez tout le
   monde. Avec des PM à 0, elles restaient sur place.
 - La pause de MPH au départ d'un joueur (`DropControl.lua`, côté interface) n'est pas touchée.
-- La décision est la même chez tous : POL est fixé au chargement par le verdict de l'hôte, et
+- La décision est la même chez tous : la protection est fixée au chargement par les verdicts de
+  l'hôte, ce bloc compte dans le niveau des départs (`version::NIVEAU_DEPARTS`), et
   `drop_slot` est posé avant `ui`, qui pose alors son accroche Lua (`ui::active`). Une machine où
   la fonction native manquerait (journal : « Civ6RolloverProxy_SlotGarde non posée ») garderait
   le script d'origine : elle seule immobiliserait les absents.

@@ -7,11 +7,12 @@
 -- au T1 (BGE-804165, BGE-407E6F). Chaque machine le fait de son côté, hors du flux des commandes.
 --
 -- Quand le proxy garde humain le slot d'un joueur parti (Civ6RolloverProxy_SlotGarde() == 1 :
--- détours de src/drop_slot.rs posés et correctifs POL actifs, donc chez tout le monde), aucune IA
--- ne joue pour lui : OnDrop ne fait plus rien, et les mouvements restent ceux du jeu.
--- OnConnect ne rend que ce qu'OnDrop a retenu sur cette machine : rien sous POL, et plus d'erreur
--- Lua pour un joueur dont le départ n'a pas été vu (machine qui a rechargé entre-temps). Sans POL,
--- tout est comme avant : l'IA reprend le joueur, MPH immobilise et rend comme il l'a toujours fait.
+-- détours de src/drop_slot.rs posés et protection des départs active, donc chez tout le monde),
+-- aucune IA ne joue pour lui : OnDrop ne fait plus rien, et les mouvements restent ceux du jeu.
+-- OnConnect ne rend que ce qu'OnDrop a retenu sur cette machine : rien quand le slot reste humain,
+-- et plus d'erreur Lua pour un joueur dont le départ n'a pas été vu (machine qui a rechargé
+-- entre-temps). Sans cette protection, tout est comme avant : l'IA reprend le joueur, MPH
+-- immobilise et rend comme il l'a toujours fait.
 -- Une fonction appelée puis effacée : ses locales ne comptent pas dans le bloc principal du fichier.
 -- ===========================================================================
 BGD_MphPm = function()

@@ -1,5 +1,7 @@
 //! Rule of `drop_slot`, shared by Windows (drop_slot.rs) and macOS (drop_slot_mac.rs): every
-//! machine of a POL game must decide alike. See drop_slot.rs for the fix itself.
+//! machine where the drop protection is on must decide alike (`on`: `pol::departs` on Windows, the
+//! POL fixes on macOS, which announces no drop protection level). See drop_slot.rs for the fix
+//! itself.
 
 /// SLOT_STATUS values the fix reads and writes (the same on Windows and macOS).
 pub const SLOT_COMPUTER: i32 = 1;
@@ -16,8 +18,8 @@ pub enum Change {
     Skip,
 }
 
-pub fn decide(pol: bool, connecting: bool, kicked: bool, away: bool) -> Change {
-    match (pol, connecting, kicked, away) {
+pub fn decide(on: bool, connecting: bool, kicked: bool, away: bool) -> Change {
+    match (on, connecting, kicked, away) {
         (false, ..) | (_, true, ..) | (_, _, true, _) => Change::Game,
         (true, false, false, false) => Change::KeepHuman,
         (true, false, false, true) => Change::Skip,
@@ -55,7 +57,7 @@ mod tests {
         for away in [false, true] {
             for kicked in [false, true] {
                 for connecting in [false, true] {
-                    assert_eq!(decide(false, connecting, kicked, away), Change::Game, "not every player has BGE");
+                    assert_eq!(decide(false, connecting, kicked, away), Change::Game, "drop protection off");
                 }
             }
         }

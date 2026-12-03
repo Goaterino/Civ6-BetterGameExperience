@@ -1,6 +1,8 @@
 //! The turn of a player who left, ended by another machine, stays ended: GameCore no longer makes it
-//! active again. POL fix: it changes the simulation, so it only applies when every player has the
-//! proxy (`pol`), and only in a live network game (`pol::partie_reseau`).
+//! active again. It changes the simulation, so it only applies when every machine does it, like
+//! `drop_slot` (`pol::departs`: the POL fixes, or the same drop protection level everywhere; a
+//! change of what this module does needs a new `version::NIVEAU_DEPARTS`), and only in a live
+//! network game (`pol::partie_reseau`).
 //!
 //! **The bug (BGE-4EB5B0).** A player who drops keeps a human slot (`drop_slot`), and the host ends
 //! its turn with the game's own `PlayerTurnComplete` (the startup proxy's `absent_turn`, called by
@@ -157,7 +159,7 @@ unsafe extern "system" fn hook_receive(sender: i32, stream: usize) -> u64 {
 unsafe extern "system" fn hook_turn_complete(msg: *const u8) -> u64 {
     let original: TurnComplete = std::mem::transmute(T_TURN_COMPLETE.load(Ordering::Relaxed));
     let player = std::ptr::read_unaligned(msg.add(MSG_PLAYER).cast::<i32>());
-    if !keeps_ended(SENDER.get(), player, pol::actifs(), pol::partie_reseau()) {
+    if !keeps_ended(SENDER.get(), player, pol::departs(), pol::partie_reseau()) {
         return original(msg);
     }
     let previous = REFUSED.replace(Some(player));

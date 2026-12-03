@@ -77,7 +77,7 @@ const MERVEILLES_BLOCK: &str = include_str!("ui_merveilles.lua");
 const RENDEMENTS_BLOCK: &str = include_str!("ui_rendements.lua");
 const PAUSE_BLOCK: &str = include_str!("ui_pause.lua");
 const MPH_PM_BLOCK: &str = include_str!("ui_mph_pm.lua");
-const MPH_PM_DONE: &str = "mouvements des absents laissés au jeu quand leur slot reste humain (POL)";
+const MPH_PM_DONE: &str = "mouvements des absents laissés au jeu quand leur slot reste humain (protection des départs)";
 const DIAG_ACCORDS_BLOCK: &str = include_str!("ui_diag_accords.lua");
 const ACCORD_OR_BLOCK: &str = include_str!("ui_accord_or.lua");
 /// Block of the `ui_accord_quantites` setting (DiplomacyDealView.lua). It shows no text.
@@ -831,7 +831,7 @@ unsafe fn publish_revote(l: *mut c_void) {
 }
 
 /// `Civ6RolloverProxy_SlotGarde()` → 1 si le slot d'un joueur parti reste humain
-/// (`drop_slot::garde` : détours posés, correctifs POL actifs), sinon 0. Relu à chaque départ.
+/// (`drop_slot::garde` : détours posés, protection des départs active), sinon 0. Relu à chaque départ.
 const SLOT_GARDE_NAME: &[u8] = b"Civ6RolloverProxy_SlotGarde\0";
 
 unsafe extern "C-unwind" fn lua_slot_garde(l: *mut c_void) -> i32 {
