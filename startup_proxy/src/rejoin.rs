@@ -212,6 +212,7 @@ pub(crate) unsafe extern "C-unwind" fn lua_keep_check(_l: *mut std::ffi::c_void)
 /// Called by the snapshot guard (`snapshots.rs`) for each snapshot handed to the game, before the
 /// game's own processing sends an owed acknowledgement.
 pub unsafe fn snapshot_arrives(msg: *const u8) {
+    crate::reload_all::copy_arrived();
     let Some(t) = EXES.get(TABLE.load(Ordering::Relaxed)) else { return };
     let sync: usize = read(image(t.sync));
     let ack = sync != 0 && read::<u8>(sync + SYNC_ACK_OWED) != 0;

@@ -338,6 +338,7 @@ unsafe extern "C" fn update(ctl: *mut u8) {
 /// accusé dû (`rejoin::snapshot_arrives`, appelé par `snapshots.rs` sous Windows).
 unsafe extern "C" fn on_snapshot(msg: usize, s: usize) {
     if msg != 0 && s != 0 && rd::<i32>(msg + SNAPSHOT_SIZE) > 0 {
+        ra::copy_arrived();
         let sync = sync_manager();
         let ack = sync != 0 && rd::<u8>(sync + SYNC_ACK_OWED) != 0;
         LAST_SNAPSHOT.store(rj::pack(rd(msg + SNAPSHOT_FLAGS), ack), Ordering::Relaxed);

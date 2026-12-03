@@ -505,7 +505,7 @@ end
 -- nothing here applies.
 --   Civ6Proxy_EndTurnFor(player) -> 1 if the player's turn was active and its end was sent
 if Civ6Proxy_EndTurnFor ~= nil then
-	local ended = {};  -- player -> game turn whose end was sent
+	local ended = {};  -- player -> game turn whose end was sent, until that turn is active again
 
 	local function Check()
 		if Network.GetLocalPlayerID() ~= Network.GetGameHostPlayerID() or not GameConfiguration.IsNetworkMultiplayer()
@@ -547,6 +547,12 @@ if Civ6Proxy_EndTurnFor ~= nil then
 		if Events[name] ~= nil then
 			Events[name].Add(Safely);
 		end
+	end
+	-- A turn made active again within the same game turn (the World Congress) is ended again.
+	if Events.PlayerTurnActivated ~= nil then
+		Events.PlayerTurnActivated.Add(function(id)
+			ended[id] = nil;
+		end);
 	end
 end
 
