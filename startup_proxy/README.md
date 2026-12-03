@@ -169,13 +169,18 @@ entrées. Si la liste du jeu change de forme, elle reste telle quelle (journal :
 
 ## Passer les logos au démarrage (`sauter_logos`)
 
-Activé par défaut sous Windows et Steam Play. Pour revoir les deux logos, désactiver le réglage
+Activé par défaut sous Windows, Steam Play et macOS. Pour revoir les deux logos, désactiver le réglage
 dans **Options → BetterGameExperience**, puis relancer le jeu. Le réglage général `actif=off`
 les laisse aussi s'afficher. La cinématique d'introduction garde son réglage `PlayIntroVideo`.
 
 Le proxy détourne l'import `CreateFileA` de `bink2w64.dll` au démarrage. Seuls `logos.bk2` et
 `LOGO_2KFiraxis.bk2` dans `Base/Platforms/Windows/Movies` sont traités comme des fichiers
 absents. Les fichiers sur disque restent en place.
+
+Sous macOS, le chargeur remplace les imports `_BinkOpen` et `_BinkOpenWithOptions` de l'exe, qui
+reçoivent le chemin de la vidéo : `Bink2_Aspyr_Logo_Black_White_1080P_30FPS.bk2` (le logo d'Aspyr,
+à la place de `logos.bk2`) et `LOGO_2KFiraxis.bk2` ne s'ouvrent pas. Code et relevé :
+[src/macos_logos.rs](src/macos_logos.rs).
 
 ## Le profil des zones de l'exe (`profil_zones`)
 

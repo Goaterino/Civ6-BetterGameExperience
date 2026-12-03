@@ -365,7 +365,7 @@ do
 	if row then m.Choose(row, "Désactivé"); end
 	m.env.Controls.ConfirmButton.callbacks.LClick();
 	Check("logos : choix écrit, redémarrage demandé", m.written[1] == "sauter_logos=off" and m.RestartShown());
-	Check("logos : réglage absent sous macOS", NewScreen("", 1, 0, nil, nil, true).Row(nom) == nil);
+	Check("logos : réglage présent sous macOS", NewScreen("", 1, 0, nil, nil, true).Row(nom) ~= nil);
 end
 
 do

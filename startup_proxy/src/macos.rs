@@ -67,6 +67,8 @@ mod depart;
 mod reload;
 #[path = "macos_debit.rs"]
 mod debit;
+#[path = "macos_logos.rs"]
+mod logos;
 
 use journal::log;
 
@@ -220,6 +222,9 @@ unsafe fn installer() {
     }
     if let Err(e) = debit::installer(mh, slide) {
         log(&format!("debit steam : {e}"));
+    }
+    if let Err(e) = logos::installer(mh, slide) {
+        log(&format!("logos : {e}"));
     }
     if std::env::var_os("BGE_DIAG_FICHIERS").is_some() {
         lua::diag_fichiers(mh, slide);

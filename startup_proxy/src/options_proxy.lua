@@ -65,7 +65,7 @@ local PROXY_REGLAGES = {
 		choix = PROXY_ON_OFF },
 	{ cle = "verif_maj", defaut = "on", libre = true, demarrage = true,
 		choix = PROXY_ON_OFF },
-	{ cle = "sauter_logos", defaut = "on", demarrage = true, windows = true,
+	{ cle = "sauter_logos", defaut = "on", demarrage = true,
 		choix = PROXY_ON_OFF },
 
 	{ titre = "LOC_BGD_OPT_TITRE_PERFORMANCES", avance = true },
