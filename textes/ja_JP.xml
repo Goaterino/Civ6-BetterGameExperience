@@ -59,6 +59,12 @@
 		<Row Tag="LOC_BGD_OPT_ACTIF_AIDE" Language="ja_JP">
 			<Text>GameCore プロキシによる変更を、アンインストールせずにすべて一度に無効にします。ゲームはプロキシがない場合と同じように動作します。他の設定は保持され、このタブから再び有効にできます。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_NOM" Language="ja_JP">
+			<Text>起動時のロゴをスキップ</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_AIDE" Language="ja_JP">
+			<Text>起動時に表示される2本のロゴ動画をスキップします。イントロ動画の設定は変わりません。ゲームの再起動が必要です。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_VERIF_MAJ_NOM" Language="ja_JP">
 			<Text>アップデートを確認</Text>
 		</Row>

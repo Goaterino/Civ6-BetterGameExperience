@@ -68,7 +68,7 @@ end
 -- `loaded` : le proxy de GameCore a déjà lu le fichier (une partie a été lancée) ; `lang` : langue
 -- du jeu (fr_FR par défaut) ; `diag` : proxy compilé avec la feature `diag` (builds locaux), qui
 -- montre les réglages de diagnostic. Sans, l'onglet est celui de la release.
-local function NewScreen(cfgText, installed, loaded, lang, diag)
+local function NewScreen(cfgText, installed, loaded, lang, diag, macos)
 	local m = { written = {}, popupTexts = {}, popupButtons = {}, built = {}, loaded = loaded, resets = {} };
 	local env = setmetatable({}, { __index = function(_, k) if _G[k] ~= nil then return _G[k]; end return Any; end });
 	env.include = function() end;
@@ -108,6 +108,7 @@ local function NewScreen(cfgText, installed, loaded, lang, diag)
 	end });
 	-- Le fichier : les lignes écrites s'ajoutent à la fin, la dernière d'une clé l'emporte.
 	m.cfg = cfgText;
+	if macos then env.Civ6Proxy_MacLire = function() end; end
 	env.Civ6Proxy_LireReglages = function() return m.cfg, installed, m.loaded; end;
 	env.Civ6Proxy_EcrireReglages = function(lines)
 		table.insert(m.written, lines);
@@ -187,7 +188,7 @@ do
 		if not stacks[b.parent] then rows = -100; end
 		if b.name == "PullDownParameterInstance" then rows = rows + 1; else titles = titles + 1; end
 	end
-	Check("53 réglages et 7 titres (crédits compris), dans le panneau", rows == 53 and titles == 7);
+	Check("54 réglages et 7 titres (crédits compris), dans le panneau", rows == 54 and titles == 7);
 
 	-- Options avancées : performances et diagnostic, cachées par défaut derrière un bouton.
 	local function StackOf(name)
@@ -257,7 +258,7 @@ do
 	for _, b in ipairs(m.built) do
 		if b.name == "PullDownParameterInstance" then rows = rows + 1; end
 	end
-	Check("release : 45 réglages", rows == 45);
+	Check("release : 46 réglages", rows == 46);
 	Check("release : réglages de diagnostic absents", m.Row("Journal des scripts et XML chargés") == nil
 		and m.Row("Mesure du coût des épingles") == nil and m.Row("Diagnostic des accords entre joueurs") == nil
 		and m.Row("Profil des zones de l'exe") == nil);
@@ -354,6 +355,17 @@ do
 	end
 	local fr = NewScreen("", 1, 0, "fr_CA");
 	Check("fr_CA : en français", fr.Row("Épingles de carte allégées") ~= nil);
+end
+
+do
+	local nom = "Passer les logos au démarrage";
+	local m = NewScreen("", 1, 0);
+	local row = m.Row(nom);
+	Check("logos : activé par défaut", row and row.PullDown.button.text == "Activé");
+	if row then m.Choose(row, "Désactivé"); end
+	m.env.Controls.ConfirmButton.callbacks.LClick();
+	Check("logos : choix écrit, redémarrage demandé", m.written[1] == "sauter_logos=off" and m.RestartShown());
+	Check("logos : réglage absent sous macOS", NewScreen("", 1, 0, nil, nil, true).Row(nom) == nil);
 end
 
 do

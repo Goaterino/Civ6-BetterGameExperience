@@ -59,6 +59,12 @@
 		<Row Tag="LOC_BGD_OPT_ACTIF_AIDE" Language="de_DE">
 			<Text>Schaltet alle Änderungen des GameCore-Proxys auf einmal ab, ohne ihn zu deinstallieren: Das Spiel verhält sich wie ohne Proxy. Die anderen Einstellungen bleiben erhalten, und dieser Reiter bleibt verfügbar, um ihn wieder einzuschalten.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_NOM" Language="de_DE">
+			<Text>Startlogos überspringen</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_AIDE" Language="de_DE">
+			<Text>Überspringt die beiden Logovideos beim Start. Die Einstellung für den Vorspann bleibt unverändert. Das Spiel muss neu gestartet werden.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_VERIF_MAJ_NOM" Language="de_DE">
 			<Text>Nach Updates suchen</Text>
 		</Row>

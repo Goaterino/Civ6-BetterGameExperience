@@ -24,6 +24,7 @@ mod http;
 mod wine;
 mod relais;
 mod options;
+mod logos;
 mod maj;
 mod salon;
 mod rapport;
@@ -170,6 +171,7 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
             medias::installer();
             chargeur::install(win::GetModuleHandleW(std::ptr::null()) as usize);
             options::install();
+            logos::install();
             messages::install();
             relink::install();
             pings::install();

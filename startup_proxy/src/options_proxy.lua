@@ -65,6 +65,8 @@ local PROXY_REGLAGES = {
 		choix = PROXY_ON_OFF },
 	{ cle = "verif_maj", defaut = "on", libre = true, demarrage = true,
 		choix = PROXY_ON_OFF },
+	{ cle = "sauter_logos", defaut = "on", demarrage = true, windows = true,
+		choix = PROXY_ON_OFF },
 
 	{ titre = "LOC_BGD_OPT_TITRE_PERFORMANCES", avance = true },
 	{ cle = "mode", defaut = "coalesce",
@@ -237,9 +239,11 @@ end
 
 -- Réécrite en `true` par le proxy de démarrage compilé avec la feature `diag` (src/options.rs).
 local PROXY_DIAG = false;
-if not PROXY_DIAG then
-	for i = #PROXY_REGLAGES, 1, -1 do
-		if PROXY_REGLAGES[i].diag then table.remove(PROXY_REGLAGES, i); end
+local PROXY_MACOS = type(Civ6Proxy_MacLire) == "function";
+for i = #PROXY_REGLAGES, 1, -1 do
+	local r = PROXY_REGLAGES[i];
+	if (r.diag and not PROXY_DIAG) or (r.windows and PROXY_MACOS) then
+		table.remove(PROXY_REGLAGES, i);
 	end
 end
 

@@ -59,6 +59,12 @@
 		<Row Tag="LOC_BGD_OPT_ACTIF_AIDE" Language="pt_BR">
 			<Text>Desativa de uma vez todas as mudanças do proxy do GameCore, sem desinstalá-lo: o jogo se comporta como sem o proxy. As outras configurações são mantidas, e esta aba continua disponível para reativá-lo.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_NOM" Language="pt_BR">
+			<Text>Pular os logotipos na inicialização</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_AIDE" Language="pt_BR">
+			<Text>Pula os dois vídeos de logotipos ao iniciar o jogo. A configuração do vídeo de introdução não muda. É preciso reiniciar o jogo.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_VERIF_MAJ_NOM" Language="pt_BR">
 			<Text>Procurar atualizações</Text>
 		</Row>

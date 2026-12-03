@@ -59,6 +59,12 @@
 		<Row Tag="LOC_BGD_OPT_ACTIF_AIDE" Language="it_IT">
 			<Text>Disattiva in un colpo solo tutte le modifiche del proxy di GameCore, senza disinstallarlo: il gioco si comporta come senza proxy. Le altre impostazioni vengono conservate, e questa scheda resta disponibile per riattivarlo.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_NOM" Language="it_IT">
+			<Text>Salta i loghi all’avvio</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_AIDE" Language="it_IT">
+			<Text>Salta i due video dei loghi all’avvio. L’impostazione del video introduttivo resta invariata. Richiede il riavvio del gioco.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_VERIF_MAJ_NOM" Language="it_IT">
 			<Text>Cerca aggiornamenti</Text>
 		</Row>

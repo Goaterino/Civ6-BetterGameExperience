@@ -59,6 +59,12 @@
 		<Row Tag="LOC_BGD_OPT_ACTIF_AIDE" Language="zh_Hans_CN">
 			<Text>一次性关闭 GameCore 代理的所有改动，但不卸载它：游戏的表现与没有代理时相同。其他设置会保留，此标签页也仍然可用，以便重新开启。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_NOM" Language="zh_Hans_CN">
+			<Text>跳过启动徽标</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SAUTER_LOGOS_AIDE" Language="zh_Hans_CN">
+			<Text>跳过游戏启动时的两段徽标视频，不影响开场动画设置。需要重启游戏。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_VERIF_MAJ_NOM" Language="zh_Hans_CN">
 			<Text>检查更新</Text>
 		</Row>
