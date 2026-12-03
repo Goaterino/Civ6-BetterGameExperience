@@ -29,6 +29,8 @@ pub static MARKED: AtomicU64 = AtomicU64::new(0);
 /// This machine reloads because the host reloads everyone: the check of the game it loads is kept
 /// (`rejoin.rs`), however long the load takes.
 pub static KEEP: AtomicBool = AtomicBool::new(false);
+/// The copy of that kept check has reached this machine: its load follows.
+pub static COPY_IN: AtomicBool = AtomicBool::new(false);
 /// The turn of the last reload of everyone, and how many were started for it.
 pub static LAST: Mutex<(i32, u32)> = Mutex::new((-1, 0));
 
@@ -75,17 +77,29 @@ pub fn still_reloading(player: i32, waiting: Option<bool>) -> bool {
 }
 
 /// A sync round is over on this machine (`rejoin.rs`). On the host every player has answered, so
-/// nobody is reloading; on a client, the same at a turn end.
+/// nobody is reloading; on a client, the same at a turn end. A kept check is forgotten unless its copy
+/// has arrived: the acknowledgement that copy owes on receipt ends a round just before the load.
 pub fn round_done(host: bool, after_turn_end: bool) {
-    KEEP.store(false, Ordering::Relaxed);
+    if !COPY_IN.load(Ordering::Relaxed) {
+        KEEP.store(false, Ordering::Relaxed);
+    }
     if host || after_turn_end {
         RELOADING.store(0, Ordering::Relaxed);
         MARKED.store(0, Ordering::Relaxed);
     }
 }
 
+/// A copy is handed to the game, before the acknowledgement it may owe (`rejoin.rs`,
+/// `macos_reload.rs`).
+pub fn copy_arrived() {
+    if KEEP.load(Ordering::Relaxed) {
+        COPY_IN.store(true, Ordering::Relaxed);
+    }
+}
+
 /// Is the check of the game this machine loads next owed to a host that reloads everyone? Read once.
 pub fn take_keep() -> bool {
+    COPY_IN.store(false, Ordering::Relaxed);
     KEEP.swap(false, Ordering::Relaxed)
 }
 
@@ -181,8 +195,12 @@ mod tests {
         assert_eq!(classify(false, 3, 0, 0, 3, 2, false), Request::Plain);
     }
 
+    /// Serializes the tests that change the shared reload state.
+    static STATE: Mutex<()> = Mutex::new(());
+
     #[test]
     fn a_player_reloads_until_its_load_is_over() {
+        let _state = STATE.lock().unwrap_or_else(|e| e.into_inner());
         round_done(true, false);
         assert!(!still_reloading(5, Some(true)), "not in a reload of everyone");
         RELOADING.fetch_or(bit(5) | bit(6), Ordering::Relaxed);
@@ -213,5 +231,33 @@ mod tests {
         assert_eq!(note_started(500), 2);
         assert!(!turn_allows(500));
         assert!(turn_allows(501));
+    }
+
+    /// BGE-CC5EAE, client 3, host 0: the host's answer to the turn-end check held an object missing
+    /// here, so the game asked for its own copy and its round stayed open. The host then reloaded
+    /// everyone, and the copy's acknowledgement on receipt ended that round before the load.
+    #[test]
+    fn a_round_ended_by_the_reload_copy_keeps_the_check() {
+        let _state = STATE.lock().unwrap_or_else(|e| e.into_inner());
+        take_keep();
+        round_done(true, false);
+        // `on_request` (`reload_all.rs`): the host's request for this machine's copy.
+        let (local, host) = (3, 0);
+        assert_eq!(classify(false, local, host, host, local, REASON_RESYNC, false), Request::Reload { keep: true });
+        RELOADING.fetch_or(bit(local) | bit(host), Ordering::Relaxed);
+        MARKED.fetch_or(bit(local), Ordering::Relaxed);
+        KEEP.store(true, Ordering::Relaxed);
+        // `snapshot_arrives` (`rejoin.rs`): the copy is handed to the game, which then acknowledges it.
+        copy_arrived();
+        // `round_complete` (`rejoin.rs`): the turn-end check had started, so not after a turn end.
+        round_done(false, false);
+        // `update` (`rejoin.rs`), in the barrier after the load.
+        assert!(take_keep(), "the host waits for the check after this load");
+        assert!(!take_keep(), "that load only");
+        // A copy that came before the request does not keep a later check past a round end.
+        copy_arrived();
+        KEEP.store(true, Ordering::Relaxed);
+        round_done(false, false);
+        assert!(!take_keep(), "a round that ended before the copy");
     }
 }
