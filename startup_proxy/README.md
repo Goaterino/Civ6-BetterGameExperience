@@ -882,9 +882,10 @@ vérifiés que par les tests sur l'exe.
 
 [resynchro_volume](src/resynchro_volume.rs), **hôte seulement**. À un contrôle de synchro de fin de
 tour, si l'hôte envoie à un joueur au moins `resynchro_volume_ko` Ko de deltas (500 par défaut) ou
-répare au moins `resynchro_volume_archives` archives (30 par défaut), il recharge tout le monde par
-le chemin de `reload_all`, dès ce contrôle. Un joueur sain reçoit 3 à 16 Ko et au plus une dizaine
-d'archives. Le joueur revenu en plein tour de BGE-2890AC recevait 5,5 à 5,9 Mo sur 74 à 83 archives à
+répare au moins `resynchro_volume_archives` archives (30 par défaut), et de nouveau au contrôle suivant
+du même joueur, il recharge tout le monde par le chemin de `reload_all`. Une grosse réparation qui a
+marché est suivie d'un petit contrôle : personne ne recharge. Un joueur sain reçoit 3 à 16 Ko et au
+plus une dizaine d'archives. Le joueur revenu en plein tour de BGE-2890AC recevait 5,5 à 5,9 Mo sur 74 à 83 archives à
 chaque tour, pendant 30 tours ([analyses/passage_de_tour_reseau](../analyses/passage_de_tour_reseau/README.md),
 piste 2).
 
@@ -901,9 +902,12 @@ piste 2).
 - **Réglages**, dans `rollover_proxy.cfg` seulement (pas d'onglet) : `resynchro_volume=on|off`,
   `resynchro_volume_ko`, `resynchro_volume_archives`, lus à chaque contrôle.
 - **Journal** : `resync volume: player N: A archive(s), K KB repaired at turn T: the host reloads
-  everyone`, puis `… again … no automatic reload before turn T` ou `(paused)`.
+  everyone only if the next check is as big`, puis `… the host reloads everyone`, puis
+  `… again … no automatic reload before turn T` ou `(paused)`.
 
-Pas encore essayé en partie : le seuil n'a été vérifié que sur les chiffres des rapports.
+Essayé en partie : avec un seuil d'une archive, rechargement au deuxième contrôle de suite ; avec le seuil
+par défaut, une réparation de 58 archives et 706 Ko suivie de petits contrôles ne recharge personne. Le
+seuil lui-même n'a été vérifié que sur les chiffres des rapports.
 
 ## Contrôles de synchro plus rapides : cache des hachages de l'hôte
 
