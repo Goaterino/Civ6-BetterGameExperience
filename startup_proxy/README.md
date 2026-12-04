@@ -759,6 +759,47 @@ against its exe, the attempt-following logic and the partner list.
 **Not tried in a game yet**: it needs three machines with BGE (the host, and both players of the
 pair: a relay never involves a link with the host), and a link that fails.
 
+### A direct link lost during the game (BGE-9AAB65)
+
+**The problem.** When the direct link between two clients closes (the transport gives up after
+about 20 s without an answer), Civ6's `ConnectionClosed` drops the player from our game at once
+(departure published), then sends `NetCloseConnection(player)` to the host. The host, and every
+machine, closes that player without checking its own link to it. One machine with a bad link has
+every player it lost kicked out. BGE-9AAB65 (T71, during a reload of everyone): at 00:12:45 two
+clients reported the same three players lost in the same second; the host, still linked to all
+three, kicked them, and the game fell apart. A player who loses its link to the host asks for a
+host migration, which the host, still there, answers by kicking it: that part does not change.
+
+**What BGE does**, with the fixes on (the host's verdict: every machine has the same BGE):
+1. `ConnectionClosed` is detoured. A lost player other than the host, while our own link to the
+   host is still alive, stays: its connection leaves the connection → player table, the player
+   keeps none (as a relayed player), and the pair enters our relay table in both directions. Our
+   messages to it now go through the host, which forwards a message carrying a final recipient
+   without looking at its own table; the recipient reads the original sender from the message.
+   No departure, nothing sent to the host.
+2. We send the partner `NetRelay(us, partner)` through the host: its own end of the link may still
+   look alive. A `NetRelay` that does not come from the host is BGE's (Civ6 sends it only from the
+   host): the partner keeps us the same way. Civ6's own handling of it, which would resend the
+   introductions and make us replace the player, is never called.
+3. At the next simultaneous turn start, the re-link above rebuilds the direct link.
+
+Left to Civ6: a player disconnected on purpose (closed by the host, left the game: Civ6 calls the
+session's `disconnect`, hooked in both session vtables, and its link closes a moment later), the
+host's own links, a link to the host, and everything when our link to the host is gone too (Civ6
+then drops the relayed players, as before). Messages in flight on the lost link are lost, as before;
+a desync that follows is handled by the resync.
+
+Reverse on the DX12 1.0.12.72 exe (Ghidra project `civ6exe1105`), functions found in the four
+supported exes by their bytes (`ConnectionClosed`, its thunk at session + 0x108, `disconnect` at
+session + 0xf0, the relay table's insert and list push, the connection table's erase), checked at
+startup; log: `relink: a lost direct link goes through the host (with the fixes on)`, then
+`relink: direct link to player N lost …: kept through the host`. Same switch, `relink=off`.
+Diagnostic builds only: `relink_drop=<player>` closes our direct link to that player at our next
+turn (`Civ6Proxy_RelinkDropTest`, called by `partie.lua`), to try it without waiting for a real
+failure. `cargo test` checks the decision (`on_closed`) and the bytes in each exe.
+
+**Not tried in a game yet**: it needs three machines with BGE.
+
 ## Pings stuck at 0 ms
 
 [src/pings.rs](src/pings.rs).
@@ -895,6 +936,16 @@ piste 2).
   pendant ces 10 tours, contrôle de la partie rechargée compris, ne recharge rien : c'est annoncé
   une fois dans le chat, avec le tour de reprise. Si le chargement recréait lui-même l'écart, on ne
   recharge donc pas en boucle. Un rechargement déjà en cours n'est ni compté ni gêné.
+- **Pas au tour d'un départ** (BGE-9AAB65) : si un joueur est parti pendant ce tour, ni ce chemin
+  ni celui des objets d'un seul côté ne recharge tout le monde ; le jeu répare, ou recharge le seul
+  joueur concerné. Chaque machine applique un départ quand elle le voit, pas à un point commun de
+  la partie : au T71 de BGE-9AAB65, le joueur 9 part 26 s après la fin du tour, et le contrôle
+  tardif du joueur 3, parti avant qu'il ne voie ce départ, diffère sur 41 archives (unités et
+  formations du joueur 9, état de la partie). Ce n'était pas une désynchro, mais l'hôte a rechargé
+  tout le monde alors que les connexions bougeaient encore (un joueur expiré pendant le chargement,
+  le joueur 9 revenu au milieu) : tout le salon est tombé 45 s plus tard. `partie.lua` donne le tour
+  du départ à `Civ6Proxy_ReloadAllRecheck(tour, joueur)` ; journal `reload: player N left during
+  turn T: no reload of everyone in this turn`.
 - **Chat** (`partie.lua`, `Civ6Proxy_ResyncVolume(tour)`, en anglais comme les autres messages
   `BGE -`) : après le rechargement, qui l'a causé, avec le nombre d'archives et les Ko
   (`LOC_BGD_CHAT_SYNC_RELOAD_VOLUME`) ; la pause (`LOC_BGD_CHAT_SYNC_RELOAD_PAUSE`).

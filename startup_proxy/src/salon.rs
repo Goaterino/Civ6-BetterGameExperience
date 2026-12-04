@@ -464,6 +464,7 @@ const PARTIE_NATIVES: Natives = &[
     (crate::relink::lua_start, b"Civ6Proxy_RelinkStart\0"),
     (crate::relink::lua_state, b"Civ6Proxy_RelinkState\0"),
     (crate::relink::lua_forget, b"Civ6Proxy_RelayForgetPair\0"),
+    (crate::relink::lua_drop_test, b"Civ6Proxy_RelinkDropTest\0"),
     (crate::sync_notes::lua_notes, b"Civ6Proxy_SyncNotes\0"),
     (crate::reload_all::lua_ready, b"Civ6Proxy_ReloadAllReady\0"),
     (crate::reload_all::lua_state, b"Civ6Proxy_ReloadAllState\0"),
