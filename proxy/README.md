@@ -904,8 +904,17 @@ un joueur peut le couper sans gêner les autres.
   objet neuf, ne rendaient pas ce que l'hôte avait écrit : les opérations d'une unité et les boosts
   suivis par l'IA (`AI::Research`, `AI::CultureAi`) s'ajoutaient à ceux déjà là, et un analyseur de
   résolution du Congrès mondial remettait ses quatre derniers champs à zéro après les avoir lus. Les
-  listes sont vidées avant la lecture, la remise à zéro est sautée. Le chargement d'une partie, qui
-  lit dans des objets neufs, ne change pas.
+  listes sont vidées avant la lecture, la remise à zéro est sautée. Deux autres perdaient ce que
+  l'archive ne contient pas et que seul un chargement reconstruit :
+  - les cases de la carte (`Map.m_aPlots`, `180055300`) prenaient des fiches neuves, sans le masque
+    des domaines : les bateaux n'entraient plus dans les villes et les canaux du client, et les IA
+    côtières ne construisaient plus de bateaux. Chaque case garde sa fiche, et son masque est
+    recalculé (`18004c850`) si son quartier, son joueur ou sa merveille ont changé ;
+  - les sites de colonisation de l'IA (`AI::GrandStrategic.m_settleCities`, `1804b9b50`) perdaient
+    leur fonction de note : l'IA ne retenait plus aucun site de ville jusqu'au rechargement. Les
+    régions relues reçoivent celle des régions qu'elles remplacent.
+
+  Le chargement d'une partie, qui lit dans des objets neufs, ne change pas.
 
 Voir aussi `reparation_synchro`, `relecture_sur_place` et `maths_communes` dans
 [startup_proxy](../startup_proxy/README.md).
