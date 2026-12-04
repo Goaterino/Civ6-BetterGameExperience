@@ -5,6 +5,8 @@
 --   Civ6Proxy_PolActifs()     -> 1 si les correctifs POL sont actifs sur cette machine, sinon 0
 --   Civ6Proxy_DepartsActifs() -> 1 if the drop protection is on on this machine (salon.lua)
 --   Civ6Proxy_NiveauDeparts() -> this proxy's drop protection level
+--   Civ6Proxy_NiveauSynchro() -> this proxy's sync level (synchro_commune.rs), nil without one
+--   Civ6Proxy_FixerSynchro(joueur) -> the host if it has our sync level, -1 otherwise (see below)
 --   Civ6Proxy_Journal(texte)  -> écrit dans RolloverProxy.log
 --   Civ6Proxy_GardeMessages() -> reads fixed by the network message guard since the last call
 --                                (see below)
@@ -259,8 +261,44 @@ local function BGD_PartieRelais()
 	end
 end
 
+-- Sync level (synchro_commune.rs): building missing objects in place and comparing city loyalty are on
+-- if the host announces our level for this game, whatever the other players have. An announcement
+-- counts if it is of the slot's player, and the level if it carries the announcement's personal token.
+-- The host's is of this game if its verdict lists our token. Values left by a saved game pass none of
+-- these. The host itself repairs nothing: -1.
+local function BGD_PartieSynchro()
+	if Civ6Proxy_FixerSynchro == nil or Civ6Proxy_NiveauSynchro == nil then return; end
+	local function AvecHote(hote)
+		if not GameConfiguration.IsNetworkMultiplayer() or GameConfiguration.IsPlayByCloud() or Network.IsGameHost() then
+			return false;
+		end
+		local cm, ch = PlayerConfigurations[Network.GetLocalPlayerID()], PlayerConfigurations[hote];
+		local niveau = Civ6Proxy_NiveauSynchro();
+		if cm == nil or ch == nil or niveau == nil then return false; end
+		niveau = string.format("%d", niveau);
+		local occurrences = BGD_PartieOccurrences();
+		local _, jetonHote, persoHote = BGD_PartieAnnonceDe(ch, occurrences);
+		if jetonHote == nil or jetonHote == "" or persoHote == "" then return false; end
+		local n, p = string.match(tostring((ch:GetValue("BGD_SYNCHRO"))), "^(%d+)#([^@#:,]*)$");
+		if n ~= niveau or p ~= persoHote then return false; end
+		local _, jeton, perso = BGD_PartieAnnonceDe(cm, occurrences);
+		if jeton ~= jetonHote or perso == "" then return false; end
+		local jetonVerdict, liste = string.match(tostring((ch:GetValue("BGD_VERDICT"))), "^[^@#:]*@([^@#:]*):[01]:(.*)$");
+		if jetonVerdict ~= jetonHote then return false; end
+		for j in string.gmatch(liste, "[^,]+") do
+			if j == perso then return true; end
+		end
+		return false;
+	end
+	local hote = Network.GetGameHostPlayerID();
+	local ok, oui = pcall(AvecHote, hote);
+	Civ6Proxy_FixerSynchro(ok and oui and hote or -1);
+	if not ok then BGD_PartieJournal("sync level: error: " .. tostring(oui)); end
+end
+
 if Civ6Proxy_PolActifs ~= nil then
 	local function protege()
+		pcall(BGD_PartieSynchro);
 		local ok, err = pcall(BGD_PartieRelais);
 		if not ok then
 			BGD_PartieJournal("erreur : " .. tostring(err));
@@ -293,6 +331,10 @@ if Civ6Proxy_PolActifs ~= nil then
 			protege();
 		end
 	end);
+	-- This context is loaded once the game is: the host's values are already here.
+	pcall(BGD_PartieSynchro);
+	-- A change of the host that no other event tells.
+	if Events.TurnBegin ~= nil then Events.TurnBegin.Add(function() pcall(BGD_PartieSynchro); end); end
 end
 
 -- Problems BGE prevented on this machine, said to everyone in English (each machine with BGE shows

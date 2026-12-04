@@ -36,6 +36,9 @@ mod snapshots;
 mod reparation_synchro;
 mod cache_synchro;
 mod relecture_sur_place;
+mod creation_sur_place;
+mod loyaute;
+mod synchro_commune;
 mod maths_communes;
 mod medias;
 mod rejoin;
@@ -190,6 +193,10 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
             // Après sync_notes : il redirige les deux mêmes appels, reparation_synchro s'enchaîne au sien.
             reparation_synchro::install();
             relecture_sur_place::install();
+            creation_sur_place::install();
+            // Après ces deux derniers : il redirige le même appel que reparation_synchro, et son refus passe
+            // par le détour de creation_sur_place.
+            loyaute::install();
             let exe_base = win::GetModuleHandleW(std::ptr::null()) as usize;
             assets::install(exe_base);
             ramasse_miettes::install(exe_base);
