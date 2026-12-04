@@ -112,7 +112,12 @@ local function NewLobby(joueurs, options)
 		env.PlayerConfigurations = setmetatable({}, { __index = function(_, pid)
 			if m.values[pid] == nil then return nil; end
 			return {
-				GetValue = function(_, k) return m.values[pid][k]; end,
+				-- As the game does: an empty string reads back as nil.
+				GetValue = function(_, k)
+					local v = m.values[pid][k];
+					if v == "" then return nil; end
+					return v;
+				end,
 				SetValue = function(_, k, v)
 					assert(pid == id, "une machine n'écrit que sa propre configuration");
 					m.values[pid][k] = v;
@@ -133,7 +138,11 @@ local function NewLobby(joueurs, options)
 			GetGameHostPlayerID = function() return lobby.host; end,
 			GetLocalPlayerID = function() return id; end,
 			IsPlayerConnected = function(pid) return joueurs[pid + 1].absent ~= true; end,
-			BroadcastPlayerInfo = function() Broadcast(id); end,
+			BroadcastPlayerInfo = function()
+				m.envois = (m.envois or 0) + 1;
+				assert(m.envois < 500, "publication en boucle");
+				Broadcast(id);
+			end,
 			SendChat = function(text, target, to)
 				local c = { from = id, to = to, text = text, target = target };
 				table.insert(lobby.tout, c);
@@ -168,6 +177,14 @@ local function NewLobby(joueurs, options)
 				env.Civ6Proxy_NiveauDeparts = function() return j.niveau or 1; end
 				env.Civ6Proxy_FixerDeparts = function(actif) m.departs = (actif == 1); end
 				env.Civ6Proxy_DepartsActifs = function() return m.departs and 1 or 0; end
+			end
+			-- `synchro`: sync level (1 by default), "off": not installed; false: a version without it.
+			if j.synchro ~= false then
+				env.Civ6Proxy_NiveauSynchro = function()
+					if j.synchro == "off" then return nil; end
+					return j.synchro or 1;
+				end
+				env.Civ6Proxy_FixerSynchro = function(joueur) m.synchro = joueur; end
 			end
 			env.Civ6Proxy_Jeton = function() lobby.tokens = lobby.tokens + 1; return "j" .. lobby.tokens; end
 			env.Civ6Proxy_Journal = function(t) m.log = (m.log or "") .. t .. "\n"; end
@@ -1669,6 +1686,137 @@ do
 	l.machines[0].departs = false;
 	Charger(l.machines[0]);
 	check(Departs(l, 0), "host at load: on (its own drop verdict)");
+end
+
+-- Sync level 1. In game, on for each client of a host of the same level, whatever the BGE versions; the
+-- lobby and the host turn nothing on.
+local function EnPartie(lobby, id)
+	local m = lobby.machines[id];
+	m.env.Civ6Proxy_PolActifs = m.env.Civ6Proxy_PolActifs or function() return m.pol and 1 or 0; end
+	m.synchro = nil;
+	assert(load(PARTIE, "=partie.lua", "t", m.env))();
+	return m.synchro;
+end
+local function Lancee(joueurs, options)
+	local l = NewLobby(joueurs, options);
+	l.open();
+	l.countdown();
+	Lancer(l);
+	return l;
+end
+do
+	local l = NewLobby({ { nom = "Hôte", version = "0.2.0" }, { nom = "Bob", version = "0.3.0" }, { nom = "Zoé" }, { nom = "IA", ia = true, proxy = false } });
+	l.open();
+	check(tostring(l.machines[1].values[0].BGD_SYNCHRO):match("^1#.+$") ~= nil, "sync level announced by the host");
+	for id = 0, 2 do
+		check(l.machines[id].synchro == -1, "lobby, machine " .. id .. ": off");
+	end
+	l.countdown();
+	Lancer(l);
+	check(EnPartie(l, 0) == -1, "the host turns nothing on");
+	check(EnPartie(l, 1) == 0 and EnPartie(l, 2) == 0, "same level, other versions: on (the AI does not count)");
+	l.machines[1].synchro = nil;
+	l.machines[1].events.LoadScreenClose.Fire();
+	check(l.machines[1].synchro == 0, "end of load: on");
+end
+
+-- Sync level 2. Off with a host without BGE, of a version without the level, of another level, or
+-- without it installed; off on such a client's own machine only.
+do
+	for _, sans in ipairs({
+		{ nom = "Léo", proxy = false }, { nom = "Léo", synchro = false }, { nom = "Léo", synchro = 2 },
+		{ nom = "Léo", synchro = "off" }, { nom = "Léo", indispo = "actif=off" },
+		{ nom = "Léo", proxy = false, ia = true, observer = true },
+	}) do
+		local quoi = tostring(sans.proxy) .. "/" .. tostring(sans.synchro) .. "/" .. tostring(sans.indispo);
+		local l = Lancee({ { nom = "Hôte" }, { nom = "Bob" }, sans });
+		check(EnPartie(l, 1) == 0, "another client without it: on (" .. quoi .. ")");
+		if sans.proxy ~= false and sans.synchro ~= false and not sans.indispo then
+			check(EnPartie(l, 2) == -1, "client without it: off on its own machine (" .. quoi .. ")");
+		end
+		if not sans.observer then
+			local o = Lancee({ sans, { nom = "Bob" }, { nom = "Zoé" } });
+			check(EnPartie(o, 1) == -1 and EnPartie(o, 2) == -1, "host without it: off (" .. quoi .. ")");
+		end
+	end
+	local v = Lancee({ { nom = "Hôte" }, { nom = "Bob" }, { nom = "Léo", synchro = false } });
+	EnPartie(v, 2);
+	check(v.machines[2].synchro == nil, "version without it: nothing set");
+	local o = Lancee({ { nom = "Hôte" }, { nom = "Bob" }, { nom = "Obs", observer = true } }, { pings = true });
+	check(EnPartie(o, 1) == 0, "observer with it: on");
+end
+
+-- Sync level 3. A player without it who joins or leaves in game changes nothing; a change of the host
+-- that no event tells is seen at the next turn.
+do
+	local joueurs = { { nom = "Hôte" }, { nom = "Bob" }, { nom = "Léo", proxy = false, absent = true } };
+	local l = Lancee(joueurs);
+	local bob = l.machines[1];
+	check(EnPartie(l, 1) == 0, "without Léo: on");
+	joueurs[3].absent = false;
+	bob.events.MultiplayerPlayerConnected.Fire(2);
+	check(bob.synchro == 0, "Léo joins: still on");
+	joueurs[3].absent = true;
+	bob.events.MultiplayerPostPlayerDisconnected.Fire(2);
+	check(bob.synchro == 0, "Léo leaves: still on");
+	bob.values[0].BGD_SYNCHRO = nil;
+	bob.events.TurnBegin.Fire(5);
+	check(bob.synchro == -1, "host's level gone: off at the next turn");
+end
+
+-- Sync level 4. An empty level is written once: the game reads back an empty string as nil.
+do
+	local l = NewLobby({ { nom = "Hôte", synchro = "off" }, { nom = "Bob", synchro = "off" } });
+	l.open();
+	local avant = l.machines[0].envois;
+	l.machines[0].events.PlayerInfoChanged.Fire(0);
+	l.machines[0].events.PlayerInfoChanged.Fire(1);
+	check(l.machines[0].envois == avant, "empty level: not published again (" .. avant .. ", " .. l.machines[0].envois .. ")");
+end
+
+-- Sync level 5. Values that do not count: of a saved game, with another personal token, of a host
+-- that does not list this client, of another game.
+do
+	local function Cas(quoi, change, attendu)
+		local l = Lancee({ { nom = "Hôte" }, { nom = "Bob" }, { nom = "Zoé" } });
+		local v = l.machines[1].values;
+		change(v[0], v[1], v[2]);
+		check(EnPartie(l, 1) == attendu, quoi .. ": " .. tostring(l.machines[1].synchro));
+	end
+	Cas("untouched", function() end, 0);
+	Cas("host's level with another token", function(h) h.BGD_SYNCHRO = "1#autre"; end, -1);
+	Cas("another client's level with another token", function(_, _, z) z.BGD_SYNCHRO = "1#autre"; end, 0);
+	Cas("another client's announcement of another game", function(_, _, z) z.BGD_VERSION = z.BGD_VERSION:gsub("@[^#]*#", "@autre#"); end, 0);
+	Cas("our announcement of another game", function(_, c) c.BGD_VERSION = c.BGD_VERSION:gsub("@[^#]*#", "@autre#"); end, -1);
+	Cas("host without an announcement", function(h) h.BGD_VERSION = nil; end, -1);
+	Cas("verdict of another game", function(h) h.BGD_VERDICT = h.BGD_VERDICT:gsub("@[^:]+:", "@autre:"); end, -1);
+	Cas("not listed by the host", function(h) h.BGD_VERDICT = h.BGD_VERDICT:gsub(":([01]):.*$", ":%1:autre"); end, -1);
+	Cas("client without an announcement", function(_, c) c.BGD_VERSION = nil; end, -1);
+	Cas("no verdict", function(h) h.BGD_VERDICT = nil; end, -1);
+	Cas("level with text", function(h) h.BGD_SYNCHRO = "x" .. h.BGD_SYNCHRO; end, -1);
+	-- A seat that kept the announcement of the player who left it, now played by someone without BGE.
+	Cas("announcement left on the host's seat", function(h) h.NETWORK_NAME = "Léo@76561"; end, -1);
+	Cas("announcement left on another seat", function(_, _, z) z.NETWORK_NAME = "Léo@76561"; end, 0);
+	-- Everything the host wrote in an earlier game, now played by someone without BGE.
+	local l = Lancee({ { nom = "Hôte", proxy = false }, { nom = "Bob" } },
+		{ valeurs = { [0] = { BGD_VERSION = "0.1.0@ancien#vieux", BGD_SYNCHRO = "1#vieux", BGD_VERDICT = "0.1.0@ancien:1:vieux,vieux2" } } });
+	check(EnPartie(l, 1) == -1, "values of a saved game: " .. tostring(l.machines[1].synchro));
+end
+
+-- Sync level 6. Host migration: off until the new host has taken the verdict over, then on; the client
+-- that becomes the host turns it off.
+do
+	local joueurs = { { nom = "Hôte" }, { nom = "Bob" }, { nom = "Zoé" } };
+	local l = Lancee(joueurs);
+	check(EnPartie(l, 1) == 0 and EnPartie(l, 2) == 0, "both on with the first host");
+	l.host = 1;
+	joueurs[1].absent = true;
+	local z = l.machines[2];
+	z.events.MultiplayerHostMigrated.Fire(1);
+	check(z.synchro == -1, "new host, verdict not taken over yet: " .. tostring(z.synchro));
+	l.machines[1].events.MultiplayerHostMigrated.Fire(1);
+	check(z.synchro == 1, "verdict taken over: on with the new host (" .. tostring(z.synchro) .. ")");
+	check(l.machines[1].synchro == -1, "the new host: off");
 end
 
 if failures > 0 then

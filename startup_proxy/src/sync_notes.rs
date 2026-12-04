@@ -132,6 +132,9 @@ const MSG_TEST: usize = 0x38;
 /// The archive: begin and end of its type name.
 const ARCHIVE_NAME: usize = 0x60;
 const ARCHIVE_NAME_END: usize = 0x68;
+/// City loyalty: a small archive per city, not counted in the check's repaired archives (one wrong
+/// input can make it differ in every city of an empire), only in its bytes.
+const LOYALTY: &str = "City::CulturalIdentity";
 /// Notes kept while `partie.lua` does not read them.
 const MAX_NOTES: usize = 64;
 
@@ -141,9 +144,14 @@ fn enabled(cfg: &str) -> bool {
 }
 
 /// What a differing archive is called in the chat, or `None` for those the game repairs silently
-/// all the time (AI caches, visibility, modifiers).
+/// all the time (AI caches, visibility, modifiers) and for city loyalty, which the game itself never
+/// compares (`loyaute`).
 pub fn category(type_name: &str) -> Option<&'static str> {
-    if type_name.starts_with("AI::") || type_name.starts_with("Visibility") || type_name.starts_with("DynamicModifier") {
+    if type_name.starts_with("AI::")
+        || type_name.starts_with("Visibility")
+        || type_name.starts_with("DynamicModifier")
+        || type_name == LOYALTY
+    {
         return None;
     }
     Some(match type_name {
@@ -184,9 +192,9 @@ impl Notes {
     }
 
     /// One archive's delta added to the repair.
-    fn repaired(&mut self, bytes: u64) {
+    fn repaired(&mut self, type_name: Option<&str>, bytes: u64) {
         let Some(c) = self.current.as_mut() else { return };
-        c.archives += 1;
+        c.archives += u32::from(type_name != Some(LOYALTY));
         c.bytes += bytes;
     }
 
@@ -310,8 +318,9 @@ unsafe extern "system" fn on_check(sync: usize, message: usize) -> u64 {
 /// Replaces the handler's call that adds one differing archive to the repair.
 unsafe extern "system" fn on_repair(sync: usize, repair: usize, serializer: usize, entry: usize, key: u64, archive: usize) {
     let original: AddRepair = std::mem::transmute(ADD_REPAIR.load(Ordering::Relaxed));
-    if let Some(name) = type_name(archive) {
-        with_notes(|n| n.differs(&name));
+    let name = type_name(archive);
+    if let Some(name) = &name {
+        with_notes(|n| n.differs(name));
     }
     original(sync, repair, serializer, entry, key, archive);
     let bytes = if serializer == 0 {
@@ -320,7 +329,7 @@ unsafe extern "system" fn on_repair(sync: usize, repair: usize, serializer: usiz
         let size: unsafe extern "system" fn(usize) -> u64 = std::mem::transmute(rd::<usize>(rd::<usize>(serializer) + SERIALIZER_SIZE));
         u64::from(size(serializer) as u32)
     };
-    with_notes(|n| n.repaired(bytes));
+    with_notes(|n| n.repaired(name.as_deref(), bytes));
 }
 
 /// Replaces the handler's insert into its delete list: the client has an object the host has not.
@@ -527,16 +536,16 @@ mod tests {
         let mut n = Notes::default();
         n.begin(6);
         n.differs("AI::CityBuild");
-        n.repaired(70_000);
+        n.repaired(Some("Unit"), 70_000);
         n.differs("Unit");
-        n.repaired(1_000);
+        n.repaired(None, 1_000);
         assert_eq!(n.end(true), Some((6, 2, 71_000)));
         n.begin(6);
-        n.repaired(5);
+        n.repaired(Some("AI::Operation"), 5);
         assert_eq!(n.end(false), None);
         n.begin(2);
         assert_eq!(n.end(true), Some((2, 0, 0)), "a clean check still reports");
-        n.repaired(9);
+        n.repaired(Some("Unit"), 9);
         assert_eq!(n.end(true), None, "outside a check nothing is counted");
     }
 

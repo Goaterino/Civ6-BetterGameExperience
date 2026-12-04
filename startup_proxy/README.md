@@ -878,6 +878,34 @@ diagnostic) :
   puis lance leurs DeltaDesyncCallbacks. Le chemin sur place d'origine relisait tout et n'en lançait
   aucune : relire une variable déjà égale changeait ensuite les décisions de l'IA, et un arbre de
   comportement y restait sans liens.
+- [creation_sur_place](src/creation_sur_place.rs), client seulement, avec un réglage
+  (`creation_sur_place`, options avancées, section Performances ; pas POL), si l'hôte a le même
+  niveau (`synchro_commune`) : quand une archive n'existe que d'un côté, le client d'origine
+  demande un rechargement complet. Le client crée l'objet avec les données de création de l'hôte, ou
+  retire celui que l'hôte n'a pas, puis laisse le jeu appliquer les deltas. Types : unités,
+  formations, quartiers, tronçons de routes commerciales, contrats, opérations et arbres de
+  comportement de l'IA, modificateurs. Pas les villes ni leur IA de production. Tout ou rien : un
+  autre type, plus de 64 objets, une GameCore non reconnue ou une étape qui échoue laissent le
+  rechargement d'origine, comme un même objet réparé trois fois de suite. Les modificateurs ont leurs
+  numéros d'un compteur commun, qu'un objet d'un seul côté décale : à un client qui a ce niveau, l'hôte
+  envoie en données de création ceux qui diffèrent (`reparation_synchro`), et le client les refait.
+  Journal : `in-place creation: ...`.
+- [loyaute](src/loyaute.rs), hôte et client (pas POL) : la loyauté d'une ville est une archive à
+  laquelle le jeu ne donne jamais de clé, donc jamais comparée : un écart restait jusqu'au
+  rechargement complet suivant. Elle reçoit la clé de sa ville avec le type 43 ; le client la déclare,
+  et l'hôte compare ce que le client déclare. Le sens du changement (en hausse, en baisse) et les tours
+  restants, que le jeu ne met pas dans l'archive et que l'IA lit, deviennent deux variables de plus :
+  après une réparation, le client a ceux de l'hôte. Un écart est réparé sans le message de
+  `sync_notes`, et ne compte pas dans les archives de `resynchro_volume`. `loyaute_synchro=off` dans
+  `rollover_proxy.cfg` : cette machine n'annonce plus de niveau de synchro (ci-dessous). Journal :
+  `loyalty check: ...`.
+- [synchro_commune](src/synchro_commune.rs) : `creation_sur_place` et `loyaute` n'agissent chez un client
+  que si l'hôte a une version de BGE qui les prend en charge. Les autres joueurs ne comptent pas : le
+  contrôle compare un client à l'hôte, jamais deux clients, et rien n'est envoyé aux autres. Chaque
+  machine annonce son niveau dans le salon (`BGD_SYNCHRO = "<niveau>#<jeton personnel>"`) ; en partie,
+  le `partie.lua` du client relit celle de l'hôte à chaque arrivée, migration et tour. Le réglage de
+  l'hôte ne compte pas : `creation_sur_place=off` n'agit que chez le client qui l'a. Journal :
+  `sync level: ...`.
 
 Rechargements (options avancées, section Performances) :
 

@@ -217,15 +217,18 @@ unsafe fn rappel(archive: usize, i: u32) -> Option<(usize, usize)> {
 
 /// Lance la DeltaDesyncCallback de chaque variable relue, comme le chemin de delta, tant que
 /// l'archive est inscrite sous sa clé (une callback peut la retirer). Rend le nombre lancé.
-unsafe fn rappeler(archive: usize, relues: &[u32]) -> u32 {
+unsafe fn rappeler(archive: usize, nom: &str, relues: &[u32]) -> u32 {
+    let (mgr, key) = (rd::<usize>(archive + AR_MGR), rd::<u64>(archive + AR_KEY));
     let mut lancees = 0;
     for &i in relues {
-        let Some((obj, f)) = rappel(archive, i).filter(|&(_, f)| f != 0) else { continue };
-        let (mgr, key) = (rd::<usize>(archive + AR_MGR), rd::<u64>(archive + AR_KEY));
+        // Celle d'un modificateur le détruit et le refait : rien de l'archive n'est lu avant ce contrôle.
         if mgr == 0 || !inscrite(mgr, key, archive) {
-            log_limited(&format!("in-place re-read: {}: not registered, its callbacks skipped", type_name(archive)));
+            if lancees == 0 {
+                log_limited(&format!("in-place re-read: {nom}: not registered, its callbacks skipped"));
+            }
             break;
         }
+        let Some((obj, f)) = rappel(archive, i).filter(|&(_, f)| f != 0) else { continue };
         let vars = rd::<usize>(archive + AR_VARS);
         let n = (rd::<usize>(archive + AR_VARS_END) - vars) / 8;
         if (i as usize) < n {
@@ -251,10 +254,10 @@ unsafe extern "system-unwind" fn relecture_hook(archive: usize, stream: usize) {
     if relues.is_empty() {
         return;
     }
-    let lancees = rappeler(archive, &relues);
+    let nom = type_name(archive);
+    let lancees = rappeler(archive, &nom, &relues);
     log_limited(&format!(
-        "in-place re-read: {}: {} variable(s) read again, {sautees} already the host's, {lancees} callback(s) run",
-        type_name(archive),
+        "in-place re-read: {nom}: {} variable(s) read again, {sautees} already the host's, {lancees} callback(s) run",
         relues.len()
     ));
 }
@@ -502,10 +505,10 @@ mod tests {
             wr(sx + 8, autre.as_ptr() as usize);
             wr(m + MGR_BUCKETS, sx);
             wr(m + MGR_BUCKET_COUNT, 4u32);
-            assert_eq!(rappeler(a, &[1, 2]), 1);
+            assert_eq!(rappeler(a, "Essai", &[1, 2]), 1);
             assert_eq!(vus, [0x300]);
             wr(sx + 8, 0usize);
-            assert_eq!(rappeler(a, &[0, 2]), 0);
+            assert_eq!(rappeler(a, "Essai", &[0, 2]), 0);
             assert_eq!(vus, [0x300]);
         }
     }

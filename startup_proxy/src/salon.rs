@@ -6,6 +6,7 @@
 //! contexte ses fonctions natives (`NATIVES`) : `Civ6Proxy_Version()`, `Civ6Proxy_Jeton()`,
 //! `Civ6Proxy_Journal(texte)`, `Civ6Proxy_FixerPol(actif, raison)`,
 //! `Civ6Proxy_FixerDeparts(actif, raison)`, `Civ6Proxy_NiveauDeparts()`,
+//! `Civ6Proxy_FixerSynchro(joueur)`, `Civ6Proxy_NiveauSynchro()`,
 //! `Civ6Proxy_VersionInstallee()` et d'autres.
 //!
 //! **Le BGE Check.** Après la lecture de `StagingRoom.xml` (ou de celui de MPH), `patch_staging_xml`
@@ -438,6 +439,8 @@ pub const NATIVES: Natives = &[
     (lua_fix_pol, b"Civ6Proxy_FixerPol\0"),
     (lua_fix_departs, b"Civ6Proxy_FixerDeparts\0"),
     (lua_niveau_departs, b"Civ6Proxy_NiveauDeparts\0"),
+    (crate::synchro_commune::lua_niveau, b"Civ6Proxy_NiveauSynchro\0"),
+    (crate::synchro_commune::lua_fixer, b"Civ6Proxy_FixerSynchro\0"),
     (lua_version_installee, b"Civ6Proxy_VersionInstallee\0"),
     (lua_medias, b"Civ6Proxy_MediasPings\0"),
     (lua_unknown_exe, b"Civ6Proxy_ExeInconnu\0"),
@@ -456,6 +459,8 @@ const PARTIE_NATIVES: Natives = &[
     (lua_pol_state, b"Civ6Proxy_PolActifs\0"),
     (lua_departs_state, b"Civ6Proxy_DepartsActifs\0"),
     (lua_niveau_departs, b"Civ6Proxy_NiveauDeparts\0"),
+    (crate::synchro_commune::lua_niveau, b"Civ6Proxy_NiveauSynchro\0"),
+    (crate::synchro_commune::lua_fixer, b"Civ6Proxy_FixerSynchro\0"),
     (lua_garde, b"Civ6Proxy_GardeMessages\0"),
     (lua_wipes, b"Civ6Proxy_GardeWipes\0"),
     (lua_double_load_refused, b"Civ6Proxy_DoubleLoadRefused\0"),
