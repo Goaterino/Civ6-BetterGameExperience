@@ -901,11 +901,14 @@ diagnostic) :
   chez l'hôte est retirée à l'ancien propriétaire puis créée chez le nouveau, comme le fait le jeu.
   Tout ou rien : un autre type, plus de 64 objets (256 modificateurs), une GameCore non reconnue ou
   une étape qui échoue laissent le rechargement d'origine, comme un même objet réparé trois fois de
-  suite, une réparation sur place à plus de 7 des 10 derniers contrôles (la partie du client ne
+  suite, des objets d'un seul côté à plus de 7 des 10 derniers contrôles (la partie du client ne
   revient pas à celle de l'hôte), ou cinq contrôles de suite qui ont encore des objets d'un seul côté
   après une réparation sur place (elle ne tient pas) ; ces comptes repartent de zéro à chaque partie
   chargée. Des deltas seuls après une réparation sont laissés aux deltas, comme le jeu le fait pour
-  ses propres boucles, sans recharger. Si une
+  ses propres boucles, sans recharger, et des modificateurs refaits seuls ne comptent pas. Chez
+  l'hôte, le contrôle d'un client qui a le niveau et des objets d'un seul côté ne compte pas dans le
+  volume de `resynchro_volume` : cette réparation est grosse par nature (données de création,
+  modificateurs refaits, deltas de l'IA qui suivent), et ce module juge si elle tient. Si une
   étape échoue après d'autres, le client fait demander le rechargement par le jeu, à la place de son
   accusé de réception du contrôle, comme le jeu d'origine : l'hôte, qui l'attend encore, recharge
   alors tout le monde avant le tour suivant. Une demande faite après l'accusé ne rechargeait que ce

@@ -66,11 +66,11 @@
 //! **Retour à la normale.** Après une réparation sur place, si chacun des `MAX_APRES` contrôles qui
 //! suivent a encore des objets d'un seul côté, la réparation ne tient pas : le client fait demander le
 //! rechargement complet au dernier, comme pour une étape qui échoue. Un contrôle sans objet d'un seul côté
-//! met fin à cette attente, même s'il a des deltas. Une réparation sur place peut laisser chez le client un
-//! état que les archives ne portent pas (la mémoire d'une IA, par exemple), dont l'hôte corrige alors les
-//! effets par deltas à chaque contrôle. Le jeu fait de même pour ses propres boucles (l'IA religieuse dans
-//! une longue partie, par exemple), sans jamais recharger, et un rechargement de tout le monde coûte plus
-//! que ces deltas.
+//! met fin à cette attente, même s'il a des deltas ou des modificateurs refaits seuls. Une réparation sur
+//! place peut laisser chez le client un état que les archives ne portent pas (la mémoire d'une IA, par
+//! exemple), dont l'hôte corrige alors les effets par deltas à chaque contrôle. Le jeu fait de même pour
+//! ses propres boucles (l'IA religieuse dans une longue partie, par exemple), sans jamais recharger, et un
+//! rechargement de tout le monde coûte plus que ces deltas.
 //!
 //! **Demande à la place de l'accusé.** Le gestionnaire envoie soit son accusé de réception du tour de
 //! synchro, soit la demande de l'instantané complet, qui marque l'accusé comme dû (`+0x38`) : il part à
@@ -374,8 +374,10 @@ unsafe fn relever(mgr: usize, snap: usize) -> Result<Releve, String> {
 }
 
 /// Retire et crée les objets d'un seul côté. Rend ce qui reste à faire après le gestionnaire d'origine ;
-/// `recharger` dit pourquoi le rechargement complet est à demander, si le gestionnaire ne le fait pas.
-unsafe fn reparer(mgr: usize, snap: usize, recharger: &mut Option<String>) -> Option<(Outils, Suite)> {
+/// `recharger` dit pourquoi le rechargement complet est à demander, si le gestionnaire ne le fait pas ;
+/// `objets`, une fois l'instantané relevé, s'il a des objets d'un seul côté (des modificateurs refaits
+/// seuls n'en sont pas : ils existent des deux côtés).
+unsafe fn reparer(mgr: usize, snap: usize, recharger: &mut Option<String>, objets: &mut bool) -> Option<(Outils, Suite)> {
     let Releve { mut retraits, mut creations, remplaces } = match relever(mgr, snap) {
         Ok(x) => x,
         Err(e) => {
@@ -384,12 +386,13 @@ unsafe fn reparer(mgr: usize, snap: usize, recharger: &mut Option<String>) -> Op
         }
     };
     let total = retraits.len() + creations.len();
+    *objets = total > 0;
     let modifies = retraits.iter().chain(&creations).filter(|x| x.genre == Genre::Modificateur).count();
     let cles: Vec<u64> = retraits.iter().chain(&creations).map(|x| x.cle).collect();
     let (insiste, trop) = {
         let mut h = HISTORIQUE.lock().unwrap_or_else(|e| e.into_inner());
         let h = h.get_or_insert_with(Historique::default);
-        (h.compter(&cles), h.noter(total > 0 || !remplaces.is_empty()))
+        (h.compter(&cles), h.noter(total > 0))
     };
     if total == 0 && remplaces.is_empty() {
         return None;
@@ -410,12 +413,7 @@ unsafe fn reparer(mgr: usize, snap: usize, recharger: &mut Option<String>) -> Op
         return None;
     }
     if trop {
-        let e = format!("repaired in place at more than {MAX_RECENTS} of the last {FENETRE} checks");
-        log_limited(&format!("{e}, left to the full reload"));
-        // Des modificateurs à refaire seulement : le gestionnaire d'origine les relirait sans rien demander.
-        if total == 0 {
-            *recharger = Some(e);
-        }
+        log_limited(&format!("objects on one side at more than {MAX_RECENTS} of the last {FENETRE} checks, left to the full reload"));
         return None;
     }
     let o = match outils() {
@@ -673,8 +671,9 @@ unsafe extern "system-unwind" fn gestionnaire(mgr: usize, snap: usize) -> usize 
         crate::loyaute::instantane(mgr, &absentes);
         if actif {
             let deltas = noeuds(snap + SNAP_DELTAS, SNAP_NEXT).len();
-            let objets = SNAP_COUNTS[1..].iter().any(|&c| rd::<u32>(snap + c) != 0);
-            suite = reparer(mgr, snap, &mut recharger);
+            // Archives absentes chez l'hôte ou à créer ; `reparer` en ôte les modificateurs refaits seuls.
+            let mut objets = SNAP_COUNTS[1..].iter().any(|&c| rd::<u32>(snap + c) != 0);
+            suite = reparer(mgr, snap, &mut recharger, &mut objets);
             let repare = suite.is_some() && recharger.is_none();
             let apres = {
                 let mut h = HISTORIQUE.lock().unwrap_or_else(|e| e.into_inner());
