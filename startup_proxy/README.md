@@ -889,9 +889,10 @@ diagnostic) :
   Tout ou rien : un autre type, plus de 64 objets (256 modificateurs), une GameCore non reconnue ou
   une étape qui échoue laissent le rechargement d'origine, comme un même objet réparé trois fois de
   suite, une réparation sur place à plus de 7 des 10 derniers contrôles (la partie du client ne
-  revient pas à celle de l'hôte), ou cinq contrôles de suite qui diffèrent encore après une réparation
-  sur place (un état que les archives ne portent pas, la mémoire d'une IA par exemple, que l'hôte
-  corrigerait par deltas sans fin) ; ces comptes repartent de zéro à chaque partie chargée. Si une
+  revient pas à celle de l'hôte), ou cinq contrôles de suite qui ont encore des objets d'un seul côté
+  après une réparation sur place (elle ne tient pas) ; ces comptes repartent de zéro à chaque partie
+  chargée. Des deltas seuls après une réparation sont laissés aux deltas, comme le jeu le fait pour
+  ses propres boucles, sans recharger. Si une
   étape échoue après d'autres, le client fait demander le rechargement par le jeu, à la place de son
   accusé de réception du contrôle, comme le jeu d'origine : l'hôte, qui l'attend encore, recharge
   alors tout le monde avant le tour suivant. Une demande faite après l'accusé ne rechargeait que ce
