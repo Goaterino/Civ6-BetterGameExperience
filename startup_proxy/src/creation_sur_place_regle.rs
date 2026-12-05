@@ -11,14 +11,17 @@ pub(super) const MAX_OBJETS: usize = 64;
 pub(super) const MAX_REMPLACES: usize = 256;
 /// Réparations de suite d'un même objet avant de laisser le rechargement se faire.
 pub(super) const MAX_SUITE: u32 = 3;
-/// Contrôles récents qui ont demandé une réparation sur place, au plus, sur les `FENETRE` derniers (un
-/// par tour, propres compris) : au-delà, la partie du client ne revient pas à celle de l'hôte (d'autres
+/// Contrôles récents qui avaient des objets d'un seul côté, au plus, sur les `FENETRE` derniers (un par
+/// tour, propres compris) : au-delà, la partie du client ne revient pas à celle de l'hôte (d'autres
 /// objets d'un seul côté à chaque fois, que `MAX_SUITE` ne voit pas) et le rechargement complet se fait.
-/// Des désynchronisations séparées, même tous les deux tours, restent en deçà.
+/// Des désynchronisations séparées, même tous les deux tours, restent en deçà. Des modificateurs refaits
+/// seuls n'y comptent pas : ils existent des deux côtés, et l'hôte n'en refait un que trois contrôles de
+/// suite au plus (`reparation_synchro`) avant de l'envoyer en delta.
 pub(super) const MAX_RECENTS: usize = 7;
 pub(super) const FENETRE: usize = 10;
 /// Contrôles de suite qui ont encore des objets d'un seul côté après une réparation sur place, au plus :
-/// au dernier, le rechargement complet se fait. Les deltas seuls n'y comptent pas.
+/// au dernier, le rechargement complet se fait. Les deltas et les modificateurs refaits seuls n'y
+/// comptent pas.
 pub(super) const MAX_APRES: u32 = 5;
 
 /// Types pris en charge, dans l'ordre des créations.
@@ -178,8 +181,8 @@ pub(super) fn trier_creations(v: &mut [Objet]) {
 #[derive(Default)]
 pub(super) struct Historique {
     pub(super) suites: HashMap<u64, u32>,
-    /// Du plus ancien au plus récent, `FENETRE` au plus : vrai si le contrôle a demandé une réparation
-    /// sur place.
+    /// Du plus ancien au plus récent, `FENETRE` au plus : vrai si le contrôle avait des objets d'un seul
+    /// côté.
     recents: VecDeque<bool>,
     /// Depuis une réparation sur place : contrôles de suite qui ont encore des objets d'un seul côté.
     pub(super) apres: Option<u32>,
@@ -204,14 +207,14 @@ impl Historique {
         cles.iter().copied().find(|c| self.suites[c] > MAX_SUITE)
     }
 
-    /// Note ce contrôle ; vrai s'il demande une réparation sur place et qu'avec lui plus de `MAX_RECENTS`
-    /// des `FENETRE` derniers en ont demandé une.
-    pub(super) fn noter(&mut self, reparation: bool) -> bool {
+    /// Note ce contrôle ; vrai s'il a des objets d'un seul côté et qu'avec lui plus de `MAX_RECENTS` des
+    /// `FENETRE` derniers en avaient.
+    pub(super) fn noter(&mut self, objets: bool) -> bool {
         if self.recents.len() == FENETRE {
             self.recents.pop_front();
         }
-        self.recents.push_back(reparation);
-        reparation && self.recents.iter().filter(|&&r| r).count() > MAX_RECENTS
+        self.recents.push_back(objets);
+        objets && self.recents.iter().filter(|&&r| r).count() > MAX_RECENTS
     }
 
     /// Suit les contrôles après une réparation sur place : `objets`, si ce contrôle a des objets d'un

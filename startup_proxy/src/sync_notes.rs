@@ -7,7 +7,9 @@
 //! missing on the host (delete list) or on the client (create entry). AI caches, visibility and
 //! modifiers are repaired silently by the game every few turns: they are not counted as major. Test
 //! checks are left alone. Every repaired archive, and the size of its delta, also count in the
-//! check's volume, handed to `resynchro_volume` once the check is handled.
+//! check's volume, handed to `resynchro_volume` once the check is handled. A check with objects on one
+//! side for a client with the sync level hands none: that client builds them in place
+//! (`creation_sur_place`), which follows that repair itself.
 //!
 //! Setting `sync_notes=off` in `rollover_proxy.cfg` installs nothing. Addresses of both exes of
 //! 2026-11-05, checked at startup.
@@ -167,6 +169,8 @@ pub fn category(type_name: &str) -> Option<&'static str> {
 /// The check being handled.
 struct Check {
     player: i32,
+    /// The client has the sync level: it builds its objects on one side in place (`creation_sur_place`).
+    in_place: bool,
     major: u32,
     categories: Vec<&'static str>,
     /// Objects the host has and the client not, and the other way round.
@@ -188,7 +192,14 @@ struct Notes {
 
 impl Notes {
     fn begin(&mut self, player: i32) {
-        self.current = Some(Check { player, major: 0, categories: Vec::new(), missing: 0, extra: 0, archives: 0, bytes: 0 });
+        self.current = Some(Check { player, in_place: false, major: 0, categories: Vec::new(), missing: 0, extra: 0, archives: 0, bytes: 0 });
+    }
+
+    /// The client builds its objects on one side in place (it has the sync level, `loyaute`).
+    fn builds_in_place(&mut self) {
+        if let Some(c) = self.current.as_mut() {
+            c.in_place = true;
+        }
     }
 
     /// One archive's delta added to the repair.
@@ -225,7 +236,9 @@ impl Notes {
         if !handled {
             return None;
         }
-        let volume = Some((c.player, c.archives, c.bytes));
+        // Objects built in place make a big repair by nature (their creation data, the modifiers built
+        // again, the AI deltas that come with them), and `creation_sur_place` judges whether it holds.
+        let volume = if c.in_place && c.missing + c.extra > 0 { Some((c.player, 0, 0)) } else { Some((c.player, c.archives, c.bytes)) };
         if c.major == 0 && c.missing == 0 && c.extra == 0 {
             self.streaks.remove(&c.player);
             return volume;
@@ -323,7 +336,14 @@ unsafe extern "system" fn on_check(sync: usize, message: usize) -> u64 {
     if rd::<u8>(message + MSG_TEST) != 0 {
         return original(sync, message);
     }
-    with_notes(|n| n.begin(rd::<i32>(message + MSG_PLAYER)));
+    // `loyaute` notes the client's level before this call and forgets it after.
+    let in_place = crate::loyaute::client_au_niveau();
+    with_notes(|n| {
+        n.begin(rd::<i32>(message + MSG_PLAYER));
+        if in_place {
+            n.builds_in_place();
+        }
+    });
     let result = original(sync, message);
     // Outside the notes' lock: a reload of everyone may start from here.
     if let Some((player, archives, bytes)) = with_notes(|n| n.end(result as u8 != 0)) {
@@ -560,6 +580,29 @@ mod tests {
         assert_eq!(n.end(true), Some((2, 0, 0)), "a clean check still reports");
         n.repaired(Some("Unit"), 9);
         assert_eq!(n.end(true), None, "outside a check nothing is counted");
+    }
+
+    /// A client with the sync level builds its objects on one side in place: that check hands no
+    /// volume. Its checks with deltas only, and the checks of a client without the level, still do.
+    #[test]
+    fn objects_built_in_place_hand_no_volume() {
+        let mut n = Notes::default();
+        n.begin(1);
+        n.builds_in_place();
+        n.one_sided(true);
+        n.repaired(Some("Unit"), 700_000);
+        n.repaired(Some("AI::CityBuild"), 9_000);
+        assert_eq!(n.end(true), Some((1, 0, 0)));
+        n.begin(1);
+        n.builds_in_place();
+        n.repaired(Some("AI::CityBuild"), 600_000);
+        assert_eq!(n.end(true), Some((1, 1, 600_000)), "deltas only");
+        n.begin(2);
+        n.one_sided(false);
+        n.repaired(Some("Unit"), 9);
+        assert_eq!(n.end(true), Some((2, 1, 9)), "a client without the level");
+        n.builds_in_place();
+        assert_eq!(n.end(true), None, "outside a check nothing is noted");
     }
 
     #[test]
