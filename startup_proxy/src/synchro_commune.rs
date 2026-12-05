@@ -10,13 +10,13 @@
 //!
 //! Chaque machine annonce son niveau dans le salon (`BGD_SYNCHRO = "<niveau>#<jeton personnel>"`,
 //! `salon.lua`). En partie, le `partie.lua` du client relit l'annonce de l'hôte à chaque changement des
-//! joueurs et donne l'hôte à [`lua_fixer`] si elle est là, -1 sinon ; un nouvel hôte (migration) n'est
-//! donc pas celui reconnu tant que la sienne n'a pas été relue.
+//! joueurs et à chaque début de tour, et donne l'hôte à [`lua_fixer`] si elle est là, -1 sinon ; un
+//! nouvel hôte (migration) n'est donc pas celui reconnu tant que la sienne n'a pas été relue.
 //!
 //! Le client décide, l'hôte suit : deux machines qui l'apprennent l'une après l'autre ne divergent pas.
 
 use crate::log;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 /// Niveau annoncé : l'augmenter quand ce que ces modules comparent ou réparent change.
 pub const NIVEAU_SYNCHRO: u32 = 1;
@@ -24,19 +24,13 @@ pub const NIVEAU_SYNCHRO: u32 = 1;
 /// L'hôte qui a notre niveau, -1 sinon.
 static HOTE: AtomicI32 = AtomicI32::new(-1);
 static POSE: AtomicBool = AtomicBool::new(false);
-static NET: AtomicUsize = AtomicUsize::new(0);
-static NET_FIND: AtomicUsize = AtomicUsize::new(0);
 /// Entrée « joueur hôte » de la table virtuelle de la partie réseau.
 const NET_HOST: usize = 0x150;
-const MGR_SESSION: usize = 0x08;
 
-type FnU32 = unsafe extern "system-unwind" fn(usize, u32) -> usize;
 type FnHote = unsafe extern "system-unwind" fn(usize) -> i32;
 
 /// Les deux modules sont posés : cette machine annonce son niveau.
-pub fn poser(net: usize, net_find: usize) {
-    NET.store(net, Ordering::Relaxed);
-    NET_FIND.store(net_find, Ordering::Relaxed);
+pub fn poser() {
     POSE.store(true, Ordering::Relaxed);
 }
 
@@ -45,12 +39,7 @@ pub unsafe fn partie(mgr: usize) -> Option<(u32, i32)> {
     if !POSE.load(Ordering::Relaxed) {
         return None;
     }
-    let id = crate::exe::rd::<u32>(mgr + MGR_SESSION);
-    let f: FnU32 = std::mem::transmute(NET_FIND.load(Ordering::Relaxed));
-    let net = f(crate::exe::rd::<usize>(NET.load(Ordering::Relaxed)), id);
-    if net == 0 {
-        return None;
-    }
+    let (id, net) = crate::creation_sur_place::partie_de(mgr)?;
     let hote = crate::exe::rd::<usize>(crate::exe::rd::<usize>(net) + NET_HOST);
     Some((id, std::mem::transmute::<usize, FnHote>(hote)(net)))
 }
@@ -59,9 +48,10 @@ fn actif(hote: i32, reconnu: i32) -> bool {
     hote >= 0 && hote == reconnu
 }
 
-/// L'hôte de la partie de `mgr` a notre niveau.
+/// L'hôte de la partie de `mgr` a notre niveau, et n'a pas refusé la loyauté de nos villes : sans sa
+/// comparaison, un client qui crée un objet au lieu de recharger garderait celle de l'écart.
 pub unsafe fn avec_hote(mgr: usize) -> bool {
-    partie(mgr).is_some_and(|(_, hote)| actif(hote, HOTE.load(Ordering::Relaxed)))
+    partie(mgr).is_some_and(|p| actif(p.1, HOTE.load(Ordering::Relaxed)) && !crate::loyaute::refusees_par(p))
 }
 
 /// `Civ6Proxy_NiveauSynchro()` → `NIVEAU_SYNCHRO`, ou nil si les modules ne sont pas posés : la machine
@@ -78,6 +68,9 @@ pub(crate) unsafe extern "C-unwind" fn lua_niveau(l: *mut std::ffi::c_void) -> i
 /// `Civ6Proxy_FixerSynchro(joueur)` : l'hôte qui a notre niveau, -1 sinon.
 pub(crate) unsafe extern "C-unwind" fn lua_fixer(l: *mut std::ffi::c_void) -> i32 {
     let hote = crate::salon::arg_str(l, 1).and_then(|v| v.trim().parse::<f64>().ok()).map_or(-1, |v| v as i32);
+    if hote < 0 {
+        crate::loyaute::oublier_refus();
+    }
     if HOTE.swap(hote, Ordering::Relaxed) != hote {
         log(&match hote {
             0.. => format!("sync level: the host (player {hote}) has level {NIVEAU_SYNCHRO}, in-place creation and city loyalty on"),

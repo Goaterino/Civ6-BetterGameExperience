@@ -294,7 +294,7 @@
 			<Text>Oggetti mancanti riparati senza ricaricare</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="it_IT">
-			<Text>Quando l'host ha oggetti (unità, formazioni, distretti, rotte commerciali, modificatori, operazioni, alberi di comportamento e contratti dell'IA) che il tuo gioco non ha, o viceversa, il tuo gioco li crea o li rimuove invece di ricaricare l'intera partita. Se non può farlo senza rischi, la partita si ricarica come al solito. Solo Gathering Storm. Attivo solo se l'host ha una versione di BGE che lo supporta.</Text>
+			<Text>Quando l'host ha oggetti (unità, formazioni, città, distretti, rotte commerciali, modificatori, operazioni, alberi di comportamento e contratti dell'IA) che il tuo gioco non ha, o viceversa, il tuo gioco li crea o li rimuove invece di ricaricare l'intera partita. Se non può farlo senza rischi, la partita si ricarica come al solito. Solo Gathering Storm. Attivo solo se l'host ha una versione di BGE che lo supporta.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="it_IT">
 			<Text>Cariche dei costruttori sulla loro bandiera</Text>

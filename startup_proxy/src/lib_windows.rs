@@ -36,6 +36,7 @@ mod snapshots;
 mod reparation_synchro;
 mod cache_synchro;
 mod relecture_sur_place;
+mod archives;
 mod creation_sur_place;
 mod loyaute;
 mod synchro_commune;
@@ -121,6 +122,15 @@ pub(crate) fn test_exe(installed: &str, index: usize, name: &str) -> String {
         Err(_) if index / 2 == 0 => format!(r"{installed}\{name}"),
         Err(_) => format!("{var} not set"),
     }
+}
+
+/// Tests: the Gathering Storm GameCore of the 1.0.12.74 game, found from `CIV6_EXE_74_DIR` like the exes
+/// (or in the installed game when unset).
+#[cfg(test)]
+pub(crate) fn test_gamecore() -> String {
+    let jeu = std::env::var("CIV6_EXE_74_DIR").map(|d| format!(r"{d}\..\..\.."));
+    let jeu = jeu.unwrap_or_else(|_| r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI".into());
+    format!(r"{jeu}\DLC\Expansion2\Binaries\Win64\GameCore_XP2_FinalRelease.dll")
 }
 
 pub(crate) fn log(msg: &str) {

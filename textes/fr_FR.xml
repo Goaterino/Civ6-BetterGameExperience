@@ -294,7 +294,7 @@
 			<Text>Objets manquants réparés sans rechargement</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="fr_FR">
-			<Text>Quand l'hôte a des objets (unités, formations, quartiers, routes commerciales, modificateurs, opérations, arbres de comportement et contrats de l'IA) que votre jeu n'a pas, ou l'inverse, votre jeu les crée ou les retire au lieu de recharger toute la partie. S'il ne peut pas le faire sans risque, la partie se recharge comme d'habitude. Gathering Storm seulement. Actif seulement si l'hôte a une version de BGE qui le prend en charge.</Text>
+			<Text>Quand l'hôte a des objets (unités, formations, villes, quartiers, routes commerciales, modificateurs, opérations, arbres de comportement et contrats de l'IA) que votre jeu n'a pas, ou l'inverse, votre jeu les crée ou les retire au lieu de recharger toute la partie. S'il ne peut pas le faire sans risque, la partie se recharge comme d'habitude. Gathering Storm seulement. Actif seulement si l'hôte a une version de BGE qui le prend en charge.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="fr_FR">
 			<Text>Charges des bâtisseurs sur leur drapeau</Text>
