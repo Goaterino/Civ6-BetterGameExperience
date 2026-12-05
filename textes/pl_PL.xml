@@ -491,6 +491,9 @@
 		<Row Tag="LOC_BGD_CHAT_ARRIVEE" Language="pl_PL">
 			<Text>{1}: dołączenie bez BetterGameExperience (lub z inną wersją), gdy poprawki POL są włączone. Rozgrywka tego gracza ulegnie desynchronizacji.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_ARRIVEE_POL_COUPES" Language="pl_PL">
+			<Text>{1}: dołączenie bez BetterGameExperience (lub z inną wersją), gdy poprawki POL są włączone. Poprawki POL zostają wyłączone dla wszystkich: na koniec następnej tury wszyscy wczytują ponownie grę hosta.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_NFLM_ACTIF" Language="pl_PL">
 			<Text>No First/Last moves włączone.</Text>
 		</Row>

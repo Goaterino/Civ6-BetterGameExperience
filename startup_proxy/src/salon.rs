@@ -470,6 +470,7 @@ const PARTIE_NATIVES: Natives = &[
     (crate::reload_all::lua_start, b"Civ6Proxy_ReloadAllStart\0"),
     (crate::reload_all::lua_recheck, b"Civ6Proxy_ReloadAllRecheck\0"),
     (crate::resynchro_volume::lua_resync, b"Civ6Proxy_ResyncVolume\0"),
+    (crate::coupure_pol::lua_couper, b"Civ6Proxy_CouperPol\0"),
     (crate::rejoin::lua_keep_check, b"Civ6Proxy_RejoinKeepCheck\0"),
     (crate::absent_turn::lua_end_turn, b"Civ6Proxy_EndTurnFor\0"),
     (crate::debit_steam::lua_set_peers, b"Civ6Proxy_MorceauxReseau\0"),
@@ -498,6 +499,7 @@ pub unsafe fn prepare_partie(l: *mut std::ffi::c_void, src: &[u8]) -> Vec<u8> {
     crate::relink::new_game();
     crate::rejoin::new_game();
     crate::sync_notes::new_game();
+    crate::coupure_pol::nouvelle_partie();
     publish_natives(l, PARTIE_NATIVES, "partie");
     patch_in_game_lua(src)
 }

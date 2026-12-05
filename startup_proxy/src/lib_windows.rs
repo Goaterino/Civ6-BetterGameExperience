@@ -41,6 +41,7 @@ mod medias;
 mod rejoin;
 mod flush;
 mod sync_notes;
+mod coupure_pol;
 mod remap;
 mod reload_all;
 mod resynchro_volume;
