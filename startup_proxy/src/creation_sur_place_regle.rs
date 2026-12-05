@@ -2,7 +2,7 @@
 //! clés, l'ordre des retraits et des créations, les compteurs de numéros et le suivi des contrôles
 //! ([`Historique`]).
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 
 /// Au-delà, le rechargement complet est plus sûr. Les modificateurs comptent à part.
 pub(super) const MAX_OBJETS: usize = 64;
@@ -17,11 +17,9 @@ pub(super) const MAX_SUITE: u32 = 3;
 /// Des désynchronisations séparées, même tous les deux tours, restent en deçà.
 pub(super) const MAX_RECENTS: usize = 7;
 pub(super) const FENETRE: usize = 10;
-/// Contrôles de suite qui diffèrent encore après une réparation sur place, au plus : au dernier, le
-/// rechargement complet se fait. Les parties qui reviennent à celle de l'hôte le font en trois au plus.
+/// Contrôles de suite qui ont encore des objets d'un seul côté après une réparation sur place, au plus :
+/// au dernier, le rechargement complet se fait. Les deltas seuls n'y comptent pas.
 pub(super) const MAX_APRES: u32 = 5;
-/// Archives notées comme différant déjà avant une réparation sur place, au plus.
-const MAX_DEJA: usize = 4096;
 
 /// Types pris en charge, dans l'ordre des créations.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, PartialOrd, Ord)]
@@ -183,20 +181,17 @@ pub(super) struct Historique {
     /// Du plus ancien au plus récent, `FENETRE` au plus : vrai si le contrôle a demandé une réparation
     /// sur place.
     recents: VecDeque<bool>,
-    /// Depuis une réparation sur place : contrôles de suite qui diffèrent encore.
+    /// Depuis une réparation sur place : contrôles de suite qui ont encore des objets d'un seul côté.
     pub(super) apres: Option<u32>,
-    /// Archives réparées par deltas à un contrôle sans réparation sur place ni attente, depuis le
-    /// chargement : ce qui différait déjà avant la réparation n'en dit rien.
-    pub(super) deja: HashSet<u64>,
 }
 
 /// Ce que [`Historique::suivre`] conclut d'un contrôle.
 #[derive(Debug, PartialEq)]
 pub(super) enum Apres {
     Rien,
-    /// Le contrôle est propre, tant de contrôles après la réparation.
+    /// Le contrôle n'a plus d'objet d'un seul côté, tant de contrôles après la réparation.
     Revenu(u32),
-    /// `MAX_APRES` contrôles de suite diffèrent encore : le rechargement complet.
+    /// `MAX_APRES` contrôles de suite ont encore des objets d'un seul côté : le rechargement complet.
     Recharger,
 }
 
@@ -219,27 +214,11 @@ impl Historique {
         reparation && self.recents.iter().filter(|&&r| r).count() > MAX_RECENTS
     }
 
-    /// Suit un contrôle : `deltas`, les clés des archives qu'il répare par deltas ; `objets`, s'il a des
-    /// objets d'un seul côté ou des modificateurs à refaire ; `repare`, s'il a fait une réparation sur
-    /// place. Rend aussi le nombre d'archives qui différaient déjà, laissées de côté.
-    pub(super) fn examiner(&mut self, deltas: &[u64], objets: bool, repare: bool) -> (Apres, usize) {
-        let deja = deltas.iter().filter(|c| self.deja.contains(c)).count();
-        let differe = objets || deja < deltas.len();
-        if self.apres.is_none() && !objets && !repare {
-            for &c in deltas {
-                if self.deja.len() >= MAX_DEJA {
-                    break;
-                }
-                self.deja.insert(c);
-            }
-        }
-        (self.suivre(differe, repare), deja)
-    }
-
-    /// Suit les contrôles après une réparation sur place (`repare` : ce contrôle en a fait une).
-    fn suivre(&mut self, differe: bool, repare: bool) -> Apres {
+    /// Suit les contrôles après une réparation sur place : `objets`, si ce contrôle a des objets d'un
+    /// seul côté ; `repare`, s'il a fait une réparation sur place. Ses deltas n'y comptent pas.
+    pub(super) fn suivre(&mut self, objets: bool, repare: bool) -> Apres {
         let r = match self.apres {
-            Some(n) if !differe => {
+            Some(n) if !objets => {
                 self.apres = None;
                 Apres::Revenu(n + 1)
             }
@@ -416,65 +395,42 @@ pub(crate) mod tests {
         assert_eq!(h.recents.len(), FENETRE);
     }
 
-    /// Après une réparation sur place, `MAX_APRES` contrôles de suite qui diffèrent demandent le
-    /// rechargement ; un contrôle propre met fin à l'attente, et une réparation pendant l'attente ne la
-    /// relance pas.
+    /// Après une réparation sur place, `MAX_APRES` contrôles de suite qui ont encore des objets d'un seul
+    /// côté demandent le rechargement ; un contrôle sans objet d'un seul côté met fin à l'attente, et une
+    /// réparation pendant l'attente ne la relance pas.
     #[test]
     fn checks_after_a_repair() {
         let mut h = Historique::default();
-        assert_eq!(h.suivre(true, false), Apres::Rien, "deltas without a repair in place");
+        assert_eq!(h.suivre(true, false), Apres::Rien, "objects without a repair in place");
         assert_eq!(h.apres, None);
         assert_eq!(h.suivre(true, true), Apres::Rien);
-        // Trois contrôles qui diffèrent, puis un propre.
+        // Trois contrôles avec des objets d'un seul côté, puis un sans.
         for _ in 0..3 {
             assert_eq!(h.suivre(true, false), Apres::Rien);
         }
         assert_eq!(h.suivre(false, false), Apres::Revenu(4));
         assert_eq!(h.suivre(true, false), Apres::Rien);
         assert_eq!(h.apres, None);
-        // Une boucle qui ne finit pas : rechargement au cinquième contrôle après la réparation, même avec
-        // une autre réparation entre-temps.
+        // Des objets d'un seul côté à chaque contrôle : rechargement au cinquième après la réparation,
+        // même avec une autre réparation entre-temps.
         assert_eq!(h.suivre(true, true), Apres::Rien);
         let vus: Vec<Apres> = (1..=MAX_APRES).map(|k| h.suivre(true, k == 2)).collect();
         assert_eq!(vus.iter().position(|a| *a == Apres::Recharger), Some(MAX_APRES as usize - 1), "{vus:?}");
         assert_eq!(h.apres, None);
-        // Une réparation propre (rien d'autre à appliquer) ne laisse rien à attendre au contrôle suivant.
+        // Une réparation qui tient ne laisse rien à attendre au contrôle suivant.
         assert_eq!(h.suivre(true, true), Apres::Rien);
         assert_eq!(h.suivre(false, false), Apres::Revenu(1));
     }
 
-    /// Les archives qui différaient déjà, hors de toute attente, ne retiennent pas l'attente ; une archive
-    /// qui ne différait pas avant la réparation, si.
+    /// Des objets d'un seul côté un contrôle sur deux, des deltas seuls entre eux (des désynchronisations
+    /// séparées) : l'attente prend fin à chaque fois, et le rechargement ne se fait pas.
     #[test]
-    fn archives_that_already_differed() {
-        let (a, b, c) = (0x39_0002u64, 0x34_0002u64, 0x2f_0002u64);
+    fn separate_desyncs_do_not_reload() {
         let mut h = Historique::default();
-        // Une boucle de l'IA religieuse avant toute réparation : apprise.
-        assert_eq!(h.examiner(&[a], false, false), (Apres::Rien, 0));
-        assert_eq!(h.examiner(&[], false, false), (Apres::Rien, 0));
-        // La réparation sur place, avec un delta qu'elle entraîne : pas appris.
-        assert_eq!(h.examiner(&[a, c], true, true), (Apres::Rien, 1));
-        assert!(!h.deja.contains(&c));
-        // La boucle religieuse seule ne retient pas l'attente.
-        assert_eq!(h.examiner(&[a], false, false), (Apres::Revenu(1), 1));
-        // Après l'attente, une autre boucle est apprise ; puis une nouvelle réparation et une archive qui
-        // ne différait pas avant : rechargement au cinquième contrôle.
-        assert_eq!(h.examiner(&[b], false, false), (Apres::Rien, 0));
-        assert!(h.deja.contains(&b));
-        assert_eq!(h.examiner(&[], true, true), (Apres::Rien, 0));
-        let vus: Vec<Apres> = (0..MAX_APRES).map(|_| h.examiner(&[a, b, c], false, false).0).collect();
-        assert_eq!(vus.last(), Some(&Apres::Recharger), "{vus:?}");
-        assert!(!h.deja.contains(&c), "not learnt while waiting");
-        // Des objets d'un seul côté retiennent l'attente, même sans delta.
-        let mut h = Historique::default();
-        assert_eq!(h.examiner(&[], true, true).0, Apres::Rien);
-        assert_eq!(h.examiner(&[], true, false).0, Apres::Rien);
-        assert_eq!(h.apres, Some(1));
-        // Pas plus de `MAX_DEJA` archives notées.
-        let mut h = Historique::default();
-        let beaucoup: Vec<u64> = (0..MAX_DEJA as u64 + 10).collect();
-        h.examiner(&beaucoup, false, false);
-        assert_eq!(h.deja.len(), MAX_DEJA);
+        for k in 0..4 * MAX_APRES {
+            let objets = k % 2 == 0;
+            assert_ne!(h.suivre(objets, objets), Apres::Recharger, "check {k}");
+        }
     }
 
 }

@@ -63,15 +63,14 @@
 //! affiché, un contrat remplacé mais encore tenu) : ce module lui fait alors demander le rechargement
 //! complet, s'il ne l'a pas fait (l'appel du gestionnaire à la demande passe par [`demander`]).
 //!
-//! **Retour à la normale.** Une réparation sur place peut laisser chez le client un état que les archives
-//! ne portent pas (la mémoire d'une IA, par exemple) : l'hôte en corrige alors les effets par deltas à
-//! chaque contrôle, sans fin. Après une réparation sur place, si chacun des `MAX_APRES` contrôles qui
-//! suivent diffère encore (deltas, objets d'un seul côté), le client fait demander le rechargement complet
-//! au dernier, comme pour une étape qui échoue. Un contrôle propre met fin à cette attente. Les archives
-//! qui différaient déjà depuis le chargement, hors de toute réparation sur place, n'y comptent pas : ces
-//! boucles (l'IA religieuse dans une longue partie, par exemple) ne viennent pas de la réparation, le jeu
-//! les répare par deltas sans jamais recharger, et elles feraient recharger après presque chaque
-//! réparation sur place.
+//! **Retour à la normale.** Après une réparation sur place, si chacun des `MAX_APRES` contrôles qui
+//! suivent a encore des objets d'un seul côté, la réparation ne tient pas : le client fait demander le
+//! rechargement complet au dernier, comme pour une étape qui échoue. Un contrôle sans objet d'un seul côté
+//! met fin à cette attente, même s'il a des deltas. Une réparation sur place peut laisser chez le client un
+//! état que les archives ne portent pas (la mémoire d'une IA, par exemple), dont l'hôte corrige alors les
+//! effets par deltas à chaque contrôle. Le jeu fait de même pour ses propres boucles (l'IA religieuse dans
+//! une longue partie, par exemple), sans jamais recharger, et un rechargement de tout le monde coûte plus
+//! que ces deltas.
 //!
 //! **Demande à la place de l'accusé.** Le gestionnaire envoie soit son accusé de réception du tour de
 //! synchro, soit la demande de l'instantané complet, qui marque l'accusé comme dû (`+0x38`) : il part à
@@ -673,21 +672,21 @@ unsafe extern "system-unwind" fn gestionnaire(mgr: usize, snap: usize) -> usize 
         let absentes: Vec<u64> = noeuds(snap + SNAP_DELETES, SNAP_NEXT).into_iter().map(|n| rd::<u64>(n)).collect();
         crate::loyaute::instantane(mgr, &absentes);
         if actif {
-            let deltas: Vec<u64> = noeuds(snap + SNAP_DELTAS, SNAP_NEXT).into_iter().map(|n| rd::<u64>(n)).collect();
+            let deltas = noeuds(snap + SNAP_DELTAS, SNAP_NEXT).len();
             let objets = SNAP_COUNTS[1..].iter().any(|&c| rd::<u32>(snap + c) != 0);
             suite = reparer(mgr, snap, &mut recharger);
             let repare = suite.is_some() && recharger.is_none();
-            let (apres, deja) = {
+            let apres = {
                 let mut h = HISTORIQUE.lock().unwrap_or_else(|e| e.into_inner());
-                h.get_or_insert_with(Historique::default).examiner(&deltas, objets, repare)
+                h.get_or_insert_with(Historique::default).suivre(objets, repare)
             };
             match apres {
-                Apres::Revenu(n) if deja > 0 => log_limited(&format!(
-                    "in sync again {n} check(s) after the last repair in place, but for {deja} archive(s)                      that already differed before it"
+                Apres::Revenu(n) if deltas > 0 => log_limited(&format!(
+                    "no object on one side {n} check(s) after the last repair in place; {deltas} archive(s) left to the deltas"
                 )),
                 Apres::Revenu(n) => log_limited(&format!("in sync again {n} check(s) after the last repair in place")),
                 Apres::Recharger if recharger.is_none() => {
-                    recharger = Some(format!("still different {MAX_APRES} checks after the last repair in place"));
+                    recharger = Some(format!("objects on one side {MAX_APRES} checks in a row after the last repair in place"));
                 }
                 _ => {}
             }
