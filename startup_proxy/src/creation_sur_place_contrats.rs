@@ -131,6 +131,41 @@ unsafe fn relire_poignees(
     (n, relies)
 }
 
+/// Une référence de plus sur chaque contrat que tient une de ces poignées, une seule fois par contrat, sauf
+/// ceux d'`exclus`. Rend les contrats tenus ainsi.
+unsafe fn tenir(poignees: &[usize], exclus: &HashSet<usize>) -> Vec<usize> {
+    let mut tenus = Vec::new();
+    let mut vus = HashSet::new();
+    for &h in poignees {
+        let c = rd::<usize>(h);
+        if c == 0 || exclus.contains(&c) || !vus.insert(c) {
+            continue;
+        }
+        let refs = rd::<i32>(c + CONTRACT_REFS);
+        if refs <= 0 {
+            continue;
+        }
+        wr::<i32>(c + CONTRACT_REFS, refs + 1);
+        tenus.push(c);
+    }
+    tenus
+}
+
+/// Rend la référence que [`tenir`] a donnée ; celui que plus rien ne tient est détruit, comme quand le jeu
+/// lâche sa dernière poignée (`detruire`). Rend combien ont été détruits.
+unsafe fn lacher(tenus: &[usize], detruire: impl Fn(usize)) -> usize {
+    let mut n = 0;
+    for &c in tenus {
+        let refs = rd::<i32>(c + CONTRACT_REFS) - 1;
+        wr::<i32>(c + CONTRACT_REFS, refs);
+        if refs <= 0 {
+            detruire(c);
+            n += 1;
+        }
+    }
+    n
+}
+
 /// Son destructeur retire de la liste de son joueur le premier contrat qui a son numéro, peut-être un
 /// autre : sans joueur, il n'y touche pas.
 unsafe fn detruire_contrat(controle: usize, c: usize) {
@@ -181,6 +216,7 @@ impl Chantier<'_> {
         self.lire(c + CONTRACT_ARCHIVE, flux);
         fonction::<Fn2>(self.o.contrat.ajouter)(controle, c);
         ranger_dernier_contrat(controle);
+        suite.contrats_crees.insert((joueur(x.cle), numero_contrat(x.cle)));
         Ok(c + CONTRACT_ARCHIVE)
     }
 
@@ -314,12 +350,19 @@ impl Chantier<'_> {
 
     /// Relie les poignées que les relectures du gestionnaire d'origine ont refaites sans leur contrat,
     /// comme le chargement d'une partie : sinon l'arbre les retire à son prochain passage et échoue faute
-    /// de contrat, et les autres IA en signent d'autres. Rend combien ont retrouvé leur contrat.
-    pub(super) unsafe fn relier_contrats(&self, avant: &HashSet<(usize, i32, u32)>) -> usize {
-        let mut n = 0;
+    /// de contrat, et les autres IA en signent d'autres. Une poignée déjà sans contrat avant lui ne l'est
+    /// que si cette réparation a créé le contrat de son joueur et de son numéro (`crees`) : son contrat
+    /// manquait, et chez l'hôte elle le tient. Rend combien ont retrouvé leur contrat, dont combien de
+    /// celles-là.
+    pub(super) unsafe fn relier_contrats(&self, avant: &HashSet<(usize, i32, u32)>, crees: &HashSet<(i32, u32)>) -> (usize, usize) {
+        let (mut n, mut anciennes) = (0, 0);
         for h in self.poignees() {
             let (j, id) = (rd::<i32>(h + HANDLE_PLAYER), rd::<u32>(h + HANDLE_ID));
-            if rd::<usize>(h) != 0 || !(0..64).contains(&j) || avant.contains(&(h, j, id)) {
+            if rd::<usize>(h) != 0 || !(0..64).contains(&j) {
+                continue;
+            }
+            let ancienne = avant.contains(&(h, j, id));
+            if ancienne && !crees.contains(&(j, id)) {
                 continue;
             }
             // La fonction lit le gestionnaire de contrôle du joueur sans vérifier qu'il existe.
@@ -327,9 +370,26 @@ impl Chantier<'_> {
                 continue;
             }
             fonction::<Fn1>(self.o.poignees.relier)(h);
-            n += (rd::<usize>(h) != 0) as usize;
+            if rd::<usize>(h) != 0 {
+                n += 1;
+                anciennes += ancienne as usize;
+            }
         }
-        n
+        (n, anciennes)
+    }
+
+    /// Avant le gestionnaire d'origine : voir [`tenir`]. Sa lecture d'une liste de poignées
+    /// (`1803da260`) lâche d'abord toutes celles en place (`1803fda30`), et le jeu détruit un contrat que
+    /// cette liste tenait seule, quand celle de l'hôte le tient encore : la poignée neuve ne trouverait
+    /// plus rien. Ceux que `retirer_contrat` a mis de côté ont déjà leur référence.
+    pub(super) unsafe fn tenir_contrats(&self, suite: Option<&Suite>) -> Vec<usize> {
+        let exclus: HashSet<usize> = suite.map(|s| s.contrats.iter().map(|&(_, c)| c).collect()).unwrap_or_default();
+        tenir(&self.poignees(), &exclus)
+    }
+
+    /// Après `relier_contrats` : voir [`lacher`]. Rend combien ont été détruits.
+    pub(super) unsafe fn lacher_contrats(&self, tenus: &[usize]) -> usize {
+        lacher(tenus, |c| detruire_contrat(self.controle(rd::<i32>(c + CONTRACT_OWNER)), c))
     }
 
     /// Voir [`relire_poignees`] : avant `relier_contrats` et `terminer_contrats`. Rend combien ont été
@@ -450,6 +510,40 @@ mod tests {
             // Plus rien ne le remplace : rien ne bouge.
             wr::<u32>(c + CONTROL_CONTRACT_COUNT, 0);
             assert_eq!(repointer(&h, ancien, |_| c, relier), 0);
+        }
+    }
+
+    /// Une référence de plus par contrat tenu, une seule fois, sauf pour ceux mis de côté et ceux que rien
+    /// ne tient ; rendue ensuite, elle détruit celui que la relecture a lâché et que rien n'a repris.
+    #[test]
+    fn contracts_held_through_the_handler() {
+        let mut objets = [[0u64; 0x40]; 4];
+        let at: Vec<usize> = objets.iter_mut().map(|o| o.as_mut_ptr() as usize).collect();
+        let (seul, partage, ecarte, orphelin) = (at[0], at[1], at[2], at[3]);
+        let mut poignees = [[0u64; 2]; 5];
+        let h: Vec<usize> = poignees.iter_mut().map(|p| p.as_mut_ptr() as usize).collect();
+        unsafe {
+            for (&p, x) in h.iter().zip([seul, partage, partage, ecarte, 0]) {
+                wr::<usize>(p, x);
+            }
+            for (&x, refs) in [seul, partage, ecarte, orphelin].iter().zip([1, 2, 2, 0]) {
+                wr::<i32>(x + CONTRACT_REFS, refs);
+            }
+            let exclus = HashSet::from([ecarte]);
+            let tenus = tenir(&h, &exclus);
+            assert_eq!(tenus, [seul, partage]);
+            let refs = |x: usize| rd::<i32>(x + CONTRACT_REFS);
+            assert_eq!([seul, partage, ecarte, orphelin].map(refs), [2, 3, 2, 0]);
+            // La relecture lâche toutes les poignées de la liste ; celle de l'hôte ne reprend que le partagé.
+            for &x in &[seul, partage, partage] {
+                wr::<i32>(x + CONTRACT_REFS, refs(x) - 1);
+            }
+            assert_eq!([seul, partage].map(refs), [1, 1]);
+            wr::<i32>(partage + CONTRACT_REFS, 2);
+            let detruits = std::cell::RefCell::new(Vec::new());
+            assert_eq!(lacher(&tenus, |x| detruits.borrow_mut().push(x)), 1);
+            assert_eq!(*detruits.borrow(), [seul]);
+            assert_eq!([seul, partage].map(refs), [0, 1]);
         }
     }
 

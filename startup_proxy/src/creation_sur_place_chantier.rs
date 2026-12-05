@@ -198,6 +198,8 @@ pub(super) struct Suite {
     pub(super) contrats: Vec<(u64, usize)>,
     /// Ceux qu'un contrat créé a remplacés dans la liste du joueur.
     pub(super) ecartes: HashSet<usize>,
+    /// (joueur, numéro) des contrats que cette réparation crée.
+    pub(super) contrats_crees: HashSet<(i32, u32)>,
     /// (joueur, numéro) des formations que cette réparation retire.
     pub(super) formations_retirees: HashSet<(i32, u32)>,
     /// (joueur, numéro) des formations que l'hôte a encore, quittées par leur dernière unité en trop.
