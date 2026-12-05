@@ -294,7 +294,7 @@
 			<Text>Missing objects repaired without a reload</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="en_US">
-			<Text>When the host has objects (units, formations, districts, trade routes, modifiers, AI operations, behavior trees and contracts) that your game lacks, or the other way round, your game creates or removes them instead of reloading the whole game. If it can't do it safely, the game reloads as usual. Gathering Storm only. Only active when the host has a BGE version that supports it.</Text>
+			<Text>When the host has objects (units, formations, cities, districts, trade routes, modifiers, AI operations, behavior trees and contracts) that your game lacks, or the other way round, your game creates or removes them instead of reloading the whole game. If it can't do it safely, the game reloads as usual. Gathering Storm only. Only active when the host has a BGE version that supports it.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="en_US">
 			<Text>Builder charges on their flag</Text>

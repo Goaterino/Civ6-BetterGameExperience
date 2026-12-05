@@ -71,7 +71,7 @@
 
 use crate::{exe, log, patch, win};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -154,6 +154,7 @@ type CreateFn = unsafe extern "system-unwind" fn(usize, usize, usize, u64, usize
 static ORIG_CHECK: AtomicUsize = AtomicUsize::new(0);
 static ORIG_DELTA: AtomicUsize = AtomicUsize::new(0);
 static CREATE: AtomicUsize = AtomicUsize::new(0);
+static INSTALLE: AtomicBool = AtomicBool::new(false);
 static LOGS: AtomicU32 = AtomicU32::new(0);
 /// Modificateurs envoyés en données de création pendant le contrôle en cours.
 static MODIFICATEURS: AtomicU32 = AtomicU32::new(0);
@@ -478,14 +479,28 @@ unsafe extern "system-unwind" fn delta_hook(mgr: usize, snap: usize, stream: usi
     };
     let host = rd::<u64>(archive + AR_DIRTY_LEN);
     let nom = type_name(archive);
-    if crate::creation_sur_place::Genre::Modificateur.est(&nom)
-        && !matches!(cfg.mode, Mode::Off | Mode::Count)
-        && crate::loyaute::client_au_niveau()
-    {
-        MODIFICATEURS.fetch_add(1, Ordering::Relaxed);
+    let mode_reel = !matches!(cfg.mode, Mode::Off | Mode::Count);
+    if crate::creation_sur_place::Genre::Modificateur.est(&nom) && mode_reel && crate::loyaute::client_au_niveau() {
+        // Refait `attempts` contrôles de suite au plus, puis comme les autres archives.
+        let track = with_state(|s| s.mismatch(key));
+        if track.streak <= cfg.attempts {
+            MODIFICATEURS.fetch_add(1, Ordering::Relaxed);
+            let avant = crate::sync_notes::written(stream);
+            let create: CreateFn = std::mem::transmute(CREATE.load(Ordering::Relaxed));
+            create(mgr, snap, stream, key, archive);
+            crate::sync_notes::rebuilt(&nom, crate::sync_notes::written(stream).saturating_sub(avant));
+            return;
+        }
+        if track.streak == cfg.attempts + 1 {
+            log_limited(&format!("sync repair: {nom}#{key:x} out of sync after {} rebuilds -> stock delta", cfg.attempts));
+        }
+    }
+    // Ses deux variables de plus ne sont jamais marquées : toujours toutes, hors du budget des escalades.
+    if nom.as_bytes() == crate::loyaute::NOM && mode_reel {
         with_state(|s| s.mismatch(key));
-        let create: CreateFn = std::mem::transmute(CREATE.load(Ordering::Relaxed));
-        return create(mgr, snap, stream, key, archive);
+        let all: Vec<u32> = (0..n_vars as u32).collect();
+        let full = VarList { data: all.as_ptr(), cap: n_vars as u32, _pad0: 0, len: n_vars as u32, _pad1: 0 };
+        return orig(mgr, snap, stream, &full, key, archive);
     }
     let empty = host == 0 && client == 0 || nom.as_bytes() == crate::loyaute::NOM;
     let gave_up = |t: &Track| t.escalated >= cfg.attempts;
@@ -617,6 +632,11 @@ pub fn locate(text: &[u8], text_va: usize) -> Result<Sites, String> {
     Ok(Sites { check_call, handler, delta_call, delta_builder, create_call, create_builder, check_target, delta_target })
 }
 
+/// Posé : cette machine, hôte, envoie aux clients qui le déclarent les modificateurs à refaire.
+pub fn installed() -> bool {
+    INSTALLE.load(Ordering::Relaxed)
+}
+
 /// Appelé par DllMain : aucun code de l'exe n'a encore tourné.
 pub unsafe fn install() {
     let text_cfg = crate::options::read_config().map(|(t, _)| t).unwrap_or_default();
@@ -668,6 +688,7 @@ pub unsafe fn install() {
     // décision d'origine.
     patch::write_rel32(sites.delta_call, r_delta);
     patch::write_rel32(sites.check_call, r_check);
+    INSTALLE.store(true, Ordering::Relaxed);
     let ghidra = |a: usize| a - module + 0x1_4000_0000;
     log(&format!(
         "sync repair: installed, mode {:?} (host handler {:#x}, delta {:#x} -> {:#x}, creation {:#x}){}",

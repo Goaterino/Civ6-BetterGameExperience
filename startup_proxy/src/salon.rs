@@ -504,6 +504,7 @@ pub unsafe fn prepare_partie(l: *mut std::ffi::c_void, src: &[u8]) -> Vec<u8> {
     crate::relink::new_game();
     crate::rejoin::new_game();
     crate::sync_notes::new_game();
+    crate::creation_sur_place::nouvelle_partie();
     crate::coupure_pol::nouvelle_partie();
     publish_natives(l, PARTIE_NATIVES, "partie");
     patch_in_game_lua(src)

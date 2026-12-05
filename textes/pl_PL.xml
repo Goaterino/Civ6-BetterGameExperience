@@ -294,7 +294,7 @@
 			<Text>Brakujące obiekty naprawiane bez wczytywania</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="pl_PL">
-			<Text>Gdy host ma obiekty (jednostki, formacje, dzielnice, szlaki handlowe, modyfikatory, operacje, drzewa zachowań i kontrakty SI), których brakuje w twojej grze, lub odwrotnie, twoja gra tworzy je albo usuwa, zamiast wczytywać całą rozgrywkę od nowa. Jeśli nie da się tego zrobić bezpiecznie, gra wczytuje się jak zwykle. Tylko Gathering Storm. Działa tylko wtedy, gdy host ma wersję BGE, która to obsługuje.</Text>
+			<Text>Gdy host ma obiekty (jednostki, formacje, miasta, dzielnice, szlaki handlowe, modyfikatory, operacje, drzewa zachowań i kontrakty SI), których brakuje w twojej grze, lub odwrotnie, twoja gra tworzy je albo usuwa, zamiast wczytywać całą rozgrywkę od nowa. Jeśli nie da się tego zrobić bezpiecznie, gra wczytuje się jak zwykle. Tylko Gathering Storm. Działa tylko wtedy, gdy host ma wersję BGE, która to obsługuje.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="pl_PL">
 			<Text>Ładunki budowniczych na ich fladze</Text>

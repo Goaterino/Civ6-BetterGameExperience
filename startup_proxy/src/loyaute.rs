@@ -13,15 +13,17 @@
 //!
 //! - **le client** ne les déclare que si l'hôte les connaît (`synchro_commune`) : avant de construire
 //!   son contrôle (`1407f6640`), il donne leur clé à toutes, ou la retire à toutes ;
-//! - **l'hôte** compare ce que ce client déclare, et rien de plus : avant de traiter un contrôle
-//!   (`1407f46c0`), il donne leur clé à celles que le contrôle contient et la retire aux autres ;
+//! - **l'hôte** compare ce que ce client déclare : avant de traiter un contrôle (`1407f46c0`), il donne
+//!   leur clé à celles que le contrôle contient et la retire aux autres. À un client qui en déclare, il
+//!   donne aussi la leur aux loyautés des villes que ce client n'a pas : il lui en envoie les données de
+//!   création, que le client lit dans la ville qu'il crée (`creation_sur_place`) ;
 //! - **refus** : si un instantané dit qu'une de ces archives n'existe pas chez l'hôte alors que sa ville
 //!   y est, le client retire toutes les clés avant que le gestionnaire d'origine ne le lise, et ne les
 //!   déclare plus à cet hôte.
 //!
 //! Une ville fondée, prise, perdue ou relue par un chargement est donc vue au contrôle suivant, des deux
-//! côtés. Une ville d'un seul côté l'est avec sa loyauté : rien ne change pour elle. Le destructeur de
-//! l'archive la désinscrit.
+//! côtés. Une ville qui manque au client lui arrive avec sa loyauté ; une ville en trop chez lui part
+//! avec la sienne, que le destructeur de l'archive désinscrit.
 //!
 //! **Champs dérivés.** Deux champs de la loyauté ne sont pas des variables de l'archive : le sens du
 //! changement (`+0x200` : 1 en baisse, 2 en hausse, 0 sinon) et les tours restants (`+0x204`). Le jeu ne
@@ -36,6 +38,10 @@
 //!
 //! Pas un correctif POL : il ne change que ce que le contrôle compare.
 
+use crate::archives::{
+    est_du_type, inscrite, noeud, noeuds, AR_KEY, AR_MGR, AR_REGISTERED, MGR_BUCKETS, MGR_NODE_ARCHIVE, MGR_NODE_NEXT, MGR_REGISTER,
+    MGR_UNREGISTER,
+};
 use crate::pe::{find_pattern, pattern, Image};
 use crate::{exe, log, patch, synchro_commune, win};
 use std::collections::BTreeMap;
@@ -140,13 +146,6 @@ pub fn place(img: &Image) -> Result<Place, String> {
     Ok(Place { loyaute: at as usize, derives })
 }
 
-#[link(name = "kernel32")]
-extern "system" {
-    fn GetModuleHandleExW(flags: u32, address: *const u16, module: *mut usize) -> i32;
-}
-const FROM_ADDRESS: u32 = 4;
-const UNCHANGED_REFCOUNT: u32 = 2;
-
 /// Le GameCore qui a créé la dernière ville vue : (table virtuelle de son archive, place).
 static PLACE: Mutex<(usize, Option<Place>)> = Mutex::new((0, None));
 
@@ -155,9 +154,7 @@ static PLACE: Mutex<(usize, Option<Place>)> = Mutex::new((0, None));
 unsafe fn place_pour(table: usize) -> Option<Place> {
     let mut p = PLACE.lock().unwrap_or_else(|e| e.into_inner());
     if p.0 != table {
-        let mut m = 0usize;
-        let ok = GetModuleHandleExW(FROM_ADDRESS | UNCHANGED_REFCOUNT, table as *const u16, &mut m) != 0 && m != 0;
-        let r = match if ok { Image::mapped(m) } else { None } {
+        let r = match crate::motifs::module_de(table).and_then(|m| Image::mapped(m)) {
             Some(img) => place(&img),
             None => Err("no module".into()),
         };
@@ -177,32 +174,16 @@ unsafe fn place_pour(table: usize) -> Option<Place> {
 const TYPE_VILLE: u64 = 2;
 const TYPE_LOYAUTE: u64 = 0x2b;
 const SANS_CLE: u64 = 0xffff_ffff;
-// Archive et archives inscrites du gestionnaire (voir `creation_sur_place`).
+// Archive : ses variables {début, fin, capacité} (ses autres champs : `archives`).
 const AR_VARS: usize = 0x08;
 const AR_VARS_END: usize = 0x10;
 const AR_VARS_CAP: usize = 0x18;
-const AR_REGISTERED: usize = 0x48;
-const AR_MGR: usize = 0x50;
-const AR_KEY: usize = 0x58;
-const AR_TYPE: usize = 0x60;
-const AR_TYPE_END: usize = 0x68;
 /// Table virtuelle d'une archive : enregistre le nom d'une variable.
 const AR_NOMMER: usize = 0x10;
-const MGR_BUCKETS: usize = 0x18;
-const MGR_NODE_ARCHIVE: usize = 0x08;
-const MGR_NODE_NEXT: usize = 0x10;
-const MGR_REGISTER: usize = 0x00;
-const MGR_UNREGISTER: usize = 0x08;
 // Contrôle d'un client : joueur, archives déclarées (voir `reparation_synchro`).
 const MSG_PLAYER: usize = 0x24;
 const MSG_BUCKETS: usize = 0x48;
 const MSG_NODE_NEXT: usize = 0x28;
-// Instantané : archives absentes chez l'hôte.
-const SNAP_DELETES: usize = 0x68;
-const SNAP_NEXT: usize = 0x20;
-
-const MAX_SEAUX: u32 = 1 << 20;
-
 type Fn2 = unsafe extern "system-unwind" fn(usize, usize) -> usize;
 type Fn3 = unsafe extern "system-unwind" fn(usize, usize, usize) -> usize;
 
@@ -233,48 +214,11 @@ fn cle_ville(cle: u64) -> Option<u64> {
     (type_de(cle) == TYPE_LOYAUTE && cle >> 32 != 0).then_some(cle & !0xffff_0000 | TYPE_VILLE << 16)
 }
 
-unsafe fn nom_est(archive: usize, nom: &[u8]) -> bool {
-    let (d, f) = (rd::<usize>(archive + AR_TYPE), rd::<usize>(archive + AR_TYPE_END));
-    d != 0 && f >= d && f - d == nom.len() && std::slice::from_raw_parts(d as *const u8, nom.len()) == nom
-}
-
-/// Le nœud de `cle` dans une table de hachage du jeu : seaux en `[table]`, leur nombre en `[table+8]`.
-unsafe fn noeud(table: usize, next: usize, cle: u64) -> Option<usize> {
-    let (seaux, n) = (rd::<usize>(table), rd::<u32>(table + 8));
-    if seaux == 0 || n == 0 || n > MAX_SEAUX {
-        return None;
-    }
-    let mut node = rd::<usize>(seaux + ((cle as u32) % n) as usize * 8);
-    while node != 0 {
-        if rd::<u64>(node) == cle {
-            return Some(node);
-        }
-        node = rd::<usize>(node + next);
-    }
-    None
-}
-
-unsafe fn noeuds(table: usize, next: usize) -> Vec<usize> {
-    let (seaux, n) = (rd::<usize>(table), rd::<u32>(table + 8));
-    let mut out = Vec::new();
-    if seaux == 0 || n > MAX_SEAUX {
-        return out;
-    }
-    for k in 0..n as usize {
-        let mut node = rd::<usize>(seaux + 8 * k);
-        while node != 0 {
-            out.push(node);
-            node = rd::<usize>(node + next);
-        }
-    }
-    out
-}
-
 /// La loyauté de la ville dont `archive` est l'archive, si tout y est comme attendu.
 unsafe fn loyaute_de(mgr: usize, archive: usize, place: usize) -> Option<usize> {
     let ville = archive - VILLE_ARCHIVE;
     let l = ville + place;
-    (rd::<usize>(l + AR_MGR) == mgr && rd::<usize>(l + LOYAUTE_VILLE) == ville && nom_est(l, NOM)).then_some(l)
+    (rd::<usize>(l + AR_MGR) == mgr && rd::<usize>(l + LOYAUTE_VILLE) == ville && est_du_type(l, NOM)).then_some(l)
 }
 
 /// Une variable ajoutée : celle du jeu (table virtuelle, archive, valeur), puis la valeur au dernier
@@ -362,7 +306,7 @@ unsafe fn loyautes(mgr: usize) -> Vec<Loyaute> {
     for n in noeuds(mgr + MGR_BUCKETS, MGR_NODE_NEXT) {
         let Some(cle) = cle_loyaute(rd::<u64>(n)) else { continue };
         let archive = rd::<usize>(n + MGR_NODE_ARCHIVE);
-        if archive == 0 || !nom_est(archive, NOM_VILLE) {
+        if archive == 0 || !est_du_type(archive, NOM_VILLE) {
             continue;
         }
         let Some(place) = place_pour(rd::<usize>(archive)) else { return Vec::new() };
@@ -387,7 +331,7 @@ unsafe fn donner_cle(archive: usize, cle: u64) -> bool {
         wr::<u64>(archive + AR_KEY, cle);
         // Jamais à la place d'une autre archive : l'inscription du jeu l'écraserait.
         if cle != SANS_CLE {
-            if noeud(mgr + MGR_BUCKETS, MGR_NODE_NEXT, cle).is_none() && vfn::<Fn2>(mgr, MGR_REGISTER)(mgr, archive) as u8 != 0 {
+            if inscrite(mgr, cle).is_none() && vfn::<Fn2>(mgr, MGR_REGISTER)(mgr, archive) as u8 != 0 {
                 wr::<u8>(archive + AR_REGISTERED, 1);
             } else {
                 wr::<u64>(archive + AR_KEY, SANS_CLE);
@@ -395,6 +339,33 @@ unsafe fn donner_cle(archive: usize, cle: u64) -> bool {
         }
     }
     cle != SANS_CLE && rd::<u8>(archive + AR_REGISTERED) != 0
+}
+
+/// Retire sa clé à cette loyauté (`creation_sur_place`, pour une ville que l'hôte n'a pas).
+pub unsafe fn sans_cle(archive: usize) {
+    donner_cle(archive, SANS_CLE);
+}
+
+/// La loyauté d'une ville que le client vient de créer (`creation_sur_place`) : ses variables ajoutées,
+/// puis les données de création de l'hôte (`lire`), puis sa clé. Ses champs dérivés suivent après le
+/// gestionnaire d'origine (`apres_instantane`). Rend son archive.
+pub unsafe fn creer(mgr: usize, cle: u64, lire: impl FnOnce(usize)) -> Result<usize, String> {
+    let ville = cle_ville(cle).ok_or("not a city loyalty key")?;
+    let archive = inscrite(mgr, ville)
+        .filter(|&a| a != 0 && est_du_type(a, NOM_VILLE))
+        .ok_or("its city is missing")?;
+    let place = place_pour(rd::<usize>(archive)).ok_or("GameCore not recognised")?;
+    let l = loyaute_de(mgr, archive, place.loyaute).ok_or("its city has no loyalty where expected")?;
+    if rd::<u8>(l + AR_REGISTERED) != 0 {
+        return Err("its city's loyalty already has a key".into());
+    }
+    // L'hôte en envoie toutes les variables, les deux ajoutées comprises.
+    derivees(l).ok_or("unexpected loyalty variables")?;
+    lire(l);
+    if !donner_cle(l, cle) {
+        return Err("not registered".into());
+    }
+    Ok(l)
 }
 
 /// Donne leur clé à celles que `voulue` retient, avec leurs champs dérivés du moment, la retire aux
@@ -415,6 +386,8 @@ unsafe fn appliquer(mgr: usize, voulue: impl Fn(u64) -> bool) -> usize {
 /// L'hôte qui n'a pas voulu de ces archives : (partie réseau, joueur).
 static REFUS: Mutex<Option<(u32, i32)>> = Mutex::new(None);
 static INSTALLED: AtomicBool = AtomicBool::new(false);
+/// Noté une fois : l'hôte a notre niveau, mais ce client ne refait pas les objets.
+static SANS_CREATION: AtomicBool = AtomicBool::new(false);
 static BUILDER_FN: AtomicUsize = AtomicUsize::new(0);
 static CHECK_FN: AtomicUsize = AtomicUsize::new(0);
 /// Dernier état noté : client (nombre d'archives déclarées), hôte (joueurs qui en déclarent).
@@ -445,10 +418,26 @@ fn refus() -> Option<(u32, i32)> {
     *REFUS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// Cet hôte de cette partie n'a pas voulu de ces archives.
+pub fn refusees_par(partie: (u32, i32)) -> bool {
+    refus() == Some(partie)
+}
+
+/// Plus d'hôte reconnu (`synchro_commune`) : le prochain repart de zéro.
+pub fn oublier_refus() {
+    *REFUS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
 /// Remplace les appels au constructeur du contrôle du client.
 unsafe extern "system-unwind" fn construire(mgr: usize, essai: usize) -> usize {
     if mgr != 0 {
-        let oui = declarees(synchro_commune::avec_hote(mgr), synchro_commune::partie(mgr), refus());
+        // Les déclarer dit aussi à l'hôte que ce client refait les modificateurs qu'il lui envoie.
+        let connues = synchro_commune::avec_hote(mgr);
+        let pret = connues && crate::creation_sur_place::pret();
+        if connues && !pret && !SANS_CREATION.swap(true, Ordering::Relaxed) {
+            log_limited("not reported to the host: in-place creation is off or GameCore not recognised");
+        }
+        let oui = declarees(pret, synchro_commune::partie(mgr), refus());
         let n = appliquer(mgr, |_| oui);
         let avant = DERNIER.swap(n, Ordering::Relaxed);
         if (avant == 0) != (n == 0) {
@@ -467,13 +456,13 @@ fn refusees(absentes: &[u64]) -> usize {
     absentes.iter().filter(|&&c| cle_ville(c).is_some_and(|v| !absentes.contains(&v))).count()
 }
 
-/// Appelé par `creation_sur_place` avant le gestionnaire d'origine de l'instantané, chez un client.
-pub unsafe fn instantane(mgr: usize, snap: usize) {
+/// Appelé par `creation_sur_place` avant le gestionnaire d'origine de l'instantané, chez un client, avec
+/// les clés des archives absentes chez l'hôte.
+pub unsafe fn instantane(mgr: usize, absentes: &[u64]) {
     if !INSTALLED.load(Ordering::Relaxed) {
         return;
     }
-    let absentes: Vec<u64> = noeuds(snap + SNAP_DELETES, SNAP_NEXT).into_iter().map(|n| rd::<u64>(n)).collect();
-    let n = refusees(&absentes);
+    let n = refusees(absentes);
     if n == 0 {
         return;
     }
@@ -505,10 +494,20 @@ pub fn client_au_niveau() -> bool {
     NIVEAU_DU_CLIENT.load(Ordering::Relaxed)
 }
 
+/// Chez l'hôte, pour un client qui a le niveau : la loyauté qu'il déclare, et celle d'une ville qu'il
+/// n'a pas, dont l'hôte lui envoie alors les données de création avec celles de la ville.
+fn comparee(declaree: impl Fn(u64) -> bool, cle: u64) -> bool {
+    declaree(cle) || cle_ville(cle).is_some_and(|v| !declaree(v))
+}
+
 /// Remplace l'appel au gestionnaire du contrôle d'un client.
 unsafe extern "system-unwind" fn controler(mgr: usize, msg: usize) -> usize {
     if mgr != 0 && msg != 0 {
-        let n = appliquer(mgr, |cle| noeud(msg + MSG_BUCKETS, MSG_NODE_NEXT, cle).is_some());
+        let declaree = |cle| noeud(msg + MSG_BUCKETS, MSG_NODE_NEXT, cle).is_some();
+        let n = appliquer(mgr, declaree);
+        if n != 0 {
+            appliquer(mgr, |cle| comparee(declaree, cle));
+        }
         NIVEAU_DU_CLIENT.store(n != 0, Ordering::Relaxed);
         let joueur = rd::<i32>(msg + MSG_PLAYER);
         if (0..64).contains(&joueur) {
@@ -539,7 +538,7 @@ pub fn install() {
         log("loyalty check: city loyalty stays out of the sync check, no sync level announced (loyaute_synchro=off)");
         return;
     }
-    let Some((net, net_find)) = crate::creation_sur_place::partie_reseau() else {
+    let Some((_, net_find)) = crate::creation_sur_place::partie_reseau() else {
         log("loyalty check: snapshot handler not hooked, not installed");
         return;
     };
@@ -583,12 +582,19 @@ pub fn install() {
             patch::write_rel32(site, rel);
         }
         INSTALLED.store(true, Ordering::Relaxed);
-        synchro_commune::poser(net, net_find);
+        // Hôte, cette machine compare la loyauté de ce que déclare un client et lui envoie les
+        // modificateurs à refaire (`reparation_synchro`) : sans lui, elle n'annonce pas de niveau.
+        if crate::reparation_synchro::installed() {
+            synchro_commune::poser();
+        } else {
+            log("loyalty check: sync repair not installed, no sync level announced");
+        }
+        let ghidra = |r: u32| r as u64 + 0x1_4000_0000;
         log(&format!(
             "loyalty check: installed, sync level {} (check builder {:#x}, host check call {:#x})",
             synchro_commune::NIVEAU_SYNCHRO,
-            s.builder as usize + 0x1_4000_0000,
-            s.check_call as usize + 0x1_4000_0000
+            ghidra(s.builder),
+            ghidra(s.check_call)
         ));
     }
 }
@@ -596,6 +602,7 @@ pub fn install() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::archives::{AR_TYPE, AR_TYPE_END};
 
     #[test]
     fn setting() {
@@ -617,6 +624,19 @@ mod tests {
         assert_eq!(cle_loyaute(cle(62, 3, 0x0003_0001)), None);
         assert_eq!(cle_ville(cle(62, TYPE_LOYAUTE, 0)), None);
         assert_eq!(cle_loyaute(cle(62, TYPE_VILLE, 0)), None);
+    }
+
+    /// Chez l'hôte : la loyauté déclarée, et celle d'une ville que le client n'a pas ; pas celle d'une ville
+    /// qu'il a sans la déclarer.
+    #[test]
+    fn compared_by_the_host() {
+        let (v1, v2, v3) = (cle(1, TYPE_VILLE, 0x1_0000), cle(1, TYPE_VILLE, 0x2_0001), cle(2, TYPE_VILLE, 0x1_0000));
+        let declarees = [v1, cle_loyaute(v1).unwrap(), v2];
+        let declaree = |c| declarees.contains(&c);
+        assert!(comparee(declaree, cle_loyaute(v1).unwrap()));
+        assert!(!comparee(declaree, cle_loyaute(v2).unwrap()));
+        assert!(comparee(declaree, cle_loyaute(v3).unwrap()));
+        assert!(!comparee(declaree, cle(1, 3, 0x1_0000)));
     }
 
     #[test]
@@ -813,7 +833,7 @@ mod tests {
             let (la, lb) = (j.ville(a), j.ville(b));
             let mgr = j.mgr();
             let la_cle = cle_loyaute(a).unwrap();
-            let sous = |c: u64| noeud(mgr + MGR_BUCKETS, MGR_NODE_NEXT, c).map(|n| rd::<usize>(n + MGR_NODE_ARCHIVE));
+            let sous = |c: u64| inscrite(mgr, c);
             assert_eq!(noeuds(mgr + MGR_BUCKETS, MGR_NODE_NEXT).len(), 2);
             for _ in 0..2 {
                 assert!(donner_cle(la, la_cle));
@@ -852,7 +872,7 @@ mod tests {
 
     #[test]
     fn offset_in_installed_gamecore() {
-        let path = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\DLC\Expansion2\Binaries\Win64\GameCore_XP2_FinalRelease.dll";
+        let path = &crate::test_gamecore();
         let Ok(file) = std::fs::read(path) else {
             eprintln!("{path} missing, skipped");
             return;

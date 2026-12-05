@@ -294,7 +294,7 @@
 			<Text>누락된 개체를 다시 불러오지 않고 복구</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="ko_KR">
-			<Text>호스트에 있는 개체(유닛, 진형, 특수지구, 교역로, 수정자, AI 작전, 행동 트리, 계약)가 내 게임에 없거나 그 반대인 경우, 게임 전체를 다시 불러오는 대신 해당 개체를 만들거나 제거합니다. 안전하게 할 수 없으면 평소처럼 다시 불러옵니다. Gathering Storm 전용. 호스트가 이를 지원하는 BGE 버전을 사용할 때만 활성화됩니다.</Text>
+			<Text>호스트에 있는 개체(유닛, 진형, 도시, 특수지구, 교역로, 수정자, AI 작전, 행동 트리, 계약)가 내 게임에 없거나 그 반대인 경우, 게임 전체를 다시 불러오는 대신 해당 개체를 만들거나 제거합니다. 안전하게 할 수 없으면 평소처럼 다시 불러옵니다. Gathering Storm 전용. 호스트가 이를 지원하는 BGE 버전을 사용할 때만 활성화됩니다.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="ko_KR">
 			<Text>깃발에 건설자 건설력 표시</Text>

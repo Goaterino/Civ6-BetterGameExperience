@@ -896,19 +896,38 @@ diagnostic) :
   niveau (`synchro_commune`) : quand une archive n'existe que d'un côté, le client d'origine
   demande un rechargement complet. Le client crée l'objet avec les données de création de l'hôte, ou
   retire celui que l'hôte n'a pas, puis laisse le jeu appliquer les deltas. Types : unités,
-  formations, quartiers, tronçons de routes commerciales, contrats, opérations et arbres de
-  comportement de l'IA, modificateurs. Pas les villes ni leur IA de production. Tout ou rien : un
-  autre type, plus de 64 objets, une GameCore non reconnue ou une étape qui échoue laissent le
-  rechargement d'origine, comme un même objet réparé trois fois de suite. Les modificateurs ont leurs
-  numéros d'un compteur commun, qu'un objet d'un seul côté décale : à un client qui a ce niveau, l'hôte
-  envoie en données de création ceux qui diffèrent (`reparation_synchro`), et le client les refait.
-  Journal : `in-place creation: ...`.
+  formations, villes avec leur IA de production et leur loyauté, quartiers, tronçons de routes
+  commerciales, contrats, opérations et arbres de comportement de l'IA, modificateurs. Une ville prise
+  chez l'hôte est retirée à l'ancien propriétaire puis créée chez le nouveau, comme le fait le jeu.
+  Tout ou rien : un autre type, plus de 64 objets (256 modificateurs), une GameCore non reconnue ou
+  une étape qui échoue laissent le rechargement d'origine, comme un même objet réparé trois fois de
+  suite, une réparation sur place à plus de 7 des 10 derniers contrôles (la partie du client ne
+  revient pas à celle de l'hôte), ou cinq contrôles de suite qui diffèrent encore après une réparation
+  sur place (un état que les archives ne portent pas, la mémoire d'une IA par exemple, que l'hôte
+  corrigerait par deltas sans fin) ; ces comptes repartent de zéro à chaque partie chargée. Si une
+  étape échoue après d'autres, le client fait demander le rechargement par le jeu, à la place de son
+  accusé de réception du contrôle, comme le jeu d'origine : l'hôte, qui l'attend encore, recharge
+  alors tout le monde avant le tour suivant. Une demande faite après l'accusé ne rechargeait que ce
+  client, pendant que l'hôte lançait le tour suivant, dont le client pouvait perdre le début et
+  rester bloqué. Les modificateurs ont leurs numéros d'un compteur commun, qu'un objet d'un seul côté
+  décale : à un client qui a ce niveau, l'hôte envoie en données de création ceux qui diffèrent
+  (`reparation_synchro`), et le client les refait.
+  Les tronçons aussi ont un compteur, hors de toute archive : il suit un tronçon créé, et recule quand
+  les derniers créés sont retirés. Une unité créée dans une formation que les deux ont y est reliée,
+  comme à la création de la formation. Un contrat de l'hôte qui prend le numéro d'un contrat en trop
+  reçoit aussi les poignées des IA restées sur celui-ci, que les deltas ne relisent pas (leur archive
+  ne garde que le joueur et le numéro, les mêmes des deux côtés). Journal : `in-place creation: ...`.
+  Le code est réparti comme les objets qu'il touche : [règles](src/creation_sur_place_regle.rs) (types,
+  clés, ordre, suivi des contrôles), [pièces de GameCore](src/creation_sur_place_pieces.rs),
+  [créations et retraits](src/creation_sur_place_chantier.rs), [contrats](src/creation_sur_place_contrats.rs) ;
+  [archives](src/archives.rs) lit les archives et le gestionnaire de synchro, pour lui et `loyaute`.
 - [loyaute](src/loyaute.rs), hôte et client (pas POL) : la loyauté d'une ville est une archive à
   laquelle le jeu ne donne jamais de clé, donc jamais comparée : un écart restait jusqu'au
   rechargement complet suivant. Elle reçoit la clé de sa ville avec le type 43 ; le client la déclare,
-  et l'hôte compare ce que le client déclare. Le sens du changement (en hausse, en baisse) et les tours
-  restants, que le jeu ne met pas dans l'archive et que l'IA lit, deviennent deux variables de plus :
-  après une réparation, le client a ceux de l'hôte. Un écart est réparé sans le message de
+  et l'hôte compare ce que le client déclare. À un client qui la déclare, l'hôte envoie aussi celle des
+  villes qu'il n'a pas, que `creation_sur_place` lit dans la ville créée. Le sens du changement (en
+  hausse, en baisse) et les tours restants, que le jeu ne met pas dans l'archive et que l'IA lit,
+  deviennent deux variables de plus : après une réparation, le client a ceux de l'hôte. Un écart est réparé sans le message de
   `sync_notes`, et ne compte pas dans les archives de `resynchro_volume`. `loyaute_synchro=off` dans
   `rollover_proxy.cfg` : cette machine n'annonce plus de niveau de synchro (ci-dessous). Journal :
   `loyalty check: ...`.

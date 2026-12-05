@@ -268,6 +268,24 @@ fn with_notes<R>(f: impl FnOnce(&mut Notes) -> R) -> R {
     f(guard.get_or_insert_with(Notes::default))
 }
 
+/// An archive sent as creation data outside the handler's own calls (a modifier the client builds
+/// again, `reparation_synchro`): counted like a repaired one.
+pub fn rebuilt(type_name: &str, bytes: u64) {
+    with_notes(|n| {
+        n.differs(type_name);
+        n.repaired(Some(type_name), bytes);
+    });
+}
+
+/// Bytes a serializer holds.
+pub unsafe fn written(serializer: usize) -> u64 {
+    if serializer == 0 {
+        return 0;
+    }
+    let size: unsafe extern "system" fn(usize) -> u64 = std::mem::transmute(rd::<usize>(rd::<usize>(serializer) + SERIALIZER_SIZE));
+    u64::from(size(serializer) as u32)
+}
+
 /// A new game (the in-game interface loads).
 pub fn new_game() {
     *NOTES.lock().unwrap_or_else(|e| e.into_inner()) = None;
@@ -323,12 +341,7 @@ unsafe extern "system" fn on_repair(sync: usize, repair: usize, serializer: usiz
         with_notes(|n| n.differs(name));
     }
     original(sync, repair, serializer, entry, key, archive);
-    let bytes = if serializer == 0 {
-        0
-    } else {
-        let size: unsafe extern "system" fn(usize) -> u64 = std::mem::transmute(rd::<usize>(rd::<usize>(serializer) + SERIALIZER_SIZE));
-        u64::from(size(serializer) as u32)
-    };
+    let bytes = written(serializer);
     with_notes(|n| n.repaired(name.as_deref(), bytes));
 }
 

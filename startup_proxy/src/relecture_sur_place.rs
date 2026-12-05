@@ -190,6 +190,15 @@ unsafe fn relire(archive: usize, stream: usize) -> (Vec<u32>, u32) {
     (relues, sautees)
 }
 
+/// Relecture sur place sans callback, pour `creation_sur_place` : indices des variables relues ; None
+/// si ce module n'est pas posé (le gestionnaire d'origine relit alors tout, sans callback).
+pub unsafe fn relire_sans_rappel(archive: usize, stream: usize) -> Option<Vec<u32>> {
+    if HEADER.load(Ordering::Relaxed) == 0 {
+        return None;
+    }
+    Some(relire(archive, stream).0)
+}
+
 /// L'archive est-elle inscrite sous `key` dans le gestionnaire `mgr` ?
 unsafe fn inscrite(mgr: usize, key: u64, archive: usize) -> bool {
     let (buckets, n) = (rd::<usize>(mgr + MGR_BUCKETS), rd::<u32>(mgr + MGR_BUCKET_COUNT));
@@ -256,9 +265,11 @@ unsafe extern "system-unwind" fn relecture_hook(archive: usize, stream: usize) {
     }
     let nom = type_name(archive);
     let lancees = rappeler(archive, &nom, &relues);
+    let indices: Vec<String> = relues.iter().map(u32::to_string).collect();
     log_limited(&format!(
-        "in-place re-read: {nom}: {} variable(s) read again, {sautees} already the host's, {lancees} callback(s) run",
-        relues.len()
+        "in-place re-read: {nom}: {} variable(s) read again (index {}), {sautees} already the host's, {lancees} callback(s) run",
+        relues.len(),
+        indices.join(", ")
     ));
 }
 
