@@ -232,10 +232,16 @@ mod tests {
             "Civ6Proxy_RelinkState", "Civ6Proxy_RelayForgetPair", "Civ6Proxy_ExeInconnu", "Civ6Proxy_RemapOublier",
             "Civ6Proxy_DoubleLoadRefused", "Civ6Proxy_GardeWipes", "Civ6Proxy_LaunchGuarded",
             "Civ6Proxy_ResyncVolume",
+            // Coupure des correctifs POL quand un joueur sans BGE rejoint (coupure_pol.rs) : elle passe par
+            // un rechargement de tout le monde, que le Mac ne fait pas encore. Hôte, il prévient seulement.
+            "Civ6Proxy_CouperPol",
             // Niveau des départs : le Mac n'en annonce pas, sa protection des départs reste celle de
             // POL (drop_slot_mac.rs, absent_reactivation_mac.rs). Un salon avec un Mac la voit donc
             // inactive entre versions différentes, comme avant.
             "Civ6Proxy_FixerDeparts", "Civ6Proxy_NiveauDeparts", "Civ6Proxy_DepartsActifs",
+            // Niveau de synchro (synchro_commune.rs) : pas porté. Un Mac n'en annonce pas : la création sur
+            // place et la loyauté comparée sont inactives chez lui, et pour ses clients quand il est l'hôte.
+            "Civ6Proxy_FixerSynchro", "Civ6Proxy_NiveauSynchro",
         ];
         for bloc in [LUA_BLOCK, PARTIE_BLOCK] {
             for (i, _) in bloc.match_indices("Civ6Proxy_") {

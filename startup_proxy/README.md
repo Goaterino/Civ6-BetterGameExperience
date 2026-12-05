@@ -248,8 +248,9 @@ piste « morceaux plus gros »
     `<version>-diag`, plus `-m<taille>` avec ce réglage (`salon::version_annoncee`) : ni la version
     publiée, ni un build réglé autrement ne comptent comme lui. La release annonce sa version
     seule, toutes ses machines envoient donc la même taille.
-  - **Retour à 1 166 octets** : correctifs POL coupés (salon), joueur non équipé, ou premier
-    paquet Steam, envoyé ou reçu, d'un pair hors de la liste. Un nouveau venu écrit avant que
+  - **Retour à 1 166 octets** : correctifs POL coupés (salon ou partie), joueur non équipé (y compris
+    un joueur revenu avec l'annonce d'avant son départ, donc sans BGE), ou premier paquet Steam,
+    envoyé ou reçu, d'un pair hors de la liste. Un nouveau venu écrit avant que
     l'hôte lui réponde. Un pair hors liste vu dans les 30 dernières secondes bloque aussi le
     passage aux gros morceaux. Le journal dit `debit steam : morceaux de … octets (raison)`.
   - **Injections à des adresses fixes, relevées sur 1.0.12.58 et 1.0.12.74** (table `EXES`, DX12 /
@@ -406,18 +407,37 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   - le salon le met à 0 à chaque ouverture, puis à sa conclusion du verdict après chaque annonce ;
   - au chargement d'une partie qui n'est pas en réseau (solo, hotseat), `chargement.lua`, ajouté à
     la fin de `LoadScreen.lua`, le met à 1 : une seule machine, rien à désynchroniser ;
-  - en réseau, rien d'autre ne le change jusqu'au prochain salon.
+  - en réseau, rien d'autre ne le change jusqu'au prochain salon, sauf un verdict que l'hôte coupe
+    en partie (voir plus bas) : `chargement.lua` le met à 0 au rechargement de tout le monde qui suit.
 - **En cours de partie : reconnexions.** Un joueur qui rejoint ou se reconnecte repasse par le salon
   et tire un nouveau jeton, que l'hôte, en jeu, ne verrait pas. `partie.lua`, ajouté à la fin de
   `InGame.lua` (ou de son remplaçant, celui de MPH), le relaie : quand un humain connecté annonce la
   version et le jeton de l'hôte, celui-ci ajoute son jeton au verdict, sans en changer l'état. Le
-  nouveau venu conclut comme les autres. Si les correctifs POL sont actifs et qu'un humain se met
-  prêt sans s'être annoncé, l'hôte écrit en rouge : `BGE - Léo : arrivée sans BetterGameExperience (ou
-  d'une autre version) alors que les correctifs POL sont actifs. Sa partie va se désynchroniser.`
+  nouveau venu conclut comme les autres.
+- **En cours de partie : un joueur sans BGE, ou d'une autre version** ([coupure_pol](src/coupure_pol.rs),
+  `partie.lua`, `chargement.lua`). Si les correctifs POL sont actifs et qu'un humain se met prêt, ou
+  demande la partie, sans s'être annoncé (sans le proxy, ou d'une autre version), sa machine calcule
+  sans eux et sa partie se désynchroniserait à chaque tour. L'hôte coupe alors les correctifs POL
+  pour tous, au même point de la simulation sur chaque machine : il met son verdict à 0 (et celui de
+  la protection des départs, pour un humain sans annonce), le diffuse, et recharge tout le monde au
+  prochain contrôle de fin de tour qu'il traite (`reload_all`). Chaque machine équipée lit le verdict
+  coupé à l'écran de chargement et coupe ses correctifs avant que la partie soit lue : toutes
+  repartent de la même copie, sans eux, comme le nouveau venu. Ils restent coupés jusqu'au prochain
+  salon. L'hôte écrit en rouge : `BGE - Léo : arrivée sans BetterGameExperience (ou d'une autre
+  version) alors que les correctifs POL sont actifs. Les correctifs POL se coupent pour tout le
+  monde : tout le monde recharge la partie de l'hôte à la prochaine fin de tour.` Sans rechargement de tout le monde possible
+  (`reload_all` coupé), il prévient seulement, comme avant : `Sa partie va se désynchroniser.`
+  Un joueur qui revient sans BGE, sous le même compte, garde dans son emplacement l'annonce d'avant
+  son départ. Chaque machine note donc l'annonce d'un joueur qui part, et l'hôte la garde aussi dans
+  sa configuration (`BGD_PARTIS`), qui passe les chargements. Avec BGE, le joueur en tire une
+  nouvelle en ouvrant le salon, avant de demander la partie : une annonce encore identique à celle
+  du départ quand il demande la partie ne compte pas. Elle ne lui vaut pas non plus les gros
+  morceaux réseau (voir `morceaux_reseau`), qu'un jeu sans BGE ne sait pas recevoir.
 - **Le journal** : `salon : bloc chargé`, `salon : pas d'annonce : <raison>`,
   `salon : versions différentes : …` (une fois par raison),
   `pol : correctifs POL actifs|désactivés (<raison>)` à chaque changement de l'état,
-  `partie : verdict relayé : …`, `salon : annonce …, verdict …`,
+  `partie : verdict relayé : …`, `partie : verdict turned off: …`, `partie : players left: …`,
+  `POL off: …` (hôte), `load: POL fixes off (host verdict off)`, `salon : annonce …, verdict …`,
   `salon : message : …`, `salon : BGE Check : demande <jeton> à <n> joueur(s)`,
   `salon : BGE Check : réponse <version> (actif|inactif)`,
   `salon : lancement : correctifs POL actifs|désactivés` (la conclusion de
@@ -858,6 +878,57 @@ diagnostic) :
   puis lance leurs DeltaDesyncCallbacks. Le chemin sur place d'origine relisait tout et n'en lançait
   aucune : relire une variable déjà égale changeait ensuite les décisions de l'IA, et un arbre de
   comportement y restait sans liens.
+- [creation_sur_place](src/creation_sur_place.rs), client seulement, avec un réglage
+  (`creation_sur_place`, options avancées, section Performances ; pas POL), si l'hôte a le même
+  niveau (`synchro_commune`) : quand une archive n'existe que d'un côté, le client d'origine
+  demande un rechargement complet. Le client crée l'objet avec les données de création de l'hôte, ou
+  retire celui que l'hôte n'a pas, puis laisse le jeu appliquer les deltas. Types : unités,
+  formations, villes avec leur IA de production et leur loyauté, quartiers, tronçons de routes
+  commerciales, contrats, opérations et arbres de comportement de l'IA, modificateurs. Une ville prise
+  chez l'hôte est retirée à l'ancien propriétaire puis créée chez le nouveau, comme le fait le jeu.
+  Tout ou rien : un autre type, plus de 64 objets (256 modificateurs), une GameCore non reconnue ou
+  une étape qui échoue laissent le rechargement d'origine, comme un même objet réparé trois fois de
+  suite, des objets d'un seul côté à plus de 7 des 10 derniers contrôles (la partie du client ne
+  revient pas à celle de l'hôte), ou cinq contrôles de suite qui ont encore des objets d'un seul côté
+  après une réparation sur place (elle ne tient pas) ; ces comptes repartent de zéro à chaque partie
+  chargée. Des deltas seuls après une réparation sont laissés aux deltas, comme le jeu le fait pour
+  ses propres boucles, sans recharger, et des modificateurs refaits seuls ne comptent pas. Chez
+  l'hôte, le contrôle d'un client qui a le niveau et des objets d'un seul côté ne compte pas dans le
+  volume de `resynchro_volume` : cette réparation est grosse par nature (données de création,
+  modificateurs refaits, deltas de l'IA qui suivent), et ce module juge si elle tient. Si une
+  étape échoue après d'autres, le client fait demander le rechargement par le jeu, à la place de son
+  accusé de réception du contrôle, comme le jeu d'origine : l'hôte, qui l'attend encore, recharge
+  alors tout le monde avant le tour suivant. Une demande faite après l'accusé ne rechargeait que ce
+  client, pendant que l'hôte lançait le tour suivant, dont le client pouvait perdre le début et
+  rester bloqué. Les modificateurs ont leurs numéros d'un compteur commun, qu'un objet d'un seul côté
+  décale : à un client qui a ce niveau, l'hôte envoie en données de création ceux qui diffèrent
+  (`reparation_synchro`), et le client les refait.
+  Les tronçons aussi ont un compteur, hors de toute archive : il suit un tronçon créé, et recule quand
+  les derniers créés sont retirés. Une unité créée dans une formation que les deux ont y est reliée,
+  comme à la création de la formation. Un contrat de l'hôte qui prend le numéro d'un contrat en trop
+  reçoit aussi les poignées des IA restées sur celui-ci, que les deltas ne relisent pas (leur archive
+  ne garde que le joueur et le numéro, les mêmes des deux côtés). Journal : `in-place creation: ...`.
+  Le code est réparti comme les objets qu'il touche : [règles](src/creation_sur_place_regle.rs) (types,
+  clés, ordre, suivi des contrôles), [pièces de GameCore](src/creation_sur_place_pieces.rs),
+  [créations et retraits](src/creation_sur_place_chantier.rs), [contrats](src/creation_sur_place_contrats.rs) ;
+  [archives](src/archives.rs) lit les archives et le gestionnaire de synchro, pour lui et `loyaute`.
+- [loyaute](src/loyaute.rs), hôte et client (pas POL) : la loyauté d'une ville est une archive à
+  laquelle le jeu ne donne jamais de clé, donc jamais comparée : un écart restait jusqu'au
+  rechargement complet suivant. Elle reçoit la clé de sa ville avec le type 43 ; le client la déclare,
+  et l'hôte compare ce que le client déclare. À un client qui la déclare, l'hôte envoie aussi celle des
+  villes qu'il n'a pas, que `creation_sur_place` lit dans la ville créée. Le sens du changement (en
+  hausse, en baisse) et les tours restants, que le jeu ne met pas dans l'archive et que l'IA lit,
+  deviennent deux variables de plus : après une réparation, le client a ceux de l'hôte. Un écart est réparé sans le message de
+  `sync_notes`, et ne compte pas dans les archives de `resynchro_volume`. `loyaute_synchro=off` dans
+  `rollover_proxy.cfg` : cette machine n'annonce plus de niveau de synchro (ci-dessous). Journal :
+  `loyalty check: ...`.
+- [synchro_commune](src/synchro_commune.rs) : `creation_sur_place` et `loyaute` n'agissent chez un client
+  que si l'hôte a une version de BGE qui les prend en charge. Les autres joueurs ne comptent pas : le
+  contrôle compare un client à l'hôte, jamais deux clients, et rien n'est envoyé aux autres. Chaque
+  machine annonce son niveau dans le salon (`BGD_SYNCHRO = "<niveau>#<jeton personnel>"`) ; en partie,
+  le `partie.lua` du client relit celle de l'hôte à chaque arrivée, migration et tour. Le réglage de
+  l'hôte ne compte pas : `creation_sur_place=off` n'agit que chez le client qui l'a. Journal :
+  `sync level: ...`.
 
 Rechargements (options avancées, section Performances) :
 

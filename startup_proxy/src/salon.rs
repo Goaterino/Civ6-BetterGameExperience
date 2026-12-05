@@ -6,6 +6,7 @@
 //! contexte ses fonctions natives (`NATIVES`) : `Civ6Proxy_Version()`, `Civ6Proxy_Jeton()`,
 //! `Civ6Proxy_Journal(texte)`, `Civ6Proxy_FixerPol(actif, raison)`,
 //! `Civ6Proxy_FixerDeparts(actif, raison)`, `Civ6Proxy_NiveauDeparts()`,
+//! `Civ6Proxy_FixerSynchro(joueur)`, `Civ6Proxy_NiveauSynchro()`,
 //! `Civ6Proxy_VersionInstallee()` et d'autres.
 //!
 //! **Le BGE Check.** Après la lecture de `StagingRoom.xml` (ou de celui de MPH), `patch_staging_xml`
@@ -438,6 +439,8 @@ pub const NATIVES: Natives = &[
     (lua_fix_pol, b"Civ6Proxy_FixerPol\0"),
     (lua_fix_departs, b"Civ6Proxy_FixerDeparts\0"),
     (lua_niveau_departs, b"Civ6Proxy_NiveauDeparts\0"),
+    (crate::synchro_commune::lua_niveau, b"Civ6Proxy_NiveauSynchro\0"),
+    (crate::synchro_commune::lua_fixer, b"Civ6Proxy_FixerSynchro\0"),
     (lua_version_installee, b"Civ6Proxy_VersionInstallee\0"),
     (lua_medias, b"Civ6Proxy_MediasPings\0"),
     (lua_unknown_exe, b"Civ6Proxy_ExeInconnu\0"),
@@ -456,6 +459,8 @@ const PARTIE_NATIVES: Natives = &[
     (lua_pol_state, b"Civ6Proxy_PolActifs\0"),
     (lua_departs_state, b"Civ6Proxy_DepartsActifs\0"),
     (lua_niveau_departs, b"Civ6Proxy_NiveauDeparts\0"),
+    (crate::synchro_commune::lua_niveau, b"Civ6Proxy_NiveauSynchro\0"),
+    (crate::synchro_commune::lua_fixer, b"Civ6Proxy_FixerSynchro\0"),
     (lua_garde, b"Civ6Proxy_GardeMessages\0"),
     (lua_wipes, b"Civ6Proxy_GardeWipes\0"),
     (lua_double_load_refused, b"Civ6Proxy_DoubleLoadRefused\0"),
@@ -470,6 +475,7 @@ const PARTIE_NATIVES: Natives = &[
     (crate::reload_all::lua_start, b"Civ6Proxy_ReloadAllStart\0"),
     (crate::reload_all::lua_recheck, b"Civ6Proxy_ReloadAllRecheck\0"),
     (crate::resynchro_volume::lua_resync, b"Civ6Proxy_ResyncVolume\0"),
+    (crate::coupure_pol::lua_couper, b"Civ6Proxy_CouperPol\0"),
     (crate::rejoin::lua_keep_check, b"Civ6Proxy_RejoinKeepCheck\0"),
     (crate::absent_turn::lua_end_turn, b"Civ6Proxy_EndTurnFor\0"),
     (crate::debit_steam::lua_set_peers, b"Civ6Proxy_MorceauxReseau\0"),
@@ -498,6 +504,8 @@ pub unsafe fn prepare_partie(l: *mut std::ffi::c_void, src: &[u8]) -> Vec<u8> {
     crate::relink::new_game();
     crate::rejoin::new_game();
     crate::sync_notes::new_game();
+    crate::creation_sur_place::nouvelle_partie();
+    crate::coupure_pol::nouvelle_partie();
     publish_natives(l, PARTIE_NATIVES, "partie");
     patch_in_game_lua(src)
 }

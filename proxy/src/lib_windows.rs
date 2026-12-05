@@ -26,8 +26,10 @@ mod improvements;
 mod journal_chokepoints;
 mod mods_ui;
 mod noms;
+mod numeros_serie;
 mod patch;
 mod pe;
+mod places_libres;
 mod pings;
 mod pol;
 mod ports;
@@ -409,6 +411,8 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, reserve
             journal_chokepoints::on_proxy_unload();
             delaunay::on_proxy_unload();
             executions::on_proxy_unload();
+            places_libres::on_proxy_unload();
+            numeros_serie::on_proxy_unload();
         }
         _ => {}
     }

@@ -11,6 +11,9 @@
 --                                         ouverture du salon, puis notre conclusion du verdict
 --   Civ6Proxy_FixerDeparts(actif, raison) -> the same for the drop protection (see below)
 --   Civ6Proxy_NiveauDeparts()          -> this proxy's drop protection level (version.rs)
+--   Civ6Proxy_NiveauSynchro()          -> this proxy's sync level (synchro_commune.rs), nil without one
+--   Civ6Proxy_FixerSynchro(joueur)     -> the host if it has our sync level: -1 at each lobby opening,
+--                                         partie.lua sets it in game
 --   Civ6Proxy_VersionInstallee()       -> version de ce proxy, même s'il est désactivé (BGE Check)
 --   Civ6Proxy_ExeInconnu()             -> 1 if the game version has no address table: the fixes
 --                                         are not installed, said to everyone on arrival
@@ -43,6 +46,10 @@
 -- token>:<1|0>": 1 if every connected human announces its level with its token, whatever their
 -- version. A machine of that level turns the protection on if the host's token list (BGD_VERDICT)
 -- has its token, as for POL (BGD_DepartsActifs). With POL on, it is on.
+-- Building missing objects in place and comparing city loyalty (synchro_commune.rs) do not change the
+-- simulation and need no verdict: each machine writes its level the same way,
+-- BGD_SYNCHRO = "<level>#<its personal token>", and in game a client turns them on when the host
+-- announces its level (partie.lua). The other players don't matter.
 -- Au démarrage du compte à rebours de lancement, un message dans le chat, pour tous, commençant
 -- par « BGD - » :
 -- - l'hôte : en rouge les joueurs sans le proxy ou d'une autre version, sinon en vert la
@@ -82,6 +89,7 @@ local BGD_CLE_VERDICT = "BGD_VERDICT";
 local BGD_CLE_MEDIAS = "BGD_MEDIAS";
 local BGD_CLE_DEPARTS = "BGD_DEPARTS";
 local BGD_CLE_VERDICT_DEPARTS = "BGD_VERDICT_DEPARTS";
+local BGD_CLE_SYNCHRO = "BGD_SYNCHRO";
 
 local BGD = {
 	version = nil,     -- notre version, nil si cette machine n'appliquerait pas les correctifs POL
@@ -356,6 +364,14 @@ local function BGD_Publier()
 	local departs = (BGD.niveau ~= nil) and (BGD.niveau .. "#" .. BGD.perso) or "";
 	if cfg:GetValue(BGD_CLE_DEPARTS) ~= departs then
 		cfg:SetValue(BGD_CLE_DEPARTS, departs);
+		change = true;
+	end
+	-- Our sync level, the same way. An empty string reads back as nil: without the "or",
+	-- each publication would write it again (see BGD_CLE_MEDIAS).
+	local niveauSynchro = Civ6Proxy_NiveauSynchro ~= nil and Civ6Proxy_NiveauSynchro() or nil;
+	local synchro = (niveauSynchro ~= nil) and (string.format("%d", niveauSynchro) .. "#" .. BGD.perso) or "";
+	if (cfg:GetValue(BGD_CLE_SYNCHRO) or "") ~= synchro then
+		cfg:SetValue(BGD_CLE_SYNCHRO, synchro);
 		change = true;
 	end
 	if Network.IsGameHost() then
@@ -742,6 +758,9 @@ local function BGD_Ouverture(migration)
 	-- GameCore se charge (première partie) ou que ses réglages changent.
 	Civ6Proxy_FixerPol(0, "ouverture du salon");
 	BGD_FixerDeparts(0, "lobby opened");
+	if Civ6Proxy_FixerSynchro ~= nil then
+		Civ6Proxy_FixerSynchro(-1);
+	end
 	BGD.version, BGD.raison = Civ6Proxy_Version();
 	if BGD.version == nil then
 		BGD_Journal("pas d'annonce : " .. tostring(BGD.raison));
