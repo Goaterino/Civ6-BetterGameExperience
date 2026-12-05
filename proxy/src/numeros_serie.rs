@@ -25,9 +25,17 @@
 //! (`add [rbx+28h],10000h ; mov eax,[rbx+28h]`) deviennent l'appel d'un relais qui passe `rbx` à
 //! [`numero`] et rend le compteur dans `eax`, puis un `nop` ; le `or eax,edi` qui suit reste. Vient
 //! ensuite l'épilogue (`add rsp`, `pop`, `ret`) : ni `rcx`, ni `rdx`, ni `r8` à `r11` ne servent
-//! après, ni les drapeaux de l'`add` (le `or` refait les siens). Le tour
-//! est lu comme `Game.GetCurrentGameTurn` le lit (`GetCurrentGameTurn` dans `.rdata`) : le cœur de
-//! GameCore (une globale), son jeu (une méthode), le tour (un champ du jeu).
+//! après, ni les drapeaux de l'`add` (le `or` refait les siens).
+//!
+//! Le tour est celui du jeu (une globale, `180b8aa68` sur 1.0.12.72), que lisent l'IA et le journal des
+//! opérations d'unités, trouvé par celle des deux fonctions Lua `GetCurrentGameTurn` qui le lit. L'autre
+//! lit une copie (le cœur de GameCore, sa méthode `+0x28`, le champ `+0x34`) qui ne suit qu'ensuite :
+//! au début de chaque tour, sur chaque machine, elle donne encore le tour d'avant aux premiers objets.
+//! Lue pour la base, elle avait donné à un client le tour d'avant à la fondation d'une ville, et sa
+//! ville prenait une autre série que chez l'hôte.
+//!
+//! Au lancement d'une partie sauvegardée, ses objets passent par ces prises, au tour chargé, sur toutes
+//! les machines à la fois. Un rechargement ou un retour dans la partie les lit sans elles.
 
 use crate::{log, pe, pol, win};
 use std::ffi::c_void;
@@ -49,9 +57,8 @@ pub const DERNIER_TOUR: i32 = (0x4000 / PAR_TOUR) as i32 - 1;
 
 /// Sites remplacés, pour remettre leurs octets d'origine au déchargement.
 static POSES: Mutex<Vec<usize>> = Mutex::new(Vec::new());
-/// Lecture du tour : globale du cœur, place de la méthode qui rend le jeu, place du tour dans le jeu.
-static COEUR: AtomicUsize = AtomicUsize::new(0);
-static METHODE: AtomicUsize = AtomicUsize::new(0);
+/// Lecture du tour : globale du jeu, place du tour dans le jeu.
+static JEU: AtomicUsize = AtomicUsize::new(0);
 static CHAMP: AtomicUsize = AtomicUsize::new(0);
 /// Séries relevées à la base du tour depuis le début de la partie.
 static RELEVEES: AtomicU32 = AtomicU32::new(0);
@@ -76,22 +83,13 @@ pub fn suivant(ancien: u32, tour: Option<i32>) -> u32 {
     (serie << 16) | (ancien & 0xffff)
 }
 
-/// Le tour de jeu, lu comme `Game.GetCurrentGameTurn` ; rien tant que le jeu n'existe pas.
+/// Le tour du jeu ; rien tant que le jeu n'existe pas.
 unsafe fn tour() -> Option<i32> {
-    let globale = COEUR.load(Ordering::Relaxed);
+    let globale = JEU.load(Ordering::Relaxed);
     if globale == 0 {
         return None;
     }
-    let coeur = rd::<usize>(globale);
-    if coeur == 0 {
-        return None;
-    }
-    let table = rd::<usize>(coeur);
-    if table == 0 {
-        return None;
-    }
-    let jeu_de: unsafe extern "system" fn(usize) -> usize = std::mem::transmute(rd::<usize>(table + METHODE.load(Ordering::Relaxed)));
-    let jeu = jeu_de(coeur);
+    let jeu = rd::<usize>(globale);
     if jeu == 0 {
         return None;
     }
@@ -143,18 +141,16 @@ fn remplacement(rel: i32) -> [u8; REMPLACES] {
     o
 }
 
-/// Où lire le tour : (globale du cœur, place de la méthode qui rend le jeu, place du tour), en
-/// adresses relatives, d'après la fonction Lua `GetCurrentGameTurn` de la partie (celle de
-/// l'interface lit une copie, elle est écartée par sa forme).
-fn lecture_du_tour(image: &pe::Image) -> Result<(u32, usize, usize), String> {
+/// Où lire le tour : (globale du jeu, place du tour dans le jeu), en adresses relatives, d'après la
+/// fonction Lua `GetCurrentGameTurn` qui lit le jeu (l'autre lit la copie, elle est écartée par sa forme).
+fn lecture_du_tour(image: &pe::Image) -> Result<(u32, usize), String> {
     let noms = image.find(".rdata", b"GetCurrentGameTurn\0");
     let [nom] = noms[..] else {
         return Err(format!("« GetCurrentGameTurn » : {} occurrences au lieu de 1", noms.len()));
     };
-    let lua = pe::pattern("40 53 48 83 EC 20 48 8B D9 E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ??");
-    let jeu = pe::pattern("48 83 EC 28 E8 ?? ?? ?? ?? 48 8B C8 48 8B 10 48 83 C4 28 48 FF 62 ??");
-    let globale = pe::pattern("48 8B 05 ?? ?? ?? ?? C3");
-    let champ = pe::pattern("8B 41 ?? C3");
+    // `mov rcx,[rip+jeu]` puis `call tour`, le tour rendu par `mov eax,[rcx+champ]`.
+    let lua = pe::pattern("40 53 48 83 EC 20 48 8B D9 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 53 48");
+    let champ = pe::pattern("8B 81 ?? ?? ?? ?? C3");
     let correspond = |rva: u32, m: &[Option<u8>]| image.at(rva, m.len()).is_some_and(|b| !pe::find_pattern(b, m).is_empty());
     let mut trouves = Vec::new();
     for r in image.lea_refs(nom) {
@@ -166,17 +162,10 @@ fn lecture_du_tour(image: &pe::Image) -> Result<(u32, usize, usize), String> {
         if !correspond(f, &lua) {
             continue;
         }
-        let (Some(g), Some(t)) = (image.rel32_target(f + 9), image.rel32_target(f + 17)) else { continue };
-        if !correspond(g, &jeu) || !correspond(t, &champ) {
-            continue;
-        }
-        let Some(s) = image.rel32_target(g + 4) else { continue };
-        if !correspond(s, &globale) {
-            continue;
-        }
-        let disp = i32::from_le_bytes(image.at(s + 3, 4).unwrap().try_into().unwrap());
-        let coeur = (s as i64 + 7 + disp as i64) as u32;
-        trouves.push((coeur, image.at(g + 22, 1).unwrap()[0] as usize, image.at(t + 2, 1).unwrap()[0] as usize));
+        let Some(t) = image.rel32_target(f + 16).filter(|&t| correspond(t, &champ)) else { continue };
+        let disp = i32::from_le_bytes(image.at(f + 12, 4).unwrap().try_into().unwrap());
+        let jeu = (f as i64 + 16 + disp as i64) as u32;
+        trouves.push((jeu, u32::from_le_bytes(image.at(t + 2, 4).unwrap().try_into().unwrap()) as usize));
     }
     trouves.dedup();
     match trouves[..] {
@@ -206,7 +195,7 @@ pub unsafe fn on_gamecore_loaded(base: usize) {
     let Some(image) = pe::Image::mapped(base) else {
         return sans_pol("image de GameCore illisible");
     };
-    let (coeur, methode, champ) = match lecture_du_tour(&image) {
+    let (jeu, champ) = match lecture_du_tour(&image) {
         Ok(t) => t,
         Err(e) => return sans_pol(&e),
     };
@@ -217,8 +206,7 @@ pub unsafe fn on_gamecore_loaded(base: usize) {
     let Some(stub) = crate::patch::alloc_near(base) else {
         return sans_pol("pas de mémoire à moins de 2 Go de GameCore");
     };
-    COEUR.store(base + coeur as usize, Ordering::Relaxed);
-    METHODE.store(methode, Ordering::Relaxed);
+    JEU.store(base + jeu as usize, Ordering::Relaxed);
     CHAMP.store(champ, Ordering::Relaxed);
     let code = relais(numero as *const () as usize);
     std::ptr::copy_nonoverlapping(code.as_ptr(), stub as *mut u8, code.len());
@@ -235,7 +223,7 @@ pub unsafe fn on_gamecore_loaded(base: usize) {
         poses.push(s);
     }
     log(&format!(
-        "numéros : {SITES} prises de place remplacées, série au moins à la base du tour ({PAR_TOUR} par tour ; tour lu en {coeur:#x}, méthode +{methode:#x}, champ +{champ:#x}) (POL, en réseau)"
+        "numéros : {SITES} prises de place remplacées, série au moins à la base du tour ({PAR_TOUR} par tour ; tour lu en {jeu:#x}, champ +{champ:#x}) (POL, en réseau)"
     ));
 }
 
@@ -245,7 +233,7 @@ pub unsafe fn on_proxy_unload() {
     for s in poses.drain(..) {
         ecrire(s, &PRISE[..REMPLACES]);
     }
-    COEUR.store(0, Ordering::Relaxed);
+    JEU.store(0, Ordering::Relaxed);
 }
 
 /// Nouvelle partie : les journaux recommencent.
@@ -309,7 +297,7 @@ mod tests {
         assert_eq!(&PRISE[REMPLACES..], &[0x0B, 0xC7]);
     }
 
-    /// Le GameCore installé a les quinze prises et la lecture du tour (cœur, méthode +28h, tour +34h) ;
+    /// Le GameCore installé a les quinze prises et la lecture du tour (globale du jeu, tour +C0h) ;
     /// un autre aussi, nommé par `CIV6_GAMECORE_AUTRE`.
     #[test]
     fn sites_and_turn_in_installed_gamecores() {
@@ -319,8 +307,8 @@ mod tests {
             let Ok(octets) = std::fs::read(&chemin) else { continue };
             let image = pe::Image::file(&octets).unwrap();
             assert_eq!(image.find(".text", &PRISE).len(), SITES, "{chemin}");
-            let (coeur, methode, champ) = lecture_du_tour(&image).unwrap_or_else(|e| panic!("{chemin}: {e}"));
-            assert!(coeur != 0 && methode == 0x28 && champ == 0x34, "{chemin}: {coeur:#x} +{methode:#x} +{champ:#x}");
+            let (jeu, champ) = lecture_du_tour(&image).unwrap_or_else(|e| panic!("{chemin}: {e}"));
+            assert!(jeu != 0 && champ == 0xc0, "{chemin}: {jeu:#x} +{champ:#x}");
             vus += 1;
         }
         if vus == 0 {
