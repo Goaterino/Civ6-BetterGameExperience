@@ -302,6 +302,7 @@ unsafe extern "system" fn on_check(sync: usize, message: usize) -> u64 {
     // Outside the notes' lock: a reload of everyone may start from here.
     if let Some((player, archives, bytes)) = with_notes(|n| n.end(result as u8 != 0)) {
         crate::resynchro_volume::apres_controle(player, archives, bytes);
+        crate::coupure_pol::apres_controle(player);
     }
     result
 }

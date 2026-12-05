@@ -491,6 +491,9 @@
 		<Row Tag="LOC_BGD_CHAT_ARRIVEE" Language="zh_Hans_CN">
 			<Text>{1}：在 POL 修正已启用时未安装 BetterGameExperience（或版本不同）加入。该玩家的游戏将会不同步。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_ARRIVEE_POL_COUPES" Language="zh_Hans_CN">
+			<Text>{1}：在 POL 修正已启用时未安装 BetterGameExperience（或版本不同）加入。所有人的 POL 修正将关闭：下一回合结束时，所有人重新加载主机的游戏。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_NFLM_ACTIF" Language="zh_Hans_CN">
 			<Text>No First/Last moves 已启用。</Text>
 		</Row>

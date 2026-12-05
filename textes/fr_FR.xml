@@ -491,6 +491,9 @@
 		<Row Tag="LOC_BGD_CHAT_ARRIVEE" Language="fr_FR">
 			<Text>{1} : arrivée sans BetterGameExperience (ou d'une autre version) alors que les correctifs POL sont actifs. Sa partie va se désynchroniser.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_ARRIVEE_POL_COUPES" Language="fr_FR">
+			<Text>{1} : arrivée sans BetterGameExperience (ou d'une autre version) alors que les correctifs POL sont actifs. Les correctifs POL se coupent pour tout le monde : tout le monde recharge la partie de l'hôte à la prochaine fin de tour.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_NFLM_ACTIF" Language="fr_FR">
 			<Text>No First/Last moves actif.</Text>
 		</Row>
