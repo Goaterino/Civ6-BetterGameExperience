@@ -103,12 +103,16 @@
 //!
 //! **Contrats relus.** Une poignée de contrat (`{contrat, joueur, numéro}`) ne garde dans l'archive que le
 //! joueur et le numéro ; le chargement d'une partie relie ensuite chacune à son contrat (`1802f9520`). La
-//! lecture d'une liste de poignées (`1803da260`) détruit celles en place et en refait de neuves, sans
-//! contrat : après un delta, un arbre retire à son prochain passage (`180543d50`) tous ses contrats et
-//! échoue, et les autres IA en signent d'autres, que le delta suivant défait encore. Après le
+//! lecture d'une liste de poignées (`1803da260`) lâche celles en place (`1803fda30`) et en refait de
+//! neuves, sans contrat : après un delta, un arbre retire à son prochain passage (`180543d50`) tous ses
+//! contrats et échoue, et les autres IA en signent d'autres, que le delta suivant défait encore. Après le
 //! gestionnaire, les poignées des IA (arbres, `AI::CityBuild`, IA du joueur, IA religieuses) qu'il a
 //! laissées sans contrat sont reliées comme au chargement. Celles qui n'en avaient pas avant lui (lâchées,
-//! en attente d'être retirées de leur liste) restent telles quelles.
+//! en attente d'être retirées de leur liste) restent telles quelles, sauf celles dont cette réparation a
+//! créé le contrat. Lâcher la dernière poignée détruit un contrat : celui que seule la liste relue tenait
+//! mourrait, quand celle de l'hôte le tient encore, et serait recréé au contrôle suivant sans que rien ne
+//! le tienne. Chaque contrat tenu reçoit donc une référence de plus avant le gestionnaire, rendue une fois
+//! les poignées reliées ; celui que plus rien ne tient alors est détruit, comme le jeu l'aurait fait.
 //!
 //! Ordre : retraits (arbres, opérations, contrats, unités, formations, villes, `AI::CityBuild`, loyautés,
 //! quartiers, tronçons, modificateurs ; les derniers numéros d'abord, pour défaire le compteur et la
@@ -575,6 +579,8 @@ struct Fin<'a> {
     outils: Option<&'a Outils>,
     suite: Option<&'a Suite>,
     sans_contrat: Option<HashSet<(usize, i32, u32)>>,
+    /// Les contrats qui ont une référence de plus pendant l'appel d'origine (`tenir_contrats`).
+    tenus: Vec<usize>,
     recharger: Option<String>,
     fait: bool,
 }
@@ -593,10 +599,23 @@ impl Fin<'_> {
                     ));
                 }
                 if let Some(avant) = &self.sans_contrat {
-                    let n = ch.relier_contrats(avant);
-                    if n != 0 {
-                        log_limited(&format!("{n} contract handle(s) read again without their contract: linked as a load does"));
+                    let crees = self.suite.map(|s| s.contrats_crees.clone()).unwrap_or_default();
+                    let (n, anciennes) = ch.relier_contrats(avant, &crees);
+                    if n > anciennes {
+                        log_limited(&format!(
+                            "{} contract handle(s) read again without their contract: linked as a load does",
+                            n - anciennes
+                        ));
                     }
+                    if anciennes != 0 {
+                        log_limited(&format!(
+                            "{anciennes} contract handle(s) without their contract before this check: linked to the one created in place"
+                        ));
+                    }
+                }
+                let n = ch.lacher_contrats(&std::mem::take(&mut self.tenus));
+                if n != 0 {
+                    log_limited(&format!("{n} contract(s) no AI holds after the host's lists: destroyed, as the game does"));
                 }
                 if let Some(s) = self.suite {
                     if let Some(e) = ch.terminer(s) {
@@ -682,6 +701,7 @@ unsafe extern "system-unwind" fn gestionnaire(mgr: usize, snap: usize) -> usize 
         outils: outils_,
         suite: suite.as_ref().map(|(_, s)| s),
         sans_contrat: outils_.map(|o| Chantier { o, mgr }.sans_contrat()),
+        tenus: outils_.map(|o| Chantier { o, mgr }.tenir_contrats(suite.as_ref().map(|(_, s)| s))).unwrap_or_default(),
         recharger,
         fait: false,
     };
