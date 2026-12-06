@@ -131,6 +131,7 @@ macro_rules! forward {
                 crate::echange::reset();
                 crate::depart::reset();
                 crate::rendements_empire::reset();
+                crate::relecture::reset();
                 crate::executions::bump();
             }
             if $name == "DllDestroyGameContext" {

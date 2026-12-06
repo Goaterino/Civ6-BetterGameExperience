@@ -4,16 +4,17 @@
 //! Le client relit une variable d'AutoArchive dans l'objet qu'il a déjà : lecture complète
 //! (vtable `+0x08`) quand l'hôte renvoie l'archive en données de création (`reparation_synchro`,
 //! « already exists on client »), et application d'un delta (vtable `+0x10`, qui saute à la même
-//! lecture complète). Ces lectures sont écrites pour un objet neuf. Sur un objet en service, quatre
+//! lecture complète). Ces lectures sont écrites pour un objet neuf. Sur un objet en service, six
 //! d'entre elles ne rendent pas ce que l'hôte a écrit : le delta qui devait réparer la variable la
 //! laisse différente, ou la casse, et l'IA du client agit ensuite autrement que celle de l'hôte.
 //! Mesuré en renvoyant chaque archive en données de création, sans divergence, puis en comparant
-//! octet par octet l'écriture de l'hôte et celle du client après relecture : les 68 autres types
-//! d'archive se relisent exactement (à contenu égal : celle des cases garde en plus les propriétés
-//! que l'hôte n'a pas, et celle des unités de la carte l'ordre de ses couches, voir plus bas). Ce
-//! module corrige trois de ces lectures ; la quatrième, celle
-//! des arbres de comportement, a déjà sa réparation dans le jeu, que seule la relecture sur place
-//! ne lance pas (`relecture_sur_place`, proxy de démarrage). Neuf autres rendent bien ce que l'hôte
+//! octet par octet l'écriture de l'hôte et celle du client après relecture : quatre types d'archive
+//! diffèrent, les 68 autres se relisent exactement. Parmi ces 68, deux ne diffèrent que quand
+//! l'hôte et le client n'ont pas le même contenu : celle des cases garde en plus les propriétés que
+//! l'hôte n'a pas, et celle des unités de la carte l'ordre de ses couches (voir plus bas). Ce module
+//! corrige cinq de ces six lectures ; la sixième, celle des arbres de comportement, a déjà sa
+//! réparation dans le jeu, que seule la relecture sur place ne lance pas (`relecture_sur_place`,
+//! proxy de démarrage). Neuf autres rendent bien ce que l'hôte
 //! a écrit, mais perdent ce que l'archive ne contient pas et que seul un chargement refait : les cases
 //! de la carte, celles que chaque joueur a découvertes, le score d'ère des moments historiques, ce que
 //! le jeu refait pour un joueur qui revit, et de l'IA ses sites de colonisation, le planificateur de ses villes, son gestionnaire de victoire, les
@@ -134,7 +135,10 @@
 //!   l'opération du client perdait les unités que l'hôte y avait recrutées, puis les reprenait dans
 //!   un autre ordre ou se terminait ; ces unités passaient à l'IA tactique, dont un tirage aléatoire
 //!   de plus décalait tous ceux qui suivaient, jusqu'au rechargement. Les équipes relues sont
-//!   désormais gardées, et liées comme au chargement.
+//!   désormais gardées, et liées comme au chargement. Chez un hôte en service, une opération neuve
+//!   a reçu ses équipes de `1804de200`, qui saute les définitions non admises : là où il en a sauté
+//!   une, l'équipe du client peut être liée à une autre définition que celle de l'hôte, ce
+//!   qu'aucune archive ne montre.
 //! - **Analyse de l'arbre des technologies** (`AI::Research.m_treeAnalysis`, lecture de la variable
 //!   `1804fc990`, du vecteur `1804f2e40`). Chaque entrée, une par technologie, tient son joueur
 //!   (`+0x08`) et les unités et bâtiments que sa technologie débloque (`+0x20`, `+0x38`), que pose la
@@ -159,6 +163,13 @@
 //!   nommé chez l'hôte (`18072d080` pour les fleuves, `1807373f0` pour les lieux), puis le
 //!   générateur reprend l'état que le delta lui a donné. Le nom tiré peut différer de celui de
 //!   l'hôte (seul le texte affiché change) ; un fleuve que le client a nommé et l'hôte non le reste.
+//!   Ce nommage suppose que l'hôte a découvert la case avec une unité : le jeu ne nomme qu'à la
+//!   découverte par la vue d'une unité (`18037ba80`, appelée par `1803b4040`). Un fleuve ou un lieu
+//!   que l'hôte a découvert autrement (frontières, vue d'une ville) reste sans nom chez lui et en
+//!   reçoit un chez le client ; quand une unité en découvre plus tard une case, l'hôte fait un
+//!   tirage que le client ne fait pas. La lecture `1803aeb70` sert aussi aux autres variables de
+//!   vecteur d'octets (menaces majeures, dominations, terrains interdits ou ignorés...) : seule est
+//!   suivie celle que la visibilité du joueur désigné par la clé de son archive tient en `+0x128`.
 //!   À l'inverse, un delta qui retire au client des cases que l'hôte n'a pas découvertes (vues par
 //!   une unité que l'hôte n'avait pas) laisse l'IA de ses villes les juger. Chaque ville tient une
 //!   entrée par case à trois anneaux ou moins (`AI::CityBuild`, `0x78` octets, `+0x4c8`) ; le
@@ -185,6 +196,8 @@
 //!   déjà vécu (`m_bWasEverAlive`), et pour une lecture appelée par l'entrée `+0x10` de la vtable (un
 //!   delta) : un chargement lit par `+0x08`, dans des joueurs que le jeu vient de remettre à neuf, morts
 //!   et ayant déjà vécu, et les ranime lui-même. Un delta qui fait mourir un joueur n'est pas traité.
+//!   L'hôte, lui, n'a ranimé personne : le client seul voit l'annonce « joueur ranimé », et son IA
+//!   diplomatique en reçoit l'événement.
 //!
 //! Chaque correction ne s'applique qu'à un objet en service (liste non vide avant la lecture, IA qui
 //! a déjà activé des listes, ou DeltaDesyncCallback, que le chargement ne lance pas) : le chargement
@@ -201,7 +214,8 @@
 //!   était perdu au tour suivant. Cet octet est désormais mis à zéro avec `+0x24`. Aucune décision
 //!   ne le lit : seules la copie de l'entrée et l'archive y touchent. Il agit chez l'hôte comme
 //!   chez le client, et l'archive ne redevient égale que si les deux l'ont ; avec un seul des deux,
-//!   le contrôle la trouve différente comme avant.
+//!   le contrôle la trouve différente comme avant. Il suit le réglage du module : rien n'est posé
+//!   avec `relecture_fidele=off`, et il n'est posé qu'une fois tous les détours du module en place.
 //!
 //! Réglage : `relecture_fidele=on|off` (on par défaut). Les sites sont vérifiés avant d'en poser un
 //! seul.
@@ -848,6 +862,11 @@ const MAX_LINES: u32 = 200;
 
 pub fn set_enabled(on: bool) {
     ON.store(on, Ordering::Relaxed);
+}
+
+/// Nouvelle partie : les joueurs à qui une relecture avait retiré des cases sont ceux d'une autre.
+pub fn reset() {
+    HIDDEN.store(0, Ordering::Relaxed);
 }
 
 fn say(msg: String) {
@@ -1642,14 +1661,16 @@ unsafe extern "system-unwind" fn units_read_hook(var: usize, stream: usize) -> u
 unsafe extern "system-unwind" fn revealed_read_hook(var: usize, stream: usize) -> usize {
     let read: ReadFn = std::mem::transmute(read_behind(&REVEALED_READ));
     let vec = var + VAR_VALUE;
-    let before = if ON.load(Ordering::Relaxed) { bytes_of(vec) } else { Vec::new() };
+    // Vide avant la lecture : le chargement d'une partie, qui lit dans un objet neuf. Cette lecture
+    // sert aussi aux autres variables de vecteur d'octets (menaces majeures, dominations, terrains
+    // interdits ou ignorés...) : seules les cases découvertes d'un joueur sont suivies.
+    let player = if ON.load(Ordering::Relaxed) && rd::<u32>(vec + BYTES_COUNT) != 0 { revealed_owner(var) } else { None };
+    let before = if player.is_some() { bytes_of(vec) } else { Vec::new() };
     let r = read(stream, vec);
-    // Vide avant la lecture : le chargement d'une partie, qui lit dans un objet neuf.
-    if !before.is_empty() {
+    if let (false, Some(player)) = (before.is_empty(), player) {
         let after = bytes_of(vec);
-        let player = rd::<u64>(rd::<usize>(var + VAR_ARCHIVE) + ARCHIVE_KEY) as u16 as i16;
         let lost = before.iter().zip(&after).filter(|(b, a)| **b != 0 && **a == 0).count();
-        if lost != 0 && (0..64).contains(&player) {
+        if lost != 0 {
             HIDDEN.fetch_or(1 << player, Ordering::Relaxed);
             say(format!(
                 "re-read: revealed plots of player {player}: {lost} the host has not found, their city AI evaluations will be forgotten"
@@ -1687,21 +1708,45 @@ unsafe extern "system-unwind" fn city_plot_eval_hook(entry: usize, rank: usize) 
 /// La case (x, y) est-elle découverte par ce joueur, comme la lit le jugement d'une case ? None si
 /// sa visibilité ou la case manquent.
 unsafe fn plot_revealed(player: i16, x: i32, y: i32) -> Option<bool> {
+    revealed_in(visibility_of(player)?, x, y)
+}
+
+/// Visibilité d'un joueur (0 à 63), celle que lit le jugement d'une case. None sans partie ou sans
+/// visibilité.
+unsafe fn visibility_of(player: i16) -> Option<usize> {
     type VisibilityFn = unsafe extern "system-unwind" fn(usize, u32) -> usize;
+    // Le jeu ne borne pas un numéro négatif autre que -1 : il lirait avant sa table.
+    if !(0..PLAYERS as i16).contains(&player) {
+        return None;
+    }
     let game: usize = rd(global(GAME));
     if game == 0 {
         return None;
     }
     let all: usize = rd(game + GAME_VISIBILITY);
-    if all == 0 {
+    if all == 0 || rd::<usize>(all + VISIBILITY_PLAYERS) == 0 {
         return None;
     }
     let get: VisibilityFn = std::mem::transmute(global(VISIBILITY_GET.address));
-    let visibility = get(rd(all + VISIBILITY_PLAYERS), player as u32);
-    if visibility == 0 {
+    Some(get(rd(all + VISIBILITY_PLAYERS), player as u32)).filter(|&v| v != 0)
+}
+
+/// Joueur dont cette variable est `m_pbPlayerRevealed`, d'après la clé de son archive ; None pour
+/// une autre variable de la même classe. La visibilité de ce joueur tient la variable en `+0x128`
+/// (constructeur de `Visibility::Instance`, `180355c10`, mêmes champs en 1.0.12.74), donc sa
+/// valeur en `VISIBILITY_REVEALED`.
+unsafe fn revealed_owner(var: usize) -> Option<i16> {
+    let archive: usize = rd(var + VAR_ARCHIVE);
+    if archive == 0 {
         return None;
     }
-    revealed_in(visibility, x, y)
+    let player = rd::<u64>(archive + ARCHIVE_KEY) as u16 as i16;
+    visibility_of(player).filter(|&v| is_revealed_of(var, v)).map(|_| player)
+}
+
+/// La variable est-elle les cases découvertes de cette visibilité ?
+fn is_revealed_of(var: usize, visibility: usize) -> bool {
+    visibility != 0 && var + VAR_VALUE == visibility + VISIBILITY_REVEALED
 }
 
 /// Octet de la case (x, y) dans les cases découvertes d'une visibilité (ligne par ligne, de la
@@ -2579,5 +2624,20 @@ mod tests {
             }
             assert_eq!(rd::<usize>(t + 2 * OP_TEAM_SIZE), 0xAAAA_AAAA_AAAA_AAAA);
         }
+    }
+
+    /// Seule la variable des cases découvertes de la visibilité du joueur est suivie : une autre
+    /// variable de la même classe, ailleurs dans cette visibilité ou dans un autre objet, ne l'est pas.
+    #[test]
+    fn only_the_players_revealed_plots_are_followed() {
+        let visibility = vec![0u8; 0x200];
+        let v = visibility.as_ptr() as usize;
+        let revealed = v + VISIBILITY_REVEALED - VAR_VALUE;
+        assert_eq!(revealed - v, 0x128, "constructeur de Visibility::Instance");
+        assert!(is_revealed_of(revealed, v));
+        assert!(!is_revealed_of(revealed + 0x28, v), "autre variable de la visibilité");
+        let other = vec![0u8; 0x200];
+        assert!(!is_revealed_of(other.as_ptr() as usize + 0x128, v), "même place dans un autre objet");
+        assert!(!is_revealed_of(revealed, 0), "joueur sans visibilité");
     }
 }
