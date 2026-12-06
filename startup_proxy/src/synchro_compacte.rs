@@ -25,8 +25,17 @@
 //!   Le jeu ne reparcourt pas sa file pendant cet échange : quand la table est prête, ou l'échange
 //!   abandonné, ce module relance lui-même le parcours, depuis le traitement de la réponse.
 //! - tout échec (esquisse qui ne se décode pas en 16 blocs, empreinte fausse, trame illisible,
-//!   identifiant inconnu, 30 s sans réponse) : l'hôte demande la table entière, que le client renvoie
+//!   identifiant inconnu, 10 s sans réponse) : l'hôte demande la table entière, que le client renvoie
 //!   au format d'origine. Le message témoin est retiré de la file.
+//!
+//! **Jamais d'attente sans fin.** Un client à qui l'hôte demande l'esquisse ou les lignes d'un
+//! contrôle qu'il ne garde plus le dit (`NonGarde`) : l'hôte abandonne l'échange. Une réponse qui
+//! n'arrive pas du tout (envoi perdu, client parti) n'a, elle, rien pour relancer le parcours : pendant
+//! un échange, l'hôte arme donc un minuteur Windows (`SetTimer`, chaque seconde) sur le thread qui
+//! traite les contrôles, le seul où le minuteur se déclenche. Passé 10 s sans réponse, il relance le
+//! parcours, et le gestionnaire demande la table entière. Le minuteur s'arrête quand plus aucun échange
+//! n'attend. Une réponse arrivée plus tard est ignorée : l'échange n'existe plus, et le contrôle passe
+//! par la table entière, comme dans le jeu d'origine.
 //!
 //! Les demandes et réponses sont aussi des `NetGameSyncCheck`, reconnues à leur premier mot (à la
 //! place du nombre de lignes) et traitées avant la file ; elles n'y entrent jamais.
@@ -38,11 +47,14 @@
 //! appliqué et le client demande l'instantané complet, comme le jeu quand une réparation ne passe
 //! pas.
 //!
-//! **Avec qui.** `partie.lua` passe (`Civ6Proxy_SynchroCompacte`) les joueurs connectés qui annoncent
-//! la version de BGE de cette machine sous leur propre identité, en partie réseau, POL actifs. Un
-//! client n'envoie d'empreinte qu'à un hôte de cette liste ; l'hôte ne compresse que pour un client de
-//! cette liste. La lecture reconnaît toujours les deux formes. Une machine où les détours n'ont pas
-//! pu être posés annonce le suffixe `-s0` : personne ne la compte comme équipée.
+//! **Avec qui.** Dans le salon, chaque machine dont les détours sont en place annonce le protocole de
+//! ces trames (`BGD_SYNCHRO_COMPACTE` = « <protocole>#<son jeton du salon> », salon.lua,
+//! `Civ6Proxy_SynchroCompacteProtocole`), à part de sa version : une machine sans ces détours (autre
+//! exe, build sans ce module, Mac) garde la même version, et les correctifs POL avec les autres.
+//! `partie.lua` passe (`Civ6Proxy_SynchroCompacte`) les joueurs connectés qui annoncent la version de
+//! BGE de cette machine sous leur propre identité et le même protocole qu'elle avec leur jeton, en
+//! partie réseau, POL actifs. Un client n'envoie d'empreinte qu'à un hôte de cette liste ; l'hôte ne
+//! compresse que pour un client de cette liste. La lecture reconnaît toujours les deux formes.
 //!
 //! Réglages (`rollover_proxy.cfg`, relus à chaque partie) : `controle_compact=on|off` (ce que cette
 //! machine, cliente, envoie), `reparations_compressees=on|off` (ce que cette machine, hôte, envoie).
@@ -155,8 +167,9 @@ const F_GARDE: usize = 0x40;
 
 /// Clé de la ligne témoin (son hachage : l'identifiant local de l'empreinte).
 const TEMOIN: u64 = 0xb6e5_c701_7e40_1a5e;
-/// Sans réponse du client pendant ce temps, l'hôte demande la table entière.
-const DELAI: Duration = Duration::from_secs(30);
+/// Sans réponse du client pendant ce temps, l'hôte demande la table entière. Les réponses mesurées
+/// arrivent dans la seconde ; une réponse plus tardive coûte seulement une table entière.
+const DELAI: Duration = Duration::from_secs(10);
 const ENVOIS_GARDES: usize = 4;
 
 // ---------------------------------------------------------------------------------------------
@@ -245,6 +258,8 @@ fn journal(msg: &str) {
 thread_local! {
     /// Joueur auquel le gestionnaire de l'hôte répond (pendant l'appel d'origine), ou -1.
     static CIBLE: Cell<i32> = const { Cell::new(-1) };
+    /// Profondeur des parcours de la file en cours sur ce thread (le minuteur n'en lance pas dedans).
+    static PARCOURS: Cell<u32> = const { Cell::new(0) };
 }
 
 /// Une table de contrôle envoyée en empreinte (client).
@@ -723,7 +738,19 @@ unsafe extern "system-unwind" fn traiter_controle(msg: usize, session: usize) {
         Some(Entrant::Illisible) => {
             journal(&format!("compact sync: unreadable frame from player {joueur}"));
             if session != 0 && est_hote(session) {
+                // Peut-être la réponse attendue : les échanges en cours de ce joueur sont abandonnés.
+                let abandons = etat(|e| {
+                    let mut n = 0;
+                    for r in e.recues.values_mut().filter(|r| r.joueur == joueur && en_attente(r)) {
+                        r.etape = Etape::Echec;
+                        n += 1;
+                    }
+                    n
+                });
                 envoyer_trame(a, session, joueur, &Trame::DemandeComplete { id: 0 });
+                if abandons > 0 {
+                    parcourir(a);
+                }
             }
         }
         Some(Entrant::Trame(t)) if session != 0 => {
@@ -769,7 +796,11 @@ unsafe fn trame_client(a: &Adresses, session: usize, hote: i32, t: Trame) {
             journal(&format!("compact sync: host asked for check {id:016x}: {quoi}, {} bytes", octets.len()));
             envoyer(a, session, hote, test, octets, quoi);
         }
-        None => journal(&format!("compact sync: {} for check {id:016x}, which is no longer kept", t.nom())),
+        // Jamais muet : l'hôte attend cette réponse pour sortir le contrôle de sa file.
+        None => {
+            journal(&format!("compact sync: {} for check {id:016x}, which is no longer kept: host told", t.nom()));
+            envoyer_trame(a, session, hote, &Trame::NonGarde { id });
+        }
     }
 }
 
@@ -843,6 +874,11 @@ unsafe fn trame_hote(a: &Adresses, session: usize, joueur: i32, t: Trame) {
                     }
                 }
             }
+            // Ce que le client ne garde plus, il l'envoie en entier : sa dernière table.
+            (_, Trame::NonGarde { .. }) => {
+                note = Some("check no longer kept by the client".to_string());
+                Some(Trame::DemandeComplete { id })
+            }
             (_, t) => {
                 note = Some(format!("unexpected {}", t.nom()));
                 Some(Trame::DemandeComplete { id })
@@ -876,12 +912,79 @@ unsafe fn parcourir(a: &Adresses) {
     let mgr = rd::<usize>(a.global_synchro);
     if mgr != 0 {
         let f: Fn1 = std::mem::transmute(a.parcours);
+        PARCOURS.with(|p| p.set(p.get() + 1));
         f(mgr);
+        PARCOURS.with(|p| p.set(p.get() - 1));
+    }
+}
+
+/// Un échange qui attend une réponse du client.
+fn en_attente(r: &Recue) -> bool {
+    matches!(r.etape, Etape::Esquisse { .. } | Etape::Lignes { .. })
+}
+
+#[link(name = "user32")]
+extern "system" {
+    fn SetTimer(fenetre: usize, id: usize, ms: u32, rappel: Option<unsafe extern "system" fn(usize, u32, usize, u32)>) -> usize;
+    fn KillTimer(fenetre: usize, id: usize) -> i32;
+}
+
+/// Le minuteur de l'hôte pendant un échange (identifiant rendu par `SetTimer`), ou 0.
+static MINUTEUR: AtomicUsize = AtomicUsize::new(0);
+const VEILLE_MS: u32 = 1000;
+
+/// Hôte, un échange commence : arme le minuteur sur ce thread, celui qui traite les contrôles. Sans
+/// fenêtre, `SetTimer` le rattache au thread appelant : son rappel ne vient que de ce thread.
+unsafe fn armer_veille() {
+    if MINUTEUR.load(Ordering::Relaxed) != 0 {
+        return;
+    }
+    let id = SetTimer(0, 0, VEILLE_MS, Some(veille));
+    MINUTEUR.store(id, Ordering::Relaxed);
+    if id == 0 {
+        journal("compact sync: timer not set, a lost answer waits for the next check");
+    }
+}
+
+/// Chaque seconde tant qu'un échange attend une réponse : passé `DELAI`, relance le parcours de la
+/// file, où le gestionnaire demande la table entière. S'arrête quand plus rien n'attend, ou quand
+/// cette machine n'est plus l'hôte (ses échanges ne peuvent plus aboutir).
+unsafe extern "system" fn veille(_fenetre: usize, _message: u32, id: usize, _temps: u32) {
+    let arreter = || {
+        KillTimer(0, id);
+        let _ = MINUTEUR.compare_exchange(id, 0, Ordering::Relaxed, Ordering::Relaxed);
+    };
+    // Jamais au milieu d'un parcours de la file (une boucle de messages imbriquée).
+    if PARCOURS.with(|p| p.get()) > 0 {
+        return;
+    }
+    let Some(a) = adr() else { return arreter() };
+    let (attente, depasse) = etat(|e| {
+        let attente = e.recues.values().filter(|r| en_attente(r));
+        (attente.clone().count(), attente.filter(|r| r.depuis.elapsed() > DELAI).count())
+    });
+    if attente == 0 {
+        return arreter();
+    }
+    if !session(a).is_some_and(|s| est_hote(s)) {
+        etat(|e| e.recues.retain(|_, r| !en_attente(r)));
+        journal(&format!("compact sync: no longer host, {attente} exchange(s) dropped"));
+        return arreter();
+    }
+    if depasse > 0 {
+        parcourir(a);
     }
 }
 
 /// Appel du parcours de la file au gestionnaire de l'hôte : une empreinte y est comparée.
 unsafe extern "system-unwind" fn gestionnaire(mgr: usize, msg: usize) -> u8 {
+    PARCOURS.with(|p| p.set(p.get() + 1));
+    let r = comparer(mgr, msg);
+    PARCOURS.with(|p| p.set(p.get() - 1));
+    r
+}
+
+unsafe fn comparer(mgr: usize, msg: usize) -> u8 {
     let suite: Gestionnaire = std::mem::transmute(SUITE_GESTIONNAIRE.load(Ordering::Relaxed));
     let joueur = if msg == 0 { -1 } else { rd::<i32>(msg + C_JOUEUR) };
     let appel = |mgr: usize, msg: usize| -> u8 {
@@ -1005,6 +1108,7 @@ unsafe extern "system-unwind" fn gestionnaire(mgr: usize, msg: usize) -> u8 {
                     }
                 });
                 envoyer_trame(a, session, joueur, &Trame::DemandeEsquisse { id, debut: 0, fin: regle::BLOCS_PREMIERS });
+                armer_veille();
                 0
             }
         }
@@ -1135,9 +1239,12 @@ pub fn new_game() {
     COMPRESSE.store(regle::reparations_compressees(&cfg), Ordering::Relaxed);
 }
 
-/// Suffixe de la version annoncée : `-s0` si les détours ne sont pas en place.
-pub fn suffixe_annonce() -> &'static str {
-    regle::suffixe(POSES.load(Ordering::Relaxed))
+/// `Civ6Proxy_SynchroCompacteProtocole()` (salon.lua) → le protocole de ces trames, 0 si les détours
+/// ne sont pas en place.
+pub(crate) unsafe extern "C-unwind" fn lua_protocole(l: *mut std::ffi::c_void) -> i32 {
+    let Some(h) = crate::options::hks() else { return 0 };
+    (h.push_integer)(l, regle::protocole(POSES.load(Ordering::Relaxed)) as i32);
+    1
 }
 
 // ---------------------------------------------------------------------------------------------

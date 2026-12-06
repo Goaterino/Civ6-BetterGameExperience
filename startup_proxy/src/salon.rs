@@ -246,13 +246,13 @@ fn version_du_fichier() -> Option<String> {
 /// encore publiés. Une machine dont le tampon de réception n'a pas pu être agrandi (`debit_steam`)
 /// ajoute `-t0` : elle planterait sur les gros morceaux réseau des autres. Une autre machine n'est
 /// donc comptée, pour les correctifs POL comme pour les gros morceaux, que si elle annonce la même
-/// chose. Une machine où les détours de `synchro_compacte` n'ont pas pu être posés ajoute `-s0` : elle
-/// lirait mal le contrôle compact et les réparations compressées des autres.
+/// chose. Le contrôle compact ne change pas cette version : il est annoncé à part
+/// (`Civ6Proxy_SynchroCompacteProtocole`, `BGD_SYNCHRO_COMPACTE` dans salon.lua).
 pub fn version_annoncee() -> String {
     #[cfg(feature = "diag")]
-    return format!("{VERSION}-diag{}{}", crate::debit_steam::announced_suffix(), crate::synchro_compacte::suffixe_annonce());
+    return format!("{VERSION}-diag{}", crate::debit_steam::announced_suffix());
     #[cfg(not(feature = "diag"))]
-    format!("{VERSION}{}{}", crate::debit_steam::announced_suffix(), crate::synchro_compacte::suffixe_annonce())
+    format!("{VERSION}{}", crate::debit_steam::announced_suffix())
 }
 
 /// `Civ6Proxy_Version()` → la version ; ou nil et la raison si cette machine n'appliquerait pas les
@@ -462,6 +462,7 @@ pub const NATIVES: Natives = &[
     (crate::synchro_commune::lua_fixer, b"Civ6Proxy_FixerSynchro\0"),
     (lua_version_installee, b"Civ6Proxy_VersionInstallee\0"),
     (lua_medias, b"Civ6Proxy_MediasPings\0"),
+    (crate::synchro_compacte::lua_protocole, b"Civ6Proxy_SynchroCompacteProtocole\0"),
     (lua_unknown_exe, b"Civ6Proxy_ExeInconnu\0"),
     (crate::remap::lua_forget, b"Civ6Proxy_RemapOublier\0"),
 ];

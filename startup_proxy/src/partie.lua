@@ -813,9 +813,12 @@ end
 
 -- Compact end-of-turn sync check and compressed repairs (startup_proxy/src/synchro_compacte.rs). A
 -- machine without them would misread both, so they are only used with the players that announce this
--- machine's version of BGE under their own identity (their Steam ID), in a network game with POL on.
--- As for the chunks, a player back with the announcement they left with does not count: they may be
--- on the stock game. Every other player keeps the game's own messages.
+-- machine's version of BGE under their own identity (their Steam ID), and this machine's compact
+-- protocol with their token of the lobby (BGD_SYNCHRO_COMPACTE, salon.lua), in a network game with
+-- POL on. The protocol is announced apart from the version: a build of the same version without
+-- them, or a machine whose hooks are not in, announces none and is not counted. As for the chunks, a
+-- player back with the announcement they left with does not count: they may be on the stock game.
+-- Every other player keeps the game's own messages.
 --   Civ6Proxy_SynchroCompacte(ids) -> "id,id" player IDs of those players, or ""
 if Civ6Proxy_SynchroCompacte ~= nil then
 	local last = nil;
@@ -832,6 +835,8 @@ if Civ6Proxy_SynchroCompacte ~= nil then
 		local me = Network.GetLocalPlayerID();
 		local mine = PlayerConfigurations[me] and Announce(PlayerConfigurations[me]);
 		if mine == nil then return ""; end
+		local protocol = string.match(tostring((PlayerConfigurations[me]:GetValue("BGD_SYNCHRO_COMPACTE"))), "^(%d+)#");
+		if protocol == nil or protocol == "0" then return ""; end
 		local ids = {};
 		for _, id in ipairs(GameConfiguration.GetMultiplayerPlayerIDs()) do
 			if id ~= me and Network.IsPlayerConnected(id) then
@@ -841,6 +846,7 @@ if Civ6Proxy_SynchroCompacte ~= nil then
 				if pc ~= nil then version, _, perso = Announce(pc); end
 				local ident = perso and string.match(perso, "~(%d+)$");
 				if version == mine and string.match(steam, "^%d+$") and ident == steam
+					and pc:GetValue("BGD_SYNCHRO_COMPACTE") == protocol .. "#" .. perso
 					and not (perso ~= nil and BGD_PartieDepart(id) == perso) then
 					table.insert(ids, tostring(id));
 				end

@@ -239,6 +239,9 @@ pub enum Trame {
     Lignes { id: u64, lignes: Vec<Ligne> },
     /// Hôte → client : renvoie ce contrôle en entier, au format du jeu (`id` 0 : le dernier).
     DemandeComplete { id: u64 },
+    /// Client → hôte : ce contrôle n'est plus gardé ici, l'esquisse ou les lignes demandées ne
+    /// viendront pas. L'hôte abandonne l'échange et demande la table entière.
+    NonGarde { id: u64 },
 }
 
 const T_EMPREINTE: u8 = 1;
@@ -247,6 +250,7 @@ const T_ESQUISSE: u8 = 3;
 const T_DEMANDE_LIGNES: u8 = 4;
 const T_LIGNES: u8 = 5;
 const T_DEMANDE_COMPLETE: u8 = 6;
+const T_NON_GARDE: u8 = 7;
 
 impl Trame {
     pub fn id(&self) -> u64 {
@@ -256,7 +260,8 @@ impl Trame {
             | Trame::Esquisse { id, .. }
             | Trame::DemandeLignes { id, .. }
             | Trame::Lignes { id, .. }
-            | Trame::DemandeComplete { id } => *id,
+            | Trame::DemandeComplete { id }
+            | Trame::NonGarde { id } => *id,
         }
     }
 
@@ -268,6 +273,7 @@ impl Trame {
             Trame::DemandeLignes { .. } => "rows request",
             Trame::Lignes { .. } => "rows",
             Trame::DemandeComplete { .. } => "full table request",
+            Trame::NonGarde { .. } => "not kept",
         }
     }
 
@@ -313,6 +319,7 @@ impl Trame {
                 ecrire_lignes(&mut c, lignes);
             }
             Trame::DemandeComplete { id } => entete(T_DEMANDE_COMPLETE, *id, &mut c),
+            Trame::NonGarde { id } => entete(T_NON_GARDE, *id, &mut c),
         }
         let mut out = Vec::with_capacity(8 + c.len());
         out.extend_from_slice(&MAGIC_CONTROLE.to_le_bytes());
@@ -372,6 +379,7 @@ impl Trame {
                 Trame::Lignes { id, lignes }
             }
             T_DEMANDE_COMPLETE => Trame::DemandeComplete { id },
+            T_NON_GARDE => Trame::NonGarde { id },
             _ => return None,
         };
         c.fini().then_some(trame)
@@ -622,13 +630,19 @@ pub fn masque_joueurs(texte: &str) -> u64 {
     texte.split(',').filter_map(|t| t.trim().parse::<u32>().ok()).filter(|&j| j < 64).fold(0, |m, j| m | 1 << j)
 }
 
-/// Suffixe de la version annoncée : `-s0` quand les détours ne sont pas en place, pour qu'aucune
-/// autre machine ne compte celle-ci comme équipée.
-pub fn suffixe(poses: bool) -> &'static str {
+/// Le protocole de ces trames. Annoncé dans le salon (`BGD_SYNCHRO_COMPACTE`, salon.lua), à part de
+/// la version : une machine n'est comptée comme équipée que si elle annonce le même. Un changement
+/// des trames ou des réparations compressées change ce numéro.
+pub const PROTOCOLE: u32 = 1;
+
+/// Le protocole annoncé : 0 quand les détours ne sont pas en place, et personne ne compte alors
+/// cette machine comme équipée. La version annoncée, elle, ne change pas : un exe où les sites ne
+/// sont pas trouvés garde les correctifs POL avec les autres.
+pub fn protocole(poses: bool) -> u32 {
     if poses {
-        ""
+        PROTOCOLE
     } else {
-        "-s0"
+        0
     }
 }
 
@@ -692,6 +706,7 @@ mod tests {
             Trame::DemandeLignes { id: 7, cles: vec![1, 2, 3] },
             Trame::Lignes { id: 7, lignes: vec![ligne(1, 9, &[]), ligne(4, 0, &[7])] },
             Trame::DemandeComplete { id: 0 },
+            Trame::NonGarde { id: 7 },
         ];
         for t in trames {
             let b = t.octets();
@@ -852,7 +867,7 @@ mod tests {
         assert_eq!(masque_joueurs("1,3, 5"), 0b10_1010);
         assert_eq!(masque_joueurs(""), 0);
         assert_eq!(masque_joueurs("x,64,-1,2"), 0b100);
-        assert_eq!(suffixe(true), "");
-        assert_eq!(suffixe(false), "-s0");
+        assert_eq!(protocole(true), PROTOCOLE);
+        assert_eq!(protocole(false), 0);
     }
 }
