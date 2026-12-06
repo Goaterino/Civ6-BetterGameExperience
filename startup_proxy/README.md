@@ -892,17 +892,18 @@ piste 2).
 - **Mesure** : `sync_notes` compte chaque archive ajoutée à la réparation, et lit la taille de son
   delta dans le sérialiseur du gestionnaire, juste après sa copie (`[vtable+0x10]`, l'appel que le
   jeu fait lui-même ; vérifié dans les quatre exe).
-- **Garde-fou** : au plus un rechargement par ce chemin tous les 10 tours. Un nouveau dépassement
-  pendant ces 10 tours, contrôle de la partie rechargée compris, ne recharge rien : c'est annoncé
-  une fois dans le chat, avec le tour de reprise. Si le chargement recréait lui-même l'écart, on ne
-  recharge donc pas en boucle. Un rechargement déjà en cours n'est ni compté ni gêné.
+- **Garde-fou** : au plus un rechargement par ce chemin tous les 10 tours. Deux nouveaux
+  dépassements de suite pendant ces 10 tours ne rechargent rien : c'est annoncé une fois dans le
+  chat, avec le tour de reprise. Le compte repart de zéro au chargement : le premier gros contrôle de
+  la partie rechargée n'est qu'un premier dépassement. Si le chargement recréait lui-même l'écart, on
+  ne recharge donc pas en boucle. Un rechargement déjà en cours n'est ni compté ni gêné.
 - **Chat** (`partie.lua`, `Civ6Proxy_ResyncVolume(tour)`, en anglais comme les autres messages
   `BGE -`) : après le rechargement, qui l'a causé, avec le nombre d'archives et les Ko
   (`LOC_BGD_CHAT_SYNC_RELOAD_VOLUME`) ; la pause (`LOC_BGD_CHAT_SYNC_RELOAD_PAUSE`).
 - **Réglages**, dans `rollover_proxy.cfg` seulement (pas d'onglet) : `resynchro_volume=on|off`,
   `resynchro_volume_ko`, `resynchro_volume_archives`, lus à chaque contrôle.
 - **Journal** : `resync volume: player N: A archive(s), K KB repaired at turn T: the host reloads
-  everyone only if the next check is as big`, puis `… the host reloads everyone`, puis
+  everyone only if the next check is also over the limit`, puis `… the host reloads everyone`, puis
   `… again … no automatic reload before turn T` ou `(paused)`.
 
 Essayé en partie : avec un seuil d'une archive, rechargement au deuxième contrôle de suite ; avec le seuil

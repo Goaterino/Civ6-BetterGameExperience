@@ -20,9 +20,10 @@
 //! remettent le compte à zéro.
 //!
 //! **Garde-fou** : au plus un rechargement de tout le monde par ce chemin tous les [`PERIODE`]
-//! tours. Un nouveau dépassement pendant la période (le contrôle de la partie rechargée compris) ne
-//! recharge rien : la période devient une pause, annoncée une fois dans le chat avec le tour de
-//! reprise. Si un chargement recréait lui-même la divergence, on ne rechargerait donc pas en boucle.
+//! tours. Deux nouveaux dépassements de suite pendant la période ne rechargent rien : la période
+//! devient une pause, annoncée une fois dans le chat avec le tour de reprise. Le compte repart de zéro
+//! au chargement : le premier gros contrôle de la partie rechargée n'est qu'un premier dépassement.
+//! Si un chargement recréait lui-même la divergence, on ne rechargerait donc pas en boucle.
 //! Un rechargement déjà en cours (un autre joueur, ou le chemin des objets d'un seul côté) n'est ni
 //! compté ni gêné. Le tour vient de `partie.lua` (`Civ6Proxy_ResyncVolume(tour)`) ; un tour plus
 //! petit que celui du dernier rechargement (autre partie, sauvegarde plus ancienne) remet la garde
@@ -39,7 +40,9 @@ pub const PERIODE: i32 = 10;
 
 /// Dépassements de suite d'un joueur avant de recharger tout le monde.
 pub const CONTROLES: u32 = 2;
-/// Tours entre deux dépassements qui se suivent (un joueur parti entre-temps repart de zéro).
+/// Tours entre deux dépassements qui se suivent. Un joueur parti entre-temps ne repart de zéro que
+/// si son retour vient plus de [`ECART`] tours après son dernier dépassement ; sinon le dépassement
+/// de son contrôle de retour est le deuxième de suite, et tout le monde recharge.
 pub const ECART: i32 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -173,12 +176,12 @@ pub fn apres_controle(joueur: i32, archives: u32, octets: u64) {
         return;
     }
     let ko = octets / 1024;
-    if suite < CONTROLES {
-        log(&format!("resync volume: player {joueur}: {archives} archive(s), {ko} KB repaired at turn {tour}: the host reloads everyone only if the next check is as big"));
-        return;
-    }
     if tour < 0 || !crate::reload_all::host_ready(&cfg) {
         log(&format!("resync volume: player {joueur}: {archives} archive(s), {ko} KB repaired; no reload of everyone (turn unknown or reload_all unavailable)"));
+        return;
+    }
+    if suite < CONTROLES {
+        log(&format!("resync volume: player {joueur}: {archives} archive(s), {ko} KB repaired at turn {tour}: the host reloads everyone only if the next check is also over the limit"));
         return;
     }
     // Un rechargement en cours, ou impossible maintenant : ni compté, ni gêné.
@@ -263,7 +266,8 @@ mod tests {
         assert_eq!(s.noter(1, 9, true), 3);
     }
 
-    /// Un joueur parti entre-temps, ou une sauvegarde plus ancienne : un premier dépassement.
+    /// Plus de [`ECART`] tours après le dernier dépassement (joueur parti longtemps), ou une sauvegarde
+    /// plus ancienne : un premier dépassement.
     #[test]
     fn depassements_eloignes() {
         let mut s = Suites::default();
@@ -278,7 +282,7 @@ mod tests {
         let mut g = Garde::default();
         assert_eq!(g.decider(55), Decision::Recharger);
         g.recharge(55);
-        // Le contrôle de la partie rechargée dépasse encore : pause annoncée une fois.
+        // La partie rechargée dépasse encore deux contrôles de suite : pause annoncée une fois.
         assert_eq!(g.decider(55), Decision::Pause { reprise: 65 });
         assert_eq!(g.decider(56), Decision::Silence);
         assert_eq!(g.decider(64), Decision::Silence);
