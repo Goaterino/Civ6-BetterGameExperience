@@ -18,7 +18,7 @@
 //! - même empreinte : la table du client est celle de l'hôte, plus les variables des lignes de
 //!   hachage 0. Elle est reconstruite dans le message en file et passée au gestionnaire d'origine,
 //!   qui répond comme toujours ;
-//! - empreinte différente : l'hôte demande au client une esquisse de ses paires (1, 2, 4, 8 puis 16
+//! - empreinte différente : l'hôte demande au client une esquisse de ses paires (4, 8 puis 16
 //!   blocs de 1152 octets), en retranche la sienne, en tire les clés qui diffèrent, demande ces
 //!   lignes, reconstruit la table, vérifie son empreinte et la passe au gestionnaire. Le message
 //!   attend dans la file (le parcours de la file passe un contrôle non traité et revient au suivant).
@@ -818,15 +818,16 @@ unsafe fn trame_hote(a: &Adresses, session: usize, joueur: i32, t: Trame) {
                             Some(Trame::DemandeLignes { id, cles })
                         }
                     }
-                    None if fin < regle::BLOCS_MAX => {
-                        let suivante = (2 * fin).min(regle::BLOCS_MAX);
-                        r.etape = Etape::Esquisse { hote, recues, fin: suivante };
-                        Some(Trame::DemandeEsquisse { id, debut: fin, fin: suivante })
-                    }
-                    None => {
-                        note = Some(format!("sketch not decoded in {fin} blocks"));
-                        Some(Trame::DemandeComplete { id })
-                    }
+                    None => match regle::blocs_suivants(fin) {
+                        Some(suivante) => {
+                            r.etape = Etape::Esquisse { hote, recues, fin: suivante };
+                            Some(Trame::DemandeEsquisse { id, debut: fin, fin: suivante })
+                        }
+                        None => {
+                            note = Some(format!("sketch not decoded in {fin} blocks"));
+                            Some(Trame::DemandeComplete { id })
+                        }
+                    },
                 }
             }
             (Etape::Lignes { hote, hote_seuls }, Trame::Lignes { lignes, .. }) => {
@@ -999,11 +1000,11 @@ unsafe extern "system-unwind" fn gestionnaire(mgr: usize, msg: usize) -> u8 {
                 journal(&format!("compact sync: player {joueur}, check {id:016x}: digest differs ({n} rows, host {}), sketch requested", hote.len()));
                 etat(|e| {
                     if let Some(r) = e.recues.get_mut(&local) {
-                        r.etape = Etape::Esquisse { hote: hote.to_vec(), recues: Vec::new(), fin: 1 };
+                        r.etape = Etape::Esquisse { hote: hote.to_vec(), recues: Vec::new(), fin: regle::BLOCS_PREMIERS };
                         r.depuis = Instant::now();
                     }
                 });
-                envoyer_trame(a, session, joueur, &Trame::DemandeEsquisse { id, debut: 0, fin: 1 });
+                envoyer_trame(a, session, joueur, &Trame::DemandeEsquisse { id, debut: 0, fin: regle::BLOCS_PREMIERS });
                 0
             }
         }

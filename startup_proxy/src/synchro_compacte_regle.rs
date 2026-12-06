@@ -425,12 +425,22 @@ pub fn decompresser_instantane(brut: usize, sha: &[u8; 32], comp: &[u8]) -> Opti
 //
 // Chaque élément (clé, hachage) est ajouté à la cellule 0, puis à des cellules de plus en plus
 // espacées : il est dans la cellule i avec la probabilité 2 / (i + 2). Un préfixe de n'importe
-// quelle longueur est donc une esquisse complète ; l'hôte en demande 1, 2, 4, 8 puis 16 blocs de
+// quelle longueur est donc une esquisse complète ; l'hôte en demande 4, 8 puis 16 blocs de
 // 48 cellules (1152 octets), retranche la sienne et épluche la différence. Les écarts sont tirés
 // en arithmétique entière, les mêmes sur toutes les machines.
 
 pub const CELLULES_PAR_BLOC: usize = 48;
 pub const BLOCS_MAX: u32 = 16;
+/// La première demande. Chaque demande de plus coûte un aller-retour avant que l'hôte puisse
+/// comparer, et le tour suivant attend ce client : 4 blocs (4,6 Ko, une centaine de différences)
+/// décodent la plupart des tours en un seul, et le pire cas en fait trois au lieu de cinq.
+pub const BLOCS_PREMIERS: u32 = 4;
+
+/// Le nombre de blocs à demander quand `fin` blocs ne se décodent pas : le double, jusqu'à
+/// [`BLOCS_MAX`] ; `None` au-delà.
+pub fn blocs_suivants(fin: u32) -> Option<u32> {
+    (fin < BLOCS_MAX).then(|| (2 * fin).min(BLOCS_MAX))
+}
 
 /// 24 octets : nombre d'éléments (client + 1, hôte − 1), et XOR de leurs hachages, de leurs clés
 /// et d'un contrôle de chaque élément.
@@ -788,6 +798,7 @@ mod tests {
         assert!(essai(0, 1).is_some_and(|(c, h)| c.is_empty() && h.is_empty()), "aucune différence");
         assert!(essai(200, 1).is_none(), "trop de différences pour un bloc");
         assert!(essai(200, 16).is_some(), "400 éléments en 16 blocs");
+        assert!(essai(50, BLOCS_PREMIERS as usize).is_some(), "100 éléments dès la première demande");
         // Même clé, autre hachage : un élément de chaque côté.
         let mut client = elements(100, 1);
         let hote = client.clone();
@@ -796,6 +807,18 @@ mod tests {
         soustraire(&mut d, &esquisse(&hote, 0, 48));
         let (c, h) = eplucher(d).unwrap();
         assert_eq!((c, h), (vec![client[10]], vec![hote[10]]));
+    }
+
+    #[test]
+    fn demandes_d_esquisse() {
+        // 4, 8 puis 16 blocs : trois demandes au plus, chacune après l'échec de la précédente.
+        let mut demandes = vec![BLOCS_PREMIERS];
+        while let Some(f) = blocs_suivants(*demandes.last().unwrap()) {
+            demandes.push(f);
+        }
+        assert_eq!(demandes, [4, 8, 16]);
+        assert_eq!(blocs_suivants(3), Some(6));
+        assert_eq!(blocs_suivants(12), Some(16));
     }
 
     #[test]

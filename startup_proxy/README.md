@@ -1046,7 +1046,7 @@ trames, esquisse, reconstruction) sont dans [synchro_compacte_regle](src/synchro
   tour ») :
   - même empreinte que ses propres paires : la table du client est reconstruite et passée au
     gestionnaire d'origine, qui répond comme toujours ;
-  - empreinte différente : l'hôte demande une esquisse (blocs de 1152 octets : 1, 2, 4, 8 puis 16),
+  - empreinte différente : l'hôte demande une esquisse (blocs de 1152 octets : 4, 8 puis 16),
     en tire les clés qui diffèrent, demande ces lignes seulement, reconstruit la table et vérifie
     son empreinte ;
   - tout échec (esquisse qui ne se décode pas, empreinte fausse, trame illisible, identifiant
