@@ -492,7 +492,7 @@
 			<Text>{1}: joined without BetterGameExperience (or with another version) while POL fixes are enabled. Their game will desync.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_ARRIVEE_POL_COUPES" Language="en_US">
-			<Text>{1}: joined without BetterGameExperience (or with another version) while POL fixes are enabled. POL fixes turn off for everyone: everyone reloads the host's game at the next turn end.</Text>
+			<Text>{1}: joined without BetterGameExperience while POL fixes are enabled. POL fixes turn off for everyone: everyone reloads the host's game at the next turn end.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_NFLM_ACTIF" Language="en_US">
 			<Text>No First/Last moves enabled.</Text>

@@ -29,18 +29,26 @@
 -- joining after a migration would find its token and all would run with POL off. It also writes its
 -- drop protection verdict: its level, the same token, its own drop protection state.
 -- Si les correctifs POL sont actifs et qu'un humain se met prêt sans s'être annoncé (sans le proxy
--- ou d'une autre version), sa partie se désynchroniserait à chaque tour. L'hôte coupe alors les
--- correctifs POL pour tous, au même point de la simulation sur chaque machine : il met le verdict à
--- 0 (et celui de la protection des départs, pour un humain sans annonce), le diffuse, et fait
--- recharger tout le monde au prochain contrôle de fin de tour (Civ6Proxy_CouperPol, coupure_pol.rs).
--- Chaque machine équipée coupe les siens à ce chargement (chargement.lua). Il le dit dans le chat.
--- Sans rechargement de tout le monde possible, il prévient seulement : sa partie va se désynchroniser.
+-- ou d'une autre version), sa partie se désynchroniserait à chaque tour. Pour un humain sans BGE,
+-- l'hôte coupe alors les correctifs POL pour tous, au même point de la simulation sur chaque
+-- machine : il met le verdict à 0, et celui de la protection des départs (une machine sans BGE ne
+-- l'a pas), le diffuse, et fait recharger tout le monde au prochain contrôle de fin de tour
+-- (Civ6Proxy_CouperPol, coupure_pol.rs). Chaque machine équipée coupe les siens à ce chargement
+-- (chargement.lua). Il le dit dans le chat. Sans rechargement de tout le monde possible, il prévient
+-- seulement : sa partie va se désynchroniser.
+-- Pas de coupure tant qu'un humain connecté annonce une autre version de BGE : le rechargement de
+-- tout le monde de la 0.15.0 peut oublier la vérification de la partie chargée, que l'hôte
+-- attendrait alors jusqu'au départ de ce joueur. L'hôte prévient seulement, comme avant.
 -- Un joueur qui revient sans BGE garde dans son emplacement l'annonce d'avant son départ, sous sa
--- propre identité. Avec BGE, il en tire une nouvelle en ouvrant le salon, avant de demander la
--- partie : une annonce encore identique à celle du départ quand il demande la partie ne compte pas.
+-- propre identité. Avec BGE, il en tire une nouvelle en ouvrant le salon, avant d'être prêt : une
+-- annonce encore identique à celle du départ quand il demande la partie de l'hôte ne compte pas.
+-- Cette demande (MultiplayerSnapshotRequested) est celle d'une copie après une désynchronisation :
+-- l'hôte ne reçoit pas cet événement pour la copie d'une arrivée.
+-- Dans l'emplacement d'un joueur parti, « prêt » ne compte pas : il peut être resté de ce joueur, et
+-- un joueur équipé qui prend sa place n'a peut-être pas encore annoncé. Seule cette demande compte.
 -- Chaque machine note le jeton personnel d'un joueur qui part ; l'hôte le garde aussi dans sa
 -- configuration ("BGD_PARTIS" : "id=jeton,id=jeton"), qui passe les chargements et parvient aux
--- joueurs arrivés après le départ. Il l'en retire quand ce joueur s'annonce de nouveau.
+-- joueurs arrivés après le départ. Il l'en retire quand ce joueur, ou un autre à sa place, s'annonce.
 --   Civ6Proxy_ReloadAllReady() -> 1 if this machine, as host, can reload everyone
 --   Civ6Proxy_CouperPol()      -> 1 if the host reloads everyone at the next turn-end check to turn
 --                                 the POL fixes off, 0 if it cannot
@@ -166,7 +174,9 @@ local function BGD_PartieRelais()
 	end
 	local jetons = {};
 	for j in string.gmatch(liste, "[^,]+") do jetons[j] = true; end
-	local ajoutes, sans, sansAnnonce, departsChange = {}, {}, false, false;
+	-- sansBGE : un humain signalé ici est sans BGE ; autreVersion : un humain connecté annonce une
+	-- autre version de BGE dans cette partie.
+	local ajoutes, sans, sansBGE, autreVersion, departsChange = {}, {}, false, false, false;
 	local pings = GameConfiguration.GetValue("BGD_TEAM_PINGS");
 	local occurrences = BGD_PartieOccurrences();
 	for _, id in ipairs(GameConfiguration.GetMultiplayerPlayerIDs()) do
@@ -174,9 +184,11 @@ local function BGD_PartieRelais()
 		if id ~= localID and pc ~= nil and (pc:IsHuman() or ((pings == true or pings == 1) and pc:GetSlotStatus() == SlotStatus.SS_OBSERVER)) and Network.IsPlayerConnected(id) then
 			local v, jh, perso = BGD_PartieAnnonceDe(pc, occurrences);
 			local parti = BGD_PartieDepart(id);
-			if parti ~= nil and perso ~= parti then
-				-- Annoncé de nouveau (ou un autre joueur) : plus noté parti.
+			if parti ~= nil and perso ~= nil and perso ~= parti then
+				-- Annoncé de nouveau, ou un autre joueur qui s'est annoncé à sa place : plus noté parti.
+				-- Sans annonce de l'occupant (un autre joueur pas encore annoncé), il le reste.
 				BGD_PARTIE.partis[id], BGD_PARTIE.demandes[id] = nil, nil;
+				parti = nil;
 				local liste = BGD_PartieListeDeparts(cfg, id, nil);
 				if liste ~= nil then
 					cfg:SetValue("BGD_PARTIS", liste);
@@ -189,19 +201,29 @@ local function BGD_PartieRelais()
 				jetons[perso] = true;
 				table.insert(ajoutes, perso);
 			end
+			if v ~= nil and jh == jeton and v ~= version then
+				autreVersion = true;
+			end
 			if v == version and jh == jeton then
 				BGD_PARTIE.avertis[id] = nil;
-			elseif actif == "1" and (pc:GetReady() or BGD_PARTIE.demandes[id]) and not BGD_PARTIE.avertis[id] then
+			elseif actif == "1" and ((pc:GetReady() and parti == nil) or BGD_PARTIE.demandes[id]) and not BGD_PARTIE.avertis[id] then
 				-- Prêt sans annonce : un joueur équipé s'annonce en ouvrant le salon, avant d'être prêt.
+				-- Dans l'emplacement d'un joueur parti, seule la demande de la partie compte (en-tête).
 				BGD_PARTIE.avertis[id] = true;
 				table.insert(sans, Locale.Lookup(pc:GetPlayerName()));
-				sansAnnonce = sansAnnonce or v == nil;
+				-- Aucune annonce de cette partie : sans BGE actif (une machine équipée et active s'annonce
+				-- avant d'être prête, quelle que soit sa version).
+				sansBGE = sansBGE or v == nil or jh ~= jeton;
 			end
 		end
 	end
-	-- Coupure des correctifs POL pour tous, si l'hôte peut faire recharger tout le monde.
-	local couper = #sans > 0 and Civ6Proxy_CouperPol ~= nil and Civ6Proxy_ReloadAllReady ~= nil
+	-- Coupure des correctifs POL pour tous, pour un humain sans BGE, si l'hôte peut faire recharger
+	-- tout le monde et qu'aucun humain connecté n'a une autre version de BGE (en-tête).
+	local couper = sansBGE and not autreVersion and Civ6Proxy_CouperPol ~= nil and Civ6Proxy_ReloadAllReady ~= nil
 		and Civ6Proxy_ReloadAllReady() == 1 and Civ6Proxy_PolActifs() == 1;
+	if sansBGE and autreVersion then
+		BGD_PartieJournal("POL left on: a connected player has another version of BGE, whose reload of everyone may not keep its check");
+	end
 	if departsChange and not (#ajoutes > 0 or repris or couper) then
 		Network.BroadcastPlayerInfo();
 		BGD_PartieJournal("players left: " .. tostring(cfg:GetValue("BGD_PARTIS")));
@@ -210,8 +232,8 @@ local function BGD_PartieRelais()
 		local nouveau = version .. "@" .. jeton .. ":" .. (couper and "0" or actif) .. ":" .. liste
 			.. ((liste ~= "" and #ajoutes > 0) and "," or "") .. table.concat(ajoutes, ",");
 		cfg:SetValue("BGD_VERDICT", nouveau);
-		if couper and sansAnnonce then
-			-- Sans annonce, sa machine n'a pas non plus la protection des départs.
+		if couper then
+			-- La machine sans BGE n'a pas non plus la protection des départs.
 			local niveau, dJeton, dActif = string.match(tostring((cfg:GetValue("BGD_VERDICT_DEPARTS"))), "^(%d+)@([^@#:]*):([01])$");
 			if niveau ~= nil and dActif == "1" then
 				cfg:SetValue("BGD_VERDICT_DEPARTS", niveau .. "@" .. dJeton .. ":0");

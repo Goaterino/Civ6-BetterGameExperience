@@ -492,7 +492,7 @@
 			<Text>{1}: se ha unido sin BetterGameExperience (o con otra versión) mientras las correcciones POL están activas. Su partida se va a desincronizar.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_ARRIVEE_POL_COUPES" Language="es_ES">
-			<Text>{1}: se ha unido sin BetterGameExperience (o con otra versión) mientras las correcciones POL están activas. Las correcciones POL se desactivan para todos: todos recargan la partida del anfitrión al final del próximo turno.</Text>
+			<Text>{1}: se ha unido sin BetterGameExperience mientras las correcciones POL están activas. Las correcciones POL se desactivan para todos: todos recargan la partida del anfitrión al final del próximo turno.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_NFLM_ACTIF" Language="es_ES">
 			<Text>No First/Last moves activo.</Text>

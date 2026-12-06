@@ -492,7 +492,7 @@
 			<Text>{1}: POL 修正が有効なのに、BetterGameExperience なし (または別のバージョン) で参加しました。このプレイヤーのゲームは同期がずれます。</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_ARRIVEE_POL_COUPES" Language="ja_JP">
-			<Text>{1}: POL 修正が有効なのに、BetterGameExperience なし (または別のバージョン) で参加しました。全員の POL 修正を無効にします。次のターン終了時に全員がホストのゲームを再読み込みします。</Text>
+			<Text>{1}: POL 修正が有効なのに、BetterGameExperience なしで参加しました。全員の POL 修正を無効にします。次のターン終了時に全員がホストのゲームを再読み込みします。</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_NFLM_ACTIF" Language="ja_JP">
 			<Text>No First/Last moves 有効。</Text>

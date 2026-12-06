@@ -492,7 +492,7 @@
 			<Text>{1}: ohne BetterGameExperience (oder mit einer anderen Version) beigetreten, während POL-Korrekturen aktiv sind. Die Partie dieses Spielers wird desynchronisiert.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_ARRIVEE_POL_COUPES" Language="de_DE">
-			<Text>{1}: ohne BetterGameExperience (oder mit einer anderen Version) beigetreten, während POL-Korrekturen aktiv sind. Die POL-Korrekturen werden für alle abgeschaltet: Alle laden am nächsten Rundenende das Spiel des Hosts neu.</Text>
+			<Text>{1}: ohne BetterGameExperience beigetreten, während POL-Korrekturen aktiv sind. Die POL-Korrekturen werden für alle abgeschaltet: Alle laden am nächsten Rundenende das Spiel des Hosts neu.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_NFLM_ACTIF" Language="de_DE">
 			<Text>No First/Last moves aktiv.</Text>

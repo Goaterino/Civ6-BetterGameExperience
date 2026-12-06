@@ -232,8 +232,9 @@ mod tests {
             "Civ6Proxy_RelinkState", "Civ6Proxy_RelayForgetPair", "Civ6Proxy_ExeInconnu", "Civ6Proxy_RemapOublier",
             "Civ6Proxy_DoubleLoadRefused", "Civ6Proxy_GardeWipes", "Civ6Proxy_LaunchGuarded",
             "Civ6Proxy_ResyncVolume",
-            // Coupure des correctifs POL quand un joueur sans BGE rejoint (coupure_pol.rs) : elle passe par
-            // un rechargement de tout le monde, que le Mac ne fait pas encore. Hôte, il prévient seulement.
+            // Coupure des correctifs POL quand un joueur sans BGE rejoint (coupure_pol.rs) : l'hôte lance
+            // ce rechargement de tout le monde depuis un contrôle de fin de tour que note `sync_notes`,
+            // absent sous macOS (macos_reload.rs). Hôte, le Mac prévient seulement.
             "Civ6Proxy_CouperPol",
             // Niveau des départs : le Mac n'en annonce pas, sa protection des départs reste celle de
             // POL (drop_slot_mac.rs, absent_reactivation_mac.rs). Un salon avec un Mac la voit donc

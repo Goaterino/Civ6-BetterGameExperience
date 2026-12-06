@@ -695,8 +695,8 @@ do
 	check(LastChat(l):find("Their game will desync.", 1, true) ~= nil, "14c: warning: " .. LastChat(l));
 end
 
--- 14d. A player of another version of BGE gets ready: POL off; its drop protection level may be the
--- same, the drop verdict is left as it is.
+-- 14d. A player of another version of BGE gets ready: warned as before, nothing turned off. A reload
+-- of everyone could make the host wait for that player's check (0.15.0 may drop it).
 do
 	local joueurs = { { nom = "Hôte", version = "0.2.0" }, { nom = "Bob", version = "0.2.0" },
 		{ nom = "Léo", version = "0.1.0", absent = true } };
@@ -711,8 +711,74 @@ do
 	leo.luaEvents.JoiningRoom_ShowStagingRoom.Fire();
 	joueurs[3].pret = true;
 	l.machines[0].events.PlayerInfoChanged.Fire(2);
-	check(l.actif() == "0" and n.coupures == 1, "14d: other version: POL verdict off (" .. tostring(l.verdict()) .. ")");
+	check(l.actif() == "1" and n.coupures == 0, "14d: other version: verdict left on, no reload asked (" .. tostring(l.verdict()) .. ")");
 	check(l.machines[0].values[0].BGD_VERDICT_DEPARTS:match(":([01])$") == "1", "14d: drop verdict left on");
+	check(LastChat(l):find("Léo: joined without BetterGameExperience (or with another version)", 1, true) ~= nil
+		and LastChat(l):find("Their game will desync.", 1, true) ~= nil, "14d: warning: " .. LastChat(l));
+	check(l.verdict():find(leo.values[2].BGD_VERSION:match("#(.*)$"), 1, true) ~= nil, "14d: its token relayed");
+end
+
+-- 14g. A player without BGE gets ready while a player of another version of BGE is connected: no
+-- reload of everyone either, only the warning.
+do
+	local joueurs = { { nom = "Hôte", version = "0.2.0" }, { nom = "Bob", version = "0.2.0" },
+		{ nom = "Léo", version = "0.1.0", absent = true }, { nom = "Max", proxy = false, absent = true } };
+	local l = NewLobby(joueurs);
+	l.open();
+	l.countdown();
+	Lancer(l);
+	local n = Recharge(l);
+	local hote, leo = l.machines[0], l.machines[2];
+	joueurs[3].absent = false;
+	leo.cache = false;
+	leo.luaEvents.JoiningRoom_ShowStagingRoom.Fire();
+	joueurs[3].pret = true;
+	hote.events.PlayerInfoChanged.Fire(2);
+	joueurs[4].absent, joueurs[4].pret = false, true;
+	hote.events.PlayerInfoChanged.Fire(3);
+	check(l.actif() == "1" and n.coupures == 0, "14g: verdict left on, no reload asked (" .. tostring(l.verdict()) .. ")");
+	check(hote.values[0].BGD_VERDICT_DEPARTS:match(":([01])$") == "1", "14g: drop verdict left on");
+	check(LastChat(l):find("Max: joined without", 1, true) ~= nil and LastChat(l):find("Their game will desync.", 1, true) ~= nil,
+		"14g: warning: " .. LastChat(l));
+	check(hote.log:find("POL left on: a connected player has another version of BGE", 1, true) ~= nil, "14g: logged");
+end
+
+-- 14h. A player takes the seat of a player who left. The seat still holds the announcement of the
+-- one who left and may still say "ready": nothing until the newcomer announces itself (with BGE)
+-- or asks for the host's game (without BGE).
+do
+	for _, avecBGE in ipairs({ true, false }) do
+		local joueurs = { { nom = "Hôte" }, { nom = "Bob" }, { nom = "Zoé" } };
+		local l = NewLobby(joueurs, { valeurs = {
+			[0] = { NETWORK_NAME = "Hote@76561198000000100" }, [1] = { NETWORK_NAME = "Bob@76561198000000111" },
+			[2] = { NETWORK_NAME = "Zoe@76561198000000222" } } });
+		l.open();
+		l.countdown();
+		Lancer(l);
+		local n = Recharge(l);
+		local hote, seat = l.machines[0], l.machines[1];
+		joueurs[2].absent = true;
+		hote.events.MultiplayerPrePlayerDisconnected.Fire(1);
+		-- Carl arrives in Bob's seat; the seat's "ready" is still Bob's.
+		joueurs[2].nom, joueurs[2].absent, joueurs[2].pret = "Carl", false, true;
+		for _, m in pairs(l.machines) do m.values[1].NETWORK_NAME = "Carl@76561198000000333"; end
+		hote.events.MultiplayerPlayerConnected.Fire(1);
+		hote.events.PlayerInfoChanged.Fire(1);
+		check(n.coupures == 0 and l.actif() == "1" and #l.chat == 1, "14h: in Bob's seat, before announcing: nothing ("
+			.. tostring(l.verdict()) .. ", " .. LastChat(l) .. ")");
+		if avecBGE then
+			seat.cache = false;
+			seat.luaEvents.JoiningRoom_ShowStagingRoom.Fire();
+			check(n.coupures == 0 and l.actif() == "1", "14h: Carl with BGE: verdict on (" .. tostring(l.verdict()) .. ")");
+			check(l.verdict():find("~76561198000000333", 1, true) ~= nil, "14h: Carl's token relayed");
+			check(hote.values[0].BGD_PARTIS == nil or hote.values[0].BGD_PARTIS == "", "14h: Bob no longer noted gone ("
+				.. tostring(hote.values[0].BGD_PARTIS) .. ")");
+		else
+			hote.events.MultiplayerSnapshotRequested.Fire(1);
+			check(n.coupures == 1 and l.actif() == "0", "14h: Carl without BGE asks for the game: verdict off (" .. tostring(l.verdict()) .. ")");
+			check(LastChat(l):find("Carl: joined without BetterGameExperience while", 1, true) ~= nil, "14h: message: " .. LastChat(l));
+		end
+	end
 end
 
 -- 14e. A player with BGE leaves and comes back. Its seat keeps its announcement of before: with BGE
@@ -757,6 +823,20 @@ do
 	bob.values[0].BGD_VERDICT = l.verdict():gsub("@[^:]*:1:", "@autre:0:");
 	ChargerPartie(l, bob);
 	check(bob.pol == true, "14f: verdict off of another game: on");
+end
+
+-- 14i. Load screen: POL on and a drop verdict off of this game (a lobby where someone lacked the drop
+-- level). The drop protection stays on with POL: its state is left alone, and nothing says "off".
+do
+	local l = NewLobby({ { nom = "Hôte" }, { nom = "Bob" } });
+	l.open();
+	l.countdown();
+	local bob = l.machines[1];
+	bob.values[0].BGD_VERDICT_DEPARTS = bob.values[0].BGD_VERDICT_DEPARTS:gsub(":1$", ":0");
+	local avant = bob.departs;
+	ChargerPartie(l, bob);
+	check(bob.pol == true and bob.departs == avant, "14i: POL on, drop state left as it was");
+	check((bob.log or ""):find("load: drop protection off", 1, true) == nil, "14i: no drop protection off line");
 end
 
 -- 15. Correctifs POL coupés pour la partie : l'arrivée d'un joueur sans proxy ne change rien.

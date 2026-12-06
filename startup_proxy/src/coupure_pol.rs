@@ -1,13 +1,19 @@
-//! Hôte seulement : un humain sans BGE, ou d'une autre version, rejoint une partie en cours dont les
-//! correctifs POL sont actifs. Sa machine calcule sans eux : sa partie se désynchroniserait à chaque
-//! tour. Les couper pour tous demande de le faire au même point de la simulation sur chaque machine :
-//! ce point est un rechargement de tout le monde (`reload_all`).
+//! Hôte seulement : un humain sans BGE rejoint une partie en cours dont les correctifs POL sont
+//! actifs. Sa machine calcule sans eux : sa partie se désynchroniserait à chaque tour. Les couper pour
+//! tous demande de le faire au même point de la simulation sur chaque machine : ce point est un
+//! rechargement de tout le monde (`reload_all`).
 //!
-//! `partie.lua` met le verdict de la partie à 0 (et celui de la protection des départs pour un humain
-//! sans annonce), le diffuse, puis appelle `Civ6Proxy_CouperPol()`. L'hôte fait recharger tout le
-//! monde au prochain contrôle de fin de tour qu'il traite (`sync_notes`). Chaque machine équipée relit
-//! le verdict à l'écran de chargement (`chargement.lua`) et coupe ses correctifs POL avant que la
-//! partie soit lue : toutes repartent de la même copie, sans eux, comme le nouveau venu.
+//! `partie.lua` met le verdict de la partie à 0, et celui de la protection des départs, le diffuse,
+//! puis appelle `Civ6Proxy_CouperPol()`. L'hôte fait recharger tout le monde au prochain contrôle de
+//! fin de tour qu'il traite (`sync_notes`). Chaque machine de cette version relit les verdicts à
+//! l'écran de chargement (`chargement.lua`) et coupe ses correctifs POL et sa protection des départs
+//! avant que la partie soit lue : toutes repartent de la même copie, sans eux, comme le nouveau venu.
+//!
+//! Pas pour un joueur d'une autre version de BGE, ni tant qu'un tel joueur est connecté : le
+//! rechargement de tout le monde de la 0.15.0 peut oublier la vérification de la partie chargée (la
+//! fin de la manche de synchro due à la réception de la copie efface la demande de la garder), et
+//! l'hôte l'attendrait jusqu'au départ de ce joueur. Ce chemin n'envoie pas `.bgd_reload`, qui la lui
+//! ferait garder. `partie.lua` prévient seulement, comme avant.
 //!
 //! Le rechargement qui coupe est le premier de tout le monde lancé après la décision, quel que soit
 //! son chemin (objets d'un seul côté, volume, ou celui-ci). Tant qu'il ne peut pas partir (hors du
