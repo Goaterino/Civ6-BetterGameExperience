@@ -183,6 +183,13 @@ pub fn closed_by(old: Generation, new: Generation) -> String {
     why.join(", ")
 }
 
+/// Inscriptions et désinscriptions d'archives comptées depuis le lancement, quand les relais de la
+/// table du gestionnaire sont en place : `index_synchro` reconstruit l'index des archives de l'hôte
+/// dès que ce nombre change.
+pub fn inscriptions() -> Option<u64> {
+    POSE.load(Ordering::SeqCst).then(|| ARCHIVES.load(Ordering::SeqCst))
+}
+
 impl Cache {
     /// Passe à la génération `now` : vide le cache, et rend le bilan de la précédente si elle a
     /// servi.
