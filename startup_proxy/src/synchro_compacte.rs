@@ -31,7 +31,8 @@
 //!   garde plus, ou une demande sans identifiant (trame illisible, empreinte inconnue de l'hôte), le
 //!   client renvoie sa dernière table : celle d'un contrôle plus récent, que l'hôte peut alors comparer
 //!   deux fois. C'est rare ; si cet état diffère, `reparation_synchro` peut y voir deux écarts de
-//!   suite et envoyer sans besoin l'archive entière (`fulldelta`).
+//!   suite et envoyer sans besoin l'archive entière (`fulldelta`). `resynchro_volume` ne le compte
+//!   qu'une fois (voir [`Comparees`]).
 //!
 //! **Jamais d'attente sans fin.** Un client à qui l'hôte demande l'esquisse ou les lignes d'un
 //! contrôle qu'il ne garde plus le dit (`NonGarde`) : l'hôte abandonne l'échange. Une réponse qui
@@ -268,6 +269,9 @@ thread_local! {
     static CIBLE: Cell<i32> = const { Cell::new(-1) };
     /// Profondeur des parcours de la file en cours sur ce thread (le minuteur n'en lance pas dedans).
     static PARCOURS: Cell<u32> = const { Cell::new(0) };
+    /// Pendant l'appel d'origine : la table comparée est celle que l'hôte a comparée en dernier pour ce
+    /// joueur (voir [`table_deja_comparee`]).
+    static REPETEE: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Une table de contrôle envoyée en empreinte (client).
@@ -321,6 +325,35 @@ struct Etat {
     rejetes: HashSet<usize>,
     /// Paires de l'hôte, pour une génération de `cache_synchro`.
     paires: Option<(crate::cache_synchro::Generation, std::sync::Arc<Vec<(u64, u32)>>)>,
+    /// Empreinte de la dernière table comparée, par joueur (hôte).
+    comparees: Comparees,
+}
+
+/// Empreinte de la dernière table que le gestionnaire de l'hôte a traitée, par joueur. Un repli de ce
+/// module (le client renvoie sa dernière table pour un contrôle qu'il ne garde plus, ou pour une
+/// demande sans identifiant) peut faire comparer deux fois le même état : la seconde fois, une
+/// réparation au-dessus des seuils de `resynchro_volume` compterait comme un second dépassement de
+/// suite, et tout le monde rechargerait sans attendre le contrôle suivant. Une table du même état est
+/// reconnue à son empreinte, celle que le client calcule pour l'envoyer.
+#[derive(Default)]
+struct Comparees(HashMap<i32, [u8; 32]>);
+
+impl Comparees {
+    /// La table d'empreinte `e` est celle que l'hôte a comparée en dernier pour `joueur`.
+    fn deja(&self, joueur: i32, e: &[u8; 32]) -> bool {
+        self.0.get(&joueur) == Some(e)
+    }
+
+    /// Le gestionnaire a traité une table de `joueur` (un contrôle laissé en file ne compte pas).
+    fn noter(&mut self, joueur: i32, e: [u8; 32]) {
+        self.0.insert(joueur, e);
+    }
+}
+
+/// Pour `sync_notes`, pendant la comparaison d'un contrôle par l'hôte : la table est la même que la
+/// dernière comparée pour ce joueur, et `resynchro_volume` ne doit pas la compter une seconde fois.
+pub fn table_deja_comparee() -> bool {
+    REPETEE.with(|r| r.get())
 }
 
 static ETAT: Mutex<Option<Etat>> = Mutex::new(None);
@@ -549,6 +582,20 @@ unsafe fn remplir(a: &Adresses, table: usize, lignes: &[Ligne]) -> bool {
     let lire_table: Fn2 = std::mem::transmute(a.lire_table);
     lire_table(f.adresse(), table);
     f.lu_en_entier()
+}
+
+/// Empreinte de la table entière d'un message (format du jeu), calculée comme le client la calcule
+/// pour l'envoyer.
+unsafe fn empreinte_table(a: &Adresses, msg: usize) -> Option<[u8; 32]> {
+    let ecrire_table: Fn2 = std::mem::transmute(a.ecrire_table);
+    let mut capture = Flux::ecrivain();
+    ecrire_table(capture.adresse(), msg + C_TABLE);
+    if capture.echec {
+        return None;
+    }
+    let Genre::Ecrivain(brut) = std::mem::replace(&mut capture.genre, Genre::Ecrivain(Vec::new())) else { return None };
+    let lignes = regle::lire_table(&brut)?;
+    Some(regle::empreinte(&regle::paires(&lignes)))
 }
 
 /// Paires (clé, hachage) des archives inscrites chez l'hôte, triées par clé. Gardées tant que la
@@ -993,14 +1040,27 @@ unsafe extern "system-unwind" fn gestionnaire(mgr: usize, msg: usize) -> u8 {
 unsafe fn comparer(mgr: usize, msg: usize) -> u8 {
     let suite: Gestionnaire = std::mem::transmute(SUITE_GESTIONNAIRE.load(Ordering::Relaxed));
     let joueur = if msg == 0 { -1 } else { rd::<i32>(msg + C_JOUEUR) };
-    let appel = |mgr: usize, msg: usize| -> u8 {
+    // `empreinte` : celle de la table passée à la comparaison, quand on la connaît.
+    let appel = |mgr: usize, msg: usize, empreinte: Option<[u8; 32]>| -> u8 {
+        let deja = empreinte.is_some_and(|x| etat(|e| e.comparees.deja(joueur, &x)));
         let avant = CIBLE.with(|c| c.replace(joueur));
+        let avant_repetee = REPETEE.with(|c| c.replace(deja));
         let r = suite(mgr, msg);
+        REPETEE.with(|c| c.set(avant_repetee));
         CIBLE.with(|c| c.set(avant));
+        if let (Some(x), true) = (empreinte, r != 0) {
+            etat(|e| e.comparees.noter(joueur, x));
+        }
         r
     };
     let (Some(a), Some(local)) = (adr(), if msg == 0 { None } else { temoin(msg) }) else {
-        return appel(mgr, msg);
+        // Une table entière. D'un joueur de la liste, ce peut être la réponse à une demande de table
+        // de ce module : son empreinte dit si c'est l'état déjà comparé.
+        let empreinte = match adr() {
+            Some(a) if msg != 0 && rd::<u8>(msg + C_TEST) == 0 && equipe(joueur) => empreinte_table(a, msg),
+            _ => None,
+        };
+        return appel(mgr, msg, empreinte);
     };
     let Some(session) = session(a) else { return 0 };
     if !est_hote(session) {
@@ -1020,7 +1080,7 @@ unsafe fn comparer(mgr: usize, msg: usize) -> u8 {
         Attendre,
         Retirer,
         Comparer,
-        Passer(u64, Vec<Ligne>),
+        Passer(u64, [u8; 32], Vec<Ligne>),
         Delai(u64),
     }
     enum Quoi {
@@ -1047,7 +1107,7 @@ unsafe fn comparer(mgr: usize, msg: usize) -> u8 {
             Quoi::Attendre => Suite::Attendre,
             Quoi::Comparer => Suite::Comparer,
             Quoi::Passer => match e.recues.remove(&local) {
-                Some(Recue { id, etape: Etape::Prete(lignes), .. }) => Suite::Passer(id, lignes),
+                Some(Recue { id, empreinte, etape: Etape::Prete(lignes), .. }) => Suite::Passer(id, empreinte, lignes),
                 _ => Suite::Retirer,
             },
             Quoi::Retirer => {
@@ -1070,10 +1130,10 @@ unsafe fn comparer(mgr: usize, msg: usize) -> u8 {
             envoyer_trame(a, session, joueur, &Trame::DemandeComplete { id });
             1
         }
-        Suite::Passer(id, lignes) => {
+        Suite::Passer(id, empreinte, lignes) => {
             if remplir(a, msg + C_TABLE, &lignes) {
                 journal(&format!("compact sync: player {joueur}: rebuilt table handed to the game's comparison ({} rows)", lignes.len()));
-                appel(mgr, msg)
+                appel(mgr, msg, Some(empreinte))
             } else {
                 // La lecture du jeu vide la table d'abord : une table partielle ferait croire à
                 // l'hôte que des archives manquent chez le client. Comme pour la même empreinte.
@@ -1092,9 +1152,9 @@ unsafe fn comparer(mgr: usize, msg: usize) -> u8 {
             let egale = etat(|e| {
                 let r = e.recues.get(&local)?;
                 let meme = r.lignes as usize == hote.len() && regle::empreinte(&hote) == r.empreinte;
-                Some((meme, r.id, r.lignes))
+                Some((meme, r.id, r.lignes, r.empreinte))
             });
-            let Some((meme, id, n)) = egale else { return 0 };
+            let Some((meme, id, n, empreinte)) = egale else { return 0 };
             if meme {
                 let lignes = etat(|e| e.recues.remove(&local)).and_then(|r| regle::reconstruire(&hote, &[], &[], &r.nulles, r.lignes, &r.empreinte));
                 match lignes {
@@ -1102,7 +1162,7 @@ unsafe fn comparer(mgr: usize, msg: usize) -> u8 {
                         if souvent(&N_EGALES) {
                             journal(&format!("compact sync: player {joueur}, check {id:016x}: same digest ({n} rows), table rebuilt"));
                         }
-                        appel(mgr, msg)
+                        appel(mgr, msg, Some(empreinte))
                     }
                     _ => {
                         journal(&format!("compact sync: player {joueur}, check {id:016x}: same digest but table not rebuilt, full table requested"));
@@ -1518,6 +1578,21 @@ mod tests {
         ("CivilizationVI_DX12.exe", 0x1_4104_ead0, 0x1_4105_0d70, 0x1_407f_65e0, 0x1_407f_9cd0),
         ("CivilizationVI.exe", 0x1_4103_f590, 0x1_4104_1830, 0x1_407f_53d0, 0x1_407f_8ac0),
     ];
+
+    /// Le même état comparé deux fois pour un joueur est reconnu ; un autre état ou un autre joueur non.
+    #[test]
+    fn table_deja_comparee_par_joueur() {
+        let mut c = Comparees::default();
+        let (a, b) = ([1u8; 32], [2u8; 32]);
+        assert!(!c.deja(3, &a));
+        c.noter(3, a);
+        assert!(c.deja(3, &a));
+        assert!(!c.deja(3, &b));
+        assert!(!c.deja(4, &a));
+        c.noter(3, b);
+        assert!(!c.deja(3, &a));
+        assert!(c.deja(3, &b));
+    }
 
     #[test]
     fn appels_des_motifs() {

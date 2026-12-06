@@ -1055,7 +1055,10 @@ règles indépendantes de l'exe (SHA-256, trames, esquisse, reconstruction) sont
     sort de la file et l'hôte demande la table entière, au format d'origine. Pour un contrôle qu'il
     ne garde plus, ou une demande sans identifiant, le client renvoie sa dernière table, celle d'un
     contrôle plus récent : rare, mais l'hôte peut alors comparer deux fois le même état, et
-    `reparation_synchro` y voir deux écarts de suite.
+    `reparation_synchro` y voir deux écarts de suite. `resynchro_volume`, lui, ne le compte qu'une
+    fois : l'hôte garde l'empreinte de la dernière table comparée de chaque joueur, et `sync_notes`
+    ne lui passe pas une table qui a la même (sinon une grosse réparation y serait deux dépassements
+    de suite, et tout le monde rechargerait sans attendre le contrôle suivant).
 - **La file.** Pendant l'échange, le contrôle attend dans la file du gestionnaire. Le jeu ne la
   reparcourt qu'à l'arrivée d'un contrôle : quand la table est prête, ou l'échange abandonné, ce
   module reprend lui-même le parcours, depuis le traitement de la réponse.
