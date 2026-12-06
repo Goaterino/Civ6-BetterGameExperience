@@ -33,6 +33,11 @@
 //! - **Une seule voie de sortie** : le gestionnaire de l'hôte n'a qu'un appelant (la boucle), la
 //!   recopie qu'un seul (la même boucle). Seule la destruction du gestionnaire, à la fermeture du
 //!   jeu, retire autrement des entrées.
+//! - **Le fil du départ** : quitter la partie par le menu (retour au menu principal) appelle la
+//!   fonction de départ sur le fil qui parcourt la file. `Network.LeaveGame`, appelé depuis le Lua de
+//!   l'interface en partie, l'appelle sur un autre fil : le jeu ne le fait que depuis le menu
+//!   principal, mais un mod peut le faire. Le relevé lit alors la file pendant que la boucle peut la
+//!   parcourir. Au pire, une empreinte mal lue : ce contrôle est comparé, comme sans ce module.
 //!
 //! Sites, sans table d'adresses, vérifiés à l'installation et par les tests sur les exe :
 //! - le départ de la partie : la fonction qui écrit « Network manager leaving game. » dans le
