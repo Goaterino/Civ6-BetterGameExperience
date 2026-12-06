@@ -20,7 +20,9 @@
 //! dans la file : les champs de l'en-tête du message (joueur, contrôle de test…) que la boucle
 //! recopie quand elle décale la file, et le nombre d'archives. Quand un contrôle relevé arrive
 //! ensuite au gestionnaire, il rend « traité » sans le comparer : la boucle le retire et le détruit
-//! comme un contrôle traité. Chaque empreinte relevée ne sert qu'une fois.
+//! comme un contrôle traité. Chaque empreinte relevée ne sert qu'une fois, et le premier contrôle
+//! qui n'est pas relevé vide la liste : les contrôles relevés sont en tête de file et sont tous
+//! passés avant lui.
 //!
 //! - **Pas l'adresse des données** : quand une entrée est retirée, la boucle recopie les suivantes
 //!   une case plus bas (`1407f0f40`) ; chaque case garde son propre stockage. Une adresse désigne
@@ -37,7 +39,13 @@
 //!   fonction de départ sur le fil qui parcourt la file. `Network.LeaveGame`, appelé depuis le Lua de
 //!   l'interface en partie, l'appelle sur un autre fil : le jeu ne le fait que depuis le menu
 //!   principal, mais un mod peut le faire. Le relevé lit alors la file pendant que la boucle peut la
-//!   parcourir. Au pire, une empreinte mal lue : ce contrôle est comparé, comme sans ce module.
+//!   décaler, et peut se tromper de deux façons. Une empreinte mal lue : son contrôle n'est pas
+//!   reconnu et vide la liste ; lui et les contrôles relevés après lui sont comparés, comme sans ce
+//!   module. Un contrôle relevé deux fois, recopié une case plus bas avant que la boucle baisse le
+//!   nombre d'entrées : l'empreinte en trop reste dans la liste après le passage des vrais
+//!   contrôles, jusqu'au premier contrôle de la partie suivante, qui vide la liste. Au pire, ce
+//!   premier contrôle est identique à celui relevé deux fois (même partie rechargée, même tour,
+//!   même joueur) : il est rendu « traité » sans être comparé. Un seul contrôle sauté.
 //!
 //! Sites, sans table d'adresses, vérifiés à l'installation et par les tests sur les exe :
 //! - le départ de la partie : la fonction qui écrit « Network manager leaving game. » dans le
@@ -113,8 +121,14 @@ impl Perimes {
     }
 
     /// Un contrôle arrive au gestionnaire : périmé (et consommé) ou non. Rend le nombre restant.
+    /// Un contrôle qui n'est pas relevé vide la liste : les contrôles relevés, en tête de file, sont
+    /// tous passés avant lui. Avec un relevé exact elle est déjà vide ; ce qui y reste a été lu en
+    /// trop pendant un décalage de la file (voir « Le fil du départ ») et n'attend plus rien.
     fn rencontre(&mut self, e: &Empreinte) -> Option<usize> {
-        let i = self.attendus.iter().position(|a| a == e)?;
+        let Some(i) = self.attendus.iter().position(|a| a == e) else {
+            self.attendus.clear();
+            return None;
+        };
         self.attendus.remove(i);
         Some(self.attendus.len())
     }
@@ -164,8 +178,12 @@ type Controle = unsafe extern "system" fn(usize, usize) -> u64;
 unsafe extern "system" fn depart(reseau: usize, a: usize, b: usize, c: usize) -> usize {
     let file = file_actuelle();
     let n = file.len();
-    perimes().depart(file);
-    EN_ATTENTE.store(n, Ordering::Relaxed);
+    {
+        // Le compteur suit la liste sous le verrou : le départ peut croiser la boucle sur un autre fil.
+        let mut p = perimes();
+        p.depart(file);
+        EN_ATTENTE.store(n, Ordering::Relaxed);
+    }
     if n > 0 {
         log(&format!(
             "stale sync checks: leaving the game with {n} client check(s) still queued; if they come up in a later game, they are answered as handled without a comparison"
@@ -179,14 +197,25 @@ unsafe extern "system" fn depart(reseau: usize, a: usize, b: usize, c: usize) ->
 unsafe extern "system" fn controle(gestionnaire: usize, message: usize) -> u64 {
     if EN_ATTENTE.load(Ordering::Relaxed) > 0 {
         let e = empreinte(|at, n| std::slice::from_raw_parts((message + at) as *const u8, n).to_vec());
-        let reste = perimes().rencontre(&e);
-        if let Some(reste) = reste {
-            EN_ATTENTE.store(reste, Ordering::Relaxed);
-            log(&format!(
-                "stale sync checks: player {}'s check from a game left earlier answered as handled, not compared ({reste} left)",
-                rd::<i32>(message + JOUEUR)
-            ));
-            return 1;
+        let (avant, reste) = {
+            let mut p = perimes();
+            let avant = p.attendus.len();
+            let reste = p.rencontre(&e);
+            EN_ATTENTE.store(p.attendus.len(), Ordering::Relaxed);
+            (avant, reste)
+        };
+        let joueur = rd::<i32>(message + JOUEUR);
+        match reste {
+            Some(reste) => {
+                log(&format!(
+                    "stale sync checks: player {joueur}'s check from a game left earlier answered as handled, not compared ({reste} left)"
+                ));
+                return 1;
+            }
+            None if avant > 0 => log(&format!(
+                "stale sync checks: player {joueur}'s check was not noted when the game was left; the {avant} noted check(s) that never came up are dropped"
+            )),
+            None => {}
         }
     }
     let original: Controle = std::mem::transmute(CONTROLE.load(Ordering::Relaxed));
@@ -372,8 +401,21 @@ mod tests {
         let (a, b) = (entree(1, 50, 30), entree(3, 12, 8));
         p.depart(vec![a]);
         p.depart(vec![b]);
-        assert_eq!(p.rencontre(&a), None);
-        assert_eq!(p.rencontre(&b), Some(0));
+        assert_eq!(p.attendus, vec![b]);
+    }
+
+    /// Relevé pendant un décalage de la file : `b` lu deux fois. L'empreinte en trop ne survit pas
+    /// au premier contrôle de la partie suivante.
+    #[test]
+    fn a_fingerprint_noted_twice_is_dropped_at_the_first_new_check() {
+        let mut p = Perimes::default();
+        let (a, b, neuf) = (entree(1, 50, 30), entree(2, 50, 30), entree(1, 3, 2));
+        p.depart(vec![a, b, b]);
+        assert_eq!(p.rencontre(&a), Some(2));
+        assert_eq!(p.rencontre(&b), Some(1), "la file réelle est vide ; reste l'empreinte en trop");
+        assert_eq!(p.rencontre(&neuf), None, "premier contrôle de la partie suivante : comparé");
+        assert!(p.attendus.is_empty(), "et la liste est vidée");
+        assert_eq!(p.rencontre(&b), None, "un contrôle identique à `b`, plus tard : comparé");
     }
 
     #[test]

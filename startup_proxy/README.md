@@ -1054,12 +1054,18 @@ piste 1.
   dans `net_message_debug.log`), le module relève l'empreinte de chaque contrôle encore en file. Un
   contrôle relevé qui arrive ensuite au gestionnaire de l'hôte est rendu « traité » sans être
   comparé : le jeu le retire de la file comme un contrôle traité. Chaque empreinte ne sert qu'une
-  fois.
+  fois, et le premier contrôle qui n'est pas relevé vide la liste.
 - **L'empreinte** : les champs d'en-tête du message que le jeu recopie quand il décale la file
   (joueur, contrôle de test…) et le nombre d'archives. Pas l'adresse de ses données : en décalant la
   file, le jeu recopie chaque contrôle dans la case d'avant, qui garde son propre stockage. La file
   est parcourue dans l'ordre d'arrivée : les contrôles relevés passent avant ceux de la partie
   suivante, et un contrôle neuf identique n'est pas pris pour l'un d'eux.
+- **Départ depuis un autre fil.** `Network.LeaveGame` appelé depuis le Lua de l'interface en partie
+  (le jeu ne le fait que depuis le menu principal, mais un mod peut le faire) relève la file pendant
+  que le jeu peut la décaler. Une empreinte mal lue : ce contrôle et les suivants sont comparés,
+  comme sans ce module. Un contrôle relevé deux fois : l'empreinte en trop attend le premier
+  contrôle de la partie suivante, qui vide la liste ; au pire, s'il lui est identique, ce contrôle
+  est rendu « traité » sans être comparé.
 - **Sites, sans table d'adresses**, vérifiés à l'installation et par `sites_in_known_exes` :
   - le départ, par sa chaîne et le motif exact de son début (son appel à `__chkstk` est refait dans
     le trampoline) ;
@@ -1074,7 +1080,9 @@ piste 1.
   contrôle périmé n'atteint aucun d'eux.
 - **Journal** : au départ, s'il reste des contrôles en file, `stale sync checks: leaving the game
   with N client check(s) still queued…` ; puis, pour chacun, `stale sync checks: player P's check
-  from a game left earlier answered as handled, not compared (K left)`.
+  from a game left earlier answered as handled, not compared (K left)` ; si un contrôle non relevé
+  arrive alors que la liste n'est pas vide, `stale sync checks: player P's check was not noted when
+  the game was left; the N noted check(s) that never came up are dropped`.
 
 ## Compiler, tester, installer
 
