@@ -897,6 +897,27 @@ diagnostic) :
   `GameEvents` ne passent pas par là. Une table qui a une autre clé qu'un entier positif garde le
   chemin d'origine, comme tout en solo, en hotseat, en PlayByCloud et hors POL. Une machine où il ne
   se pose pas n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `Lua listeners: ...`.
+- [attente_ecouteurs](src/attente_ecouteurs.rs), POL, en partie réseau : les écouteurs Lua de
+  `CityProductionChanged`, `ImprovementAddedToMap` et `PlayerTurnDeactivated` tournent juste après le
+  message de GameCore qui a lancé leur événement. Le jeu range ces événements dans une file que le
+  fil de l'application ne vide que si aucune tâche de GameCore n'est en cours ; selon la vitesse de
+  chaque machine, une tâche exécutait plus ou moins de messages avant ce creux, et un tirage aléatoire
+  d'un script de gameplay tombait entre des tirages de la partie différents d'une machine à l'autre.
+  Ici, l'événement est compté rangé, puis distribué une fois ses écouteurs revenus. Tant qu'un
+  événement attend, l'export `BgdEvenementsEnAttente` fait arrêter au proxy de GameCore
+  (`messages_retenus`) de vider sa file, et l'application ne lance pas de nouvelle tâche de GameCore
+  (la condition qui saute ce lancement est redirigée) : elle vide sa file au creux suivant. Chaque
+  événement suivi coûte ainsi à GameCore le reste de l'image (17 à 27 ms en moyenne, plus sur une
+  machine lente), et les tours d'IA riches en tels événements s'allongent. Derrière une animation
+  d'unité ou une fenêtre qui retient la file des événements, GameCore attend jusqu'à 2 s ; ensuite,
+  plus rien n'est retenu jusqu'à la distribution suivante, et ces événements-là tournent au moment
+  d'origine sur cette machine (la divergence d'origine peut revenir). Leurs distributions tardives
+  comptent alors pour des événements plus récents, dont la retenue peut finir trop tôt tant que ce
+  retard n'est pas résorbé ; un appel direct du relais d'un événement peut aussi finir une retenue en
+  cours. Les comptes repartent de zéro au début de chaque chargement (export
+  `BgdEvenementsNouvellePartie`, appelé par le proxy de GameCore à chaque `DllCreateGameContext`),
+  et rien n'est retenu avant la première distribution vue. Une machine où il ne se pose pas n'annonce pas les correctifs POL
+  (`salon::retirer_pol`). Windows seulement. Journal : `event wait: ...`.
 - [relecture_sur_place](src/relecture_sur_place.rs), client seulement, avec un réglage
   (`relecture_fidele`, options avancées, section Performances, comme `relecture` dans le proxy de GameCore ; pas POL) :
   quand l'hôte renvoie en données de création une archive que le client a déjà, le client ne relit

@@ -1012,6 +1012,31 @@ démarrage).
   (exports `BgdMessagesGameCore` et `BgdSuiviMessages`). Le déchargement du proxy coupe le cache
   avant de remettre les deux appels.
 
+## Messages retenus tant que des écouteurs Lua attendent
+
+[messages_retenus](src/messages_retenus.rs), correctif POL en partie réseau, sans réglage : GameCore
+arrête de vider sa file de messages tant qu'un événement suivi par
+[attente_ecouteurs](../startup_proxy/README.md) (proxy de démarrage) attend ses écouteurs Lua. La tâche
+de GameCore se termine, l'application appelle les écouteurs, et la tâche suivante reprend au message
+suivant : les scripts de gameplay tournent juste après le message qui a lancé leur événement, sur
+toutes les machines.
+
+- **Le site.** La boucle de `ProcessMessages` compte les messages avant chacun d'eux et sort quand il
+  n'y en a plus (`test ecx,ecx ; je`). Ce test, 26h octets avant l'appel de la réception que trouve
+  `executions`, est vérifié par motif et remplacé par un saut vers un relais : il refait le test,
+  appelle l'export `BgdEvenementsEnAttente` du proxy de démarrage, sort de la boucle si celui-ci
+  répond 1 (le message reste en tête), sinon refait les deux instructions écrasées et reprend.
+- À chaque `DllCreateGameContext`, il appelle l'export `BgdEvenementsNouvellePartie` du proxy de
+  démarrage : ses comptes repartent de zéro avant les événements de la nouvelle partie.
+- Le choix de retenir (POL, partie réseau, délai) est fait par le proxy de démarrage. Chaque
+  événement suivi coûte à GameCore le reste de l'image de l'application, et les tours d'IA riches en
+  tels événements s'allongent (voir son README).
+- Sans le site posé (GameCore inattendu, mémoire refusée), ou avec un proxy de démarrage sans
+  l'export : rien n'est posé et `ST_POL` est retiré, la machine n'annonce pas les correctifs POL.
+  Posé après les modules qui lèvent `ST_POL`.
+- Windows seulement.
+- `cargo test` : le relais, et le site dans les GameCore 1.0.12.58 et 1.0.12.74 présents.
+
 ## Limites du prototype
 
 - **Versions du jeu connues seulement.** Le proxy lit la version du jeu dans l'exe (ressource de

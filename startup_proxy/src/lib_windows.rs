@@ -42,6 +42,7 @@ mod loyaute;
 mod synchro_commune;
 mod maths_communes;
 mod ecouteurs_lua;
+mod attente_ecouteurs;
 mod medias;
 mod rejoin;
 mod flush;
@@ -98,6 +99,20 @@ pub extern "system" fn BgdDepartsActifs() -> u32 {
 #[no_mangle]
 pub extern "system" fn BgdPartieReseau() -> u32 {
     salon::partie_reseau() as u32
+}
+
+/// Export lu par le proxy de GameCore (`messages_retenus`) avant chaque message : 1 s'il doit arrêter
+/// de vider sa file, des événements attendant leurs écouteurs Lua (voir `attente_ecouteurs`).
+#[no_mangle]
+pub extern "system" fn BgdEvenementsEnAttente() -> u32 {
+    attente_ecouteurs::en_attente()
+}
+
+/// Export appelé par le proxy de GameCore (`messages_retenus`) à chaque nouveau contexte de partie :
+/// les comptes de `attente_ecouteurs` repartent de zéro.
+#[no_mangle]
+pub extern "system" fn BgdEvenementsNouvellePartie() {
+    attente_ecouteurs::nouvelle_partie()
 }
 
 /// Exports lus par le proxy de GameCore (`executions`) : le compteur des messages qu'il exécute, et
@@ -209,6 +224,7 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
             // par le détour de creation_sur_place.
             loyaute::install();
             ecouteurs_lua::install();
+            attente_ecouteurs::install();
             let exe_base = win::GetModuleHandleW(std::ptr::null()) as usize;
             assets::install(exe_base);
             ramasse_miettes::install(exe_base);
