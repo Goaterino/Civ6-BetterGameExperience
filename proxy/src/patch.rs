@@ -619,8 +619,8 @@ pub unsafe fn write_rel32(site: usize, rel: i32) {
 pub(crate) mod tests {
     use super::*;
 
-    /// L'original installé : dans le jeu dont `CIV6_EXE_74_DIR` désigne les exes, comme pour les
-    /// tests du proxy de démarrage, ou dans le dossier Steam par défaut.
+    /// The installed original: in the game whose exes `CIV6_EXE_74_DIR` names, as for the startup
+    /// proxy's tests, or in the default Steam folder.
     pub fn installed_gamecore() -> String {
         let game = std::env::var("CIV6_EXE_74_DIR").map(|d| format!(r"{d}\..\..\.."));
         let game = game.unwrap_or_else(|_| r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI".into());
