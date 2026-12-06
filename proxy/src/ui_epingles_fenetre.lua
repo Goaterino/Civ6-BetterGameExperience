@@ -1,12 +1,13 @@
 -- ===========================================================================
--- Civ6RolloverProxy (src/ui_epingles_fenetre.lua): map pin popup shortcuts, with the
--- `ui_epingles_touches` hotkeys (see map_pins/README.md). The proxy appends it to MapPinPopup.lua,
--- whose file locals it reads (g_iconOptionEntries):
--- - a double click on an icon selects it and confirms, like OK;
+-- Civ6RolloverProxy (src/ui_epingles_fenetre.lua): map pin popup fix (see map_pins/README.md). The
+-- proxy appends it to MapPinPopup.lua, always, after `local EpinglesFenetre_DoubleClic`, and it
+-- reads the file's locals (g_iconOptionEntries):
 -- - Enter confirms, like OK, and stops there. The popup handled only Escape: Enter went on to the
 --   action panel, which ends the turn, as soon as the name box no longer had the focus;
 -- - the name box gives up the keyboard focus when the popup hides. It keeps it (KeepFocus), so
---   until the next click every key went to the hidden box: no hotkey worked.
+--   until the next click every key went to the hidden box: no hotkey worked;
+-- - with `ui_epingles_touches` (EpinglesFenetre_DoubleClic), a double click on an icon selects it
+--   and confirms, like OK.
 -- DMT includes MapPinPopup.lua: the calls go through the globals OnOk and OnIconOption, so its
 -- own versions run. Everything runs under pcall: a failure writes `EpinglesFenetre echec <error>`
 -- to Lua.log and leaves the popup as it was.
@@ -22,25 +23,27 @@ local EpinglesFenetre_Ok, EpinglesFenetre_Err = pcall(function()
 	end
 	EpinglesFenetre_Pose = true;
 
-	-- PopulateIconOptions rebuilds the icons when the local player changes.
-	local function SetDoubleClick()
-		for section, entries in ipairs(g_iconOptionEntries) do
-			for index, entry in ipairs(entries) do
-				entry.Instance.IconOptionButton:RegisterCallback(Mouse.eLDblClick, function()
-					if not ContextPtr:IsHidden() then
-						OnIconOption(index, section);
-						OnOk();
-					end
-				end);
+	if EpinglesFenetre_DoubleClic then
+		local function SetDoubleClick()
+			for section, entries in ipairs(g_iconOptionEntries) do
+				for index, entry in ipairs(entries) do
+					entry.Instance.IconOptionButton:RegisterCallback(Mouse.eLDblClick, function()
+						if not ContextPtr:IsHidden() then
+							OnIconOption(index, section);
+							OnOk();
+						end
+					end);
+				end
 			end
 		end
-	end
-	local BasePopulate = PopulateIconOptions;
-	PopulateIconOptions = function(...)
-		BasePopulate(...);
+		-- PopulateIconOptions rebuilds the icons when the local player changes.
+		local BasePopulate = PopulateIconOptions;
+		PopulateIconOptions = function(...)
+			BasePopulate(...);
+			SetDoubleClick();
+		end
 		SetDoubleClick();
 	end
-	SetDoubleClick();
 
 	local BaseKeyHandler = KeyHandler;
 	KeyHandler = function(key)

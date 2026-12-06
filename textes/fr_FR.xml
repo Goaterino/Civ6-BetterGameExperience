@@ -210,7 +210,7 @@
 			<Text>Raccourcis des épingles de carte</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="fr_FR">
-			<Text>Maj+A ouvre la fenêtre d'épingle de la case sous le curseur, Maj+D supprime votre épingle sur cette case, et Maj+S cache ou montre toutes les épingles. Dans cette fenêtre, un double clic sur une icône ou Entrée valide. Ce sont les touches de Detailed Map Tacks, qui garde ses propres raccourcis quand il est activé. Cacher les épingles ne change que votre écran.</Text>
+			<Text>Maj+A ouvre la fenêtre d'épingle de la case sous le curseur, Maj+D supprime votre épingle sur cette case, et Maj+S cache ou montre toutes les épingles. Dans cette fenêtre, un double clic sur une icône la valide. Ce sont les touches de Detailed Map Tacks, qui garde ses propres raccourcis quand il est activé. Cacher les épingles ne change que votre écran.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="fr_FR">
 			<Text>Carte entière dès le début</Text>

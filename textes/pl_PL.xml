@@ -210,7 +210,7 @@
 			<Text>Skróty klawiszowe znaczników mapy</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="pl_PL">
-			<Text>Shift+A otwiera okno znacznika dla pola pod kursorem, Shift+D usuwa twój znacznik z tego pola, a Shift+S ukrywa lub pokazuje wszystkie znaczniki. W tym oknie podwójne kliknięcie ikony lub Enter zatwierdza wybór. To klawisze z Detailed Map Tacks, który po włączeniu używa własnych skrótów. Ukrycie znaczników zmienia tylko twój ekran.</Text>
+			<Text>Shift+A otwiera okno znacznika dla pola pod kursorem, Shift+D usuwa twój znacznik z tego pola, a Shift+S ukrywa lub pokazuje wszystkie znaczniki. W tym oknie podwójne kliknięcie ikony zatwierdza wybór. To klawisze z Detailed Map Tacks, który po włączeniu używa własnych skrótów. Ukrycie znaczników zmienia tylko twój ekran.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="pl_PL">
 			<Text>Cała mapa od początku</Text>

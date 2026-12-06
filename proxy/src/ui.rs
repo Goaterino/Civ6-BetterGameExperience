@@ -25,8 +25,8 @@
 //! - `ui_epingles=on|off` (on) : ajoute `ui_epingles_opti.lua` à MapPinManager.lua et
 //!   MapPinListPanel.lua. Plus de reconstruction quand aucune épingle n'a changé, une seule lecture
 //!   de GetMapPins par joueur et par reconstruction, liste fermée reconstruite à son ouverture ;
-//! - `ui_epingles_touches=on|off` (on) : adds `ui_epingles_touches.lua` to MapPinManager.lua and
-//!   `ui_epingles_fenetre.lua` to MapPinPopup.lua.
+//! - `ui_epingles_touches=on|off` (on) : adds `ui_epingles_touches.lua` to MapPinManager.lua, and
+//!   the double click of `ui_epingles_fenetre.lua` (a fix of MapPinPopup.lua, in `FIXES`).
 //!   Shift+A opens the map pin popup on the plot under the cursor, Shift+D deletes the local
 //!   player's pin there, Shift+S hides or shows the pins (the keys of Detailed Map Tacks) ;
 //! - `ui_merveilles=on|off` (on) : ajoute `ui_merveilles.lua` à ProductionHelper.lua. Une merveille
@@ -83,7 +83,8 @@ const MESURE_BLOCK: &str = include_str!("ui_epingles.lua");
 const OPTI_BLOCK: &str = include_str!("ui_epingles_opti.lua");
 /// Block of the `ui_epingles_touches` setting (MapPinManager.lua). It shows no text.
 const TOUCHES_BLOCK: &str = include_str!("ui_epingles_touches.lua");
-/// Block of the same setting for MapPinPopup.lua (double click, Enter). It shows no text.
+/// Fix of MapPinPopup.lua (Enter, keyboard focus), with the double click of `ui_epingles_touches`.
+/// It shows no text.
 const FENETRE_BLOCK: &str = include_str!("ui_epingles_fenetre.lua");
 const MERVEILLES_BLOCK: &str = include_str!("ui_merveilles.lua");
 const RENDEMENTS_BLOCK: &str = include_str!("ui_rendements.lua");
@@ -904,9 +905,6 @@ fn sets_input_handler(src: &[u8]) -> bool {
     src.windows(PAT.len()).any(|w| w == PAT)
 }
 
-/// The game's MapPinPopup.lua, which DMT includes, gets the popup shortcuts with the hotkeys.
-const FENETRE_SCRIPT: &str = "mappinpopup.lua";
-
 /// What `ui_epingles_fenetre.lua` uses in MapPinPopup.lua: a file local and globals it wraps or calls.
 const FENETRE_NAMES: [&str; 5] = [
     "local g_iconOptionEntries",
@@ -917,8 +915,8 @@ const FENETRE_NAMES: [&str; 5] = [
 ];
 
 /// MapPinPopup.lua followed by `ui_epingles_fenetre.lua`, in the same chunk so the block reads the
-/// file's locals.
-pub fn patch_epingles_fenetre(src: &[u8]) -> Result<Vec<u8>, String> {
+/// file's locals. `double_clic` (`ui_epingles_touches`) also lets a double click on an icon confirm.
+pub fn patch_epingles_fenetre(src: &[u8], double_clic: bool) -> Result<Vec<u8>, String> {
     let has = |pat: &str| src.windows(pat.len()).any(|w| w == pat.as_bytes());
     if let Some(missing) = FENETRE_NAMES.iter().find(|n| !has(n)) {
         return Err(format!("{missing} introuvable"));
@@ -931,9 +929,14 @@ pub fn patch_epingles_fenetre(src: &[u8]) -> Result<Vec<u8>, String> {
         return Err("SetHideHandler déjà posé".into());
     }
     let mut out = src.to_vec();
-    out.extend_from_slice(b"\r\n");
+    out.extend_from_slice(format!("\r\nlocal EpinglesFenetre_DoubleClic = {double_clic};\r\n").as_bytes());
     out.extend_from_slice(FENETRE_BLOCK.as_bytes());
     Ok(out)
+}
+
+/// The `FIXES` entry of MapPinPopup.lua (DMT includes the game's file).
+fn patch_map_pin_popup(src: &[u8]) -> Result<Vec<u8>, String> {
+    patch_epingles_fenetre(src, TOUCHES.load(Ordering::Relaxed))
 }
 
 /// Le script suivi du bloc d'optimisation (`opti`), des raccourcis (`touches`), puis du bloc de
@@ -1140,7 +1143,7 @@ pub fn patch_pause(src: &[u8]) -> Result<Vec<u8>, String> {
 type Fix = fn(&[u8]) -> Result<Vec<u8>, String>;
 
 /// Corrections appliquées dès que l'accroche Lua est posée : fichier, correction, journal.
-const FIXES: [(&str, Fix, &str); 13] = [
+const FIXES: [(&str, Fix, &str); 14] = [
     ("MPHOptions.lua", patch_popup_mph, POPUP_MPH_DONE),
     ("VotePanel.lua", patch_popup_mph, POPUP_MPH_DONE),
     ("DiplomacyActionView.lua", patch_diplomacy_action_view, DIPLOMATIE_DONE),
@@ -1154,6 +1157,7 @@ const FIXES: [(&str, Fix, &str); 13] = [
     ("ProductionPanel.lua", patch_production_panel, "production en cours affichée au changement de ville, retirée au clic droit"),
     ("GreatPeoplePopup.lua", patch_great_people, "effet d'Imhotep à la vitesse de la partie"),
     ("CivilopediaPage_GreatPerson.lua", patch_pedia_great_person, "effet d'Imhotep à la vitesse de la partie"),
+    ("MapPinPopup.lua", patch_map_pin_popup, "fenêtre d'épingle : Entrée valide sans finir le tour, clavier rendu à la fermeture"),
 ];
 
 /// Les cadres que les calques de ui_boutons.xml reproduisent : sans eux, les boutons déplacés ne
@@ -1226,18 +1230,6 @@ unsafe fn patch_ui(l: *mut c_void, chunk: &str, src: &[u8], what: &mut Vec<Strin
             what.push("raccourcis des épingles (Maj+A, Maj+D, Maj+S)".into());
         }
         return Some(patch_epingles(src, &ctx, opti, touches, mesure));
-    }
-    if TOUCHES.load(Ordering::Relaxed) && ctx == FENETRE_SCRIPT {
-        return match patch_epingles_fenetre(src) {
-            Ok(text) => {
-                what.push("fenêtre d'épingle : double clic sur une icône et Entrée valident, clavier rendu à la fermeture".into());
-                Some(text)
-            }
-            Err(e) => {
-                log(&format!("ui : {chunk} laissé tel quel : {e}"));
-                None
-            }
-        };
     }
     if ESPIONS.load(Ordering::Relaxed) && ctx == "espionagesupport.lua" {
         what.push("taux de succès des espions avec l'évasion".into());
@@ -1863,15 +1855,20 @@ mod tests {
     #[test]
     fn fenetre_des_epingles() {
         let src = FENETRE_NAMES.join("\n");
-        let out = patch_epingles_fenetre(src.as_bytes()).unwrap();
-        assert_eq!(out, [src.as_bytes(), b"\r\n", FENETRE_BLOCK.as_bytes()].concat());
-        assert_eq!(patch_epingles_fenetre(&out).unwrap_err(), "déjà corrigé");
-        assert!(patch_epingles_fenetre(b"function OnOk()").unwrap_err().contains("introuvable"));
+        for on in [true, false] {
+            let out = patch_epingles_fenetre(src.as_bytes(), on).unwrap();
+            let head = format!("{src}\r\nlocal EpinglesFenetre_DoubleClic = {on};\r\n");
+            assert_eq!(out, [head.as_bytes(), FENETRE_BLOCK.as_bytes()].concat());
+            assert_eq!(patch_epingles_fenetre(&out, on).unwrap_err(), "déjà corrigé");
+        }
+        assert!(patch_epingles_fenetre(b"function OnOk()", true).unwrap_err().contains("introuvable"));
         let hide = format!("{src}\nContextPtr:SetHideHandler(OnHide);");
-        assert_eq!(patch_epingles_fenetre(hide.as_bytes()).unwrap_err(), "SetHideHandler déjà posé");
+        assert_eq!(patch_epingles_fenetre(hide.as_bytes(), true).unwrap_err(), "SetHideHandler déjà posé");
+        // A fix: applied whatever the settings, to the game's file that DMT includes.
+        assert!(FIXES.iter().any(|(file, _, _)| is_file(r"C:\x\Base\Assets\UI\Popups\MapPinPopup.lua", file)));
+        assert!(FIXES.iter().any(|(file, _, _)| is_file("mappinpopup.lua", file)));
         if let Some(src) = read(format!(r"{GAME}\Base\Assets\UI\Popups\MapPinPopup.lua")) {
-            assert_eq!(script_name(r"C:\x\Base\Assets\UI\Popups\MapPinPopup.lua"), FENETRE_SCRIPT);
-            assert!(patch_epingles_fenetre(&src).is_ok(), "the game's MapPinPopup.lua has what the block uses");
+            assert!(patch_epingles_fenetre(&src, false).is_ok(), "the game's MapPinPopup.lua has what the block uses");
         }
     }
 

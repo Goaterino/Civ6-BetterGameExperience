@@ -210,7 +210,7 @@
 			<Text>Map pin hotkeys</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="en_US">
-			<Text>Shift+A opens the map pin window for the tile under the cursor, Shift+D deletes your pin on that tile, and Shift+S hides or shows all map pins. In that window, double-click an icon or press Enter to confirm. These are the keys of Detailed Map Tacks, which uses its own hotkeys when enabled. Hiding pins only changes your screen.</Text>
+			<Text>Shift+A opens the map pin window for the tile under the cursor, Shift+D deletes your pin on that tile, and Shift+S hides or shows all map pins. In that window, double-click an icon to confirm it. These are the keys of Detailed Map Tacks, which uses its own hotkeys when enabled. Hiding pins only changes your screen.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="en_US">
 			<Text>Whole map from the start</Text>

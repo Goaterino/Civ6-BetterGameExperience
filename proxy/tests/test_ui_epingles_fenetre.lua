@@ -1,7 +1,7 @@
 -- Test hors jeu de src/ui_epingles_fenetre.lua, dans un environnement qui imite l'interface de Civ6 :
 --   lua proxy/tests/test_ui_epingles_fenetre.lua
--- On charge comme le proxy (`patch_epingles_fenetre`) : un MapPinPopup.lua réduit, puis le bloc,
--- dans un même morceau, pour que le bloc lise les locales du fichier.
+-- On charge comme le proxy (`patch_epingles_fenetre`) : un MapPinPopup.lua réduit, la ligne du
+-- double clic, puis le bloc, dans un même morceau, pour que le bloc lise les locales du fichier.
 
 local dir = arg[0]:match("^(.*)[/\\]") or ".";
 local f = assert(io.open(dir .. "/../src/ui_epingles_fenetre.lua", "rb"));
@@ -44,7 +44,8 @@ end
 PopulateIconOptions();
 ]];
 
-local function NewGame()
+local function NewGame(doubleClic)
+	if doubleClic == nil then doubleClic = true; end
 	local g = { buttons = {}, printed = {}, focus = true };
 	local env = setmetatable({}, { __index = _G });
 	env.print = function(s) g.printed[#g.printed + 1] = s; end
@@ -64,7 +65,10 @@ local function NewGame()
 		return b;
 	end
 	g.env = env;
-	g.Load = function(text) assert(load(text or (POPUP .. "\r\n" .. BLOCK), "=mappinpopup.lua", "t", env))(); end
+	g.Load = function(text)
+		text = text or (POPUP .. "\r\nlocal EpinglesFenetre_DoubleClic = " .. tostring(doubleClic) .. ";\r\n" .. BLOCK);
+		assert(load(text, "=mappinpopup.lua", "t", env))();
+	end
 	-- Le bouton de l'icône `index` de la section `section`, dans les instances les plus récentes.
 	g.Button = function(section, index) return g.buttons[#g.buttons - 6 + (section - 1) * 3 + index]; end
 	return g;
@@ -120,6 +124,18 @@ do
 	g.env.ContextPtr.hidden = false;
 	Check("Échap : annule comme avant", g.env.KeyHandler(g.env.Keys.VK_ESCAPE) == true and g.env.Game.cancelled
 		and #g.env.Game.saved == 1);
+end
+
+-- Sans ui_epingles_touches : pas de double clic, Entrée et le clavier corrigés quand même.
+do
+	local g = NewGame(false);
+	g.Load();
+	local none = true;
+	for _, b in ipairs(g.buttons) do none = none and b.callbacks[2] == nil; end
+	Check("sans le réglage : pas de double clic", g.printed[1] == "EpinglesFenetre\tactif" and none);
+	Check("sans le réglage : Entrée valide", g.env.KeyHandler(g.env.Keys.VK_RETURN) == true and #g.env.Game.saved == 1);
+	g.env.ContextPtr.onHide();
+	Check("sans le réglage : clavier rendu", g.focus == false);
 end
 
 -- Fichier inattendu : ligne d'échec, fenêtre intacte.

@@ -210,7 +210,7 @@
 			<Text>Atajos de los marcadores de mapa</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="es_ES">
-			<Text>Mayús+A abre la ventana de marcador de la casilla bajo el cursor, Mayús+D elimina tu marcador en esa casilla y Mayús+S oculta o muestra todos los marcadores. En esa ventana, haz doble clic en un icono o pulsa Intro para confirmar. Son las teclas de Detailed Map Tacks, que usa sus propios atajos cuando está activado. Ocultar los marcadores solo afecta a tu pantalla.</Text>
+			<Text>Mayús+A abre la ventana de marcador de la casilla bajo el cursor, Mayús+D elimina tu marcador en esa casilla y Mayús+S oculta o muestra todos los marcadores. En esa ventana, haz doble clic en un icono para confirmarlo. Son las teclas de Detailed Map Tacks, que usa sus propios atajos cuando está activado. Ocultar los marcadores solo afecta a tu pantalla.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="es_ES">
 			<Text>Mapa completo desde el inicio</Text>

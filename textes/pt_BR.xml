@@ -210,7 +210,7 @@
 			<Text>Atalhos dos marcadores do mapa</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="pt_BR">
-			<Text>Shift+A abre a janela de marcador do local sob o cursor, Shift+D exclui o seu marcador nesse local e Shift+S oculta ou mostra todos os marcadores. Nessa janela, clique duas vezes em um ícone ou pressione Enter para confirmar. São as teclas do Detailed Map Tacks, que usa os próprios atalhos quando está ativado. Ocultar os marcadores afeta apenas a sua tela.</Text>
+			<Text>Shift+A abre a janela de marcador do local sob o cursor, Shift+D exclui o seu marcador nesse local e Shift+S oculta ou mostra todos os marcadores. Nessa janela, clique duas vezes em um ícone para confirmá-lo. São as teclas do Detailed Map Tacks, que usa os próprios atalhos quando está ativado. Ocultar os marcadores afeta apenas a sua tela.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="pt_BR">
 			<Text>Mapa inteiro desde o início</Text>

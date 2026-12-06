@@ -210,7 +210,7 @@
 			<Text>Scorciatoie dei segnalini della mappa</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="it_IT">
-			<Text>Maiusc+A apre la finestra del segnalino per la casella sotto il cursore, Maiusc+D elimina il tuo segnalino su quella casella e Maiusc+S nasconde o mostra tutti i segnalini. In quella finestra, fai doppio clic su un'icona o premi Invio per confermare. Sono i tasti di Detailed Map Tacks, che usa le proprie scorciatoie quando è attivo. Nascondere i segnalini cambia solo il tuo schermo.</Text>
+			<Text>Maiusc+A apre la finestra del segnalino per la casella sotto il cursore, Maiusc+D elimina il tuo segnalino su quella casella e Maiusc+S nasconde o mostra tutti i segnalini. In quella finestra, fai doppio clic su un'icona per confermarla. Sono i tasti di Detailed Map Tacks, che usa le proprie scorciatoie quando è attivo. Nascondere i segnalini cambia solo il tuo schermo.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="it_IT">
 			<Text>Mappa intera fin dall'inizio</Text>

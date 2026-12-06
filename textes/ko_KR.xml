@@ -210,7 +210,7 @@
 			<Text>지도 핀 단축키</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="ko_KR">
-			<Text>Shift+A는 커서 아래 타일의 지도 핀 창을 열고, Shift+D는 그 타일의 내 핀을 삭제하며, Shift+S는 모든 지도 핀을 숨기거나 표시합니다. 이 창에서는 아이콘을 두 번 클릭하거나 Enter 키를 눌러 확인합니다. Detailed Map Tacks와 같은 키이며, 이 모드가 켜져 있으면 모드 자체의 단축키가 사용됩니다. 핀 숨기기는 내 화면에만 적용됩니다.</Text>
+			<Text>Shift+A는 커서 아래 타일의 지도 핀 창을 열고, Shift+D는 그 타일의 내 핀을 삭제하며, Shift+S는 모든 지도 핀을 숨기거나 표시합니다. 이 창에서는 아이콘을 두 번 클릭하면 확인됩니다. Detailed Map Tacks와 같은 키이며, 이 모드가 켜져 있으면 모드 자체의 단축키가 사용됩니다. 핀 숨기기는 내 화면에만 적용됩니다.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="ko_KR">
 			<Text>처음부터 지도 전체</Text>
