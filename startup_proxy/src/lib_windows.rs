@@ -44,6 +44,7 @@ mod sync_notes;
 mod remap;
 mod reload_all;
 mod resynchro_volume;
+mod index_synchro;
 mod motifs;
 mod assets;
 mod ramasse_miettes;
@@ -200,6 +201,9 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
             remap_leger::install(exe_base);
             #[cfg(feature = "diag")]
             zones::install();
+            // Après les modules du contrôle de synchro : leurs recherches lisent intactes les fonctions
+            // dont il détourne l'entrée (construction, lecture, traitement du contrôle).
+            index_synchro::install();
             debit_steam::install();
         }
     }

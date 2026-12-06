@@ -183,6 +183,13 @@ pub fn closed_by(old: Generation, new: Generation) -> String {
     why.join(", ")
 }
 
+/// Inscriptions et désinscriptions d'archives comptées depuis le lancement, quand les relais de la
+/// table du gestionnaire sont en place : `index_synchro` reconstruit l'index des archives de l'hôte
+/// dès que ce nombre change.
+pub fn inscriptions() -> Option<u64> {
+    POSE.load(Ordering::SeqCst).then(|| ARCHIVES.load(Ordering::SeqCst))
+}
+
 impl Cache {
     /// Passe à la génération `now` : vide le cache, et rend le bilan de la précédente si elle a
     /// servi.
@@ -211,6 +218,8 @@ impl Cache {
 
 static CACHE: Mutex<Option<Cache>> = Mutex::new(None);
 static HASH: AtomicUsize = AtomicUsize::new(0);
+/// Détours en place : les générations avancent.
+static POSE: AtomicBool = AtomicBool::new(false);
 static MODE: AtomicU32 = AtomicU32::new(0);
 static LOGS: AtomicU32 = AtomicU32::new(0);
 const MAX_LOGS: u32 = 2000;
@@ -357,6 +366,7 @@ pub unsafe fn install() {
         }
     }
     patch::write_rel32(call, rel);
+    POSE.store(true, Ordering::SeqCst);
     let ghidra = |r: u32| r as u64 + 0x1_4000_0000;
     log(&format!(
         "sync hash cache: installed, mode {m:?} (hash call {:#x} -> {:#x}, handler {:#x}, manager register slot {:#x})",

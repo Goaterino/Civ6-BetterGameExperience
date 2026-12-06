@@ -838,6 +838,49 @@ Only the machine with BGE is protected; the others notice nothing.
 - Not tried in a game yet: it needs a client that finishes loading after the host by less than the
   snapshot's transfer time (a late game, a slow link).
 
+## Fins de tour plus courtes : index des tables du contrôle
+
+[index_synchro](src/index_synchro.rs) (`index_synchro=on|verify|off`, `on` par défaut), hôte et
+clients, sans changer le protocole ni les tables du jeu. Pas un correctif POL. L'analyse est dans
+[analyses/passage_de_tour_reseau](../analyses/passage_de_tour_reseau/README.md), piste 5.
+
+- **Le constat.** Le contrôle de fin de tour range chaque archive dans une table de hachage dont le
+  seau vient des 32 bits bas de la clé. Presque toutes les clés finissent par `0045ffff` : dans une
+  partie de 43 000 archives, 41 700 tombent dans le même seau, et chaque recherche parcourt cette
+  chaîne. Image figée à chaque fin de tour : environ 12 s chez le client et 18 s chez l'hôte, avec ou
+  sans BGE.
+- **Ce qui est remplacé.** Les cinq parcours de chaîne qui coûtent, relevés en échantillonnant les
+  piles pendant le gel. Chacun appelle un relais qui cherche la clé dans un index clé → nœud :
+  - le client qui construit son contrôle : les deux parcours de sa recherche-insertion ;
+  - la lecture d'un contrôle reçu : le parcours avant chaque insertion ;
+  - l'hôte qui traite le contrôle : chaque archive du client parmi les siennes, puis chaque archive
+    de l'hôte parmi celles du client.
+- **Portée.** Un index ne vit que pendant la construction, la lecture ou le traitement du contrôle
+  (détour de leur entrée), sur le fil qui les exécute. Il est construit au premier usage d'une table
+  et jeté à la sortie. Hors de ces trois fonctions, le relais fait le parcours du jeu.
+- **Quand l'index sert.** Seulement s'il décrit encore la table, vérifié à chaque recherche :
+  - même tableau de seaux, même nombre de seaux et d'éléments ;
+  - pour les archives de l'hôte, aucune inscription ni désinscription comptée par `cache_synchro`
+    depuis. Sans ses relais (`cache_synchro=off`), ce parcours-là reste celui du jeu ;
+  - un nœud rendu doit porter la clé cherchée.
+
+  Une insertion du jeu juste après une recherche manquée est suivie : un élément de plus et la clé en
+  tête de son seau, même après un agrandissement du tableau (les nœuds ne bougent pas). Tout autre
+  changement reconstruit l'index depuis la table.
+- **`verify`.** Fait aussi le parcours du jeu, rend son résultat et note chaque écart. Une ligne par
+  portée utilisée, forme (nombres pour l'exemple) : `sync table index: host check: N lookup(s), N found,
+  0 insert(s) followed, 2 index build(s), 40 ms, verify: N walked, 0 differed`.
+- **Sites, sans table d'adresses.**
+  - Les quatre parcours sont trouvés par motif, un seul chacun.
+  - La construction est la seule fonction qui appelle la recherche-insertion (deux fois). La lecture
+    et le traitement sont les fonctions qui contiennent leurs parcours.
+  - Les premiers octets de ces trois fonctions doivent être ceux attendus : ils sont recopiés dans le
+    trampoline.
+  - Posé après les autres modules du contrôle, dont les recherches lisent ces fonctions intactes.
+- **Vérifié hors jeu sur 1.0.12.74** (DX12 et DX11) par `sites_in_known_exes`. En DX11 :
+  recherche-insertion `1407f1080`, lecture `14080afb0`, traitement `1407f53d0`, construction
+  `1407f7350` ; en DX12 : `1407f2280`, `14080c010`, `1407f65e0`, `1407f8560`.
+
 ## Désynchros réparées sur place, rechargements plus rapides (contribution d'OzrielTheLost)
 
 Correctifs de stabilité, sans réglage joueur (les clés ne sont lues que par les builds de
