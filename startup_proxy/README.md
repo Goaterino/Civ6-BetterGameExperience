@@ -319,8 +319,9 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   (`QueuePopup`).
 - **Qui s'annonce.** Seule une machine qui appliquera les correctifs POL. `Civ6Proxy_Version()` rend
   nil et la raison si le proxy de GameCore n'est pas installé, si `actif=off`, ou, une fois chargé,
-  s'il n'a pas posé ses correctifs POL (bit 16 de `RolloverProxyStatus`). Elle ne s'annonce pas, et
-  compte donc comme sans BetterGameExperience.
+  s'il n'a pas posé ses correctifs POL (bit 16 de `RolloverProxyStatus`), ou si un correctif POL de
+  ce proxy ne s'est pas posé (`salon::retirer_pol`). Elle ne s'annonce pas, et compte donc comme sans
+  BetterGameExperience.
 - **Les deux DLL à la même version.** La version annoncée est celle de `winmm.dll`, mais les
   correctifs POL sont ceux de `BGD_GameCore_XP2.dll` : après une installation partielle (une seule
   des deux mise à jour), le salon serait vert alors que les joueurs n'appliquent pas les mêmes
@@ -884,6 +885,18 @@ diagnostic) :
   S'enchaîne au relais de `sync_notes`.
 - [maths_communes](src/maths_communes.rs), POL : l'UCRT calcule `exp`, `pow`… par la voie sans FMA3
   sur toutes les machines ; remis à sa valeur de départ quand POL se désactive.
+- [ecouteurs_lua](src/ecouteurs_lua.rs), POL, en partie réseau : les listes d'écouteurs d'un événement
+  `LuaEvents` (`LuaEvents.X`, et ceux faits par `LuaEvent()`) sont appelées dans l'ordre où elles ont
+  été créées. Chaque contexte Lua a sa liste dans une table de l'événement aux valeurs faibles ; le
+  jeu range une nouvelle liste à `#t + 1`, qui peut tomber dans le trou laissé par la liste d'un
+  contexte disparu, retirée par le ramasse-miettes à un moment propre à chaque machine, et parcourt la
+  table avec `next`, dans l'ordre de la table en mémoire : deux machines pouvaient appeler les listes
+  dans des ordres différents, et diverger si des écouteurs de deux contextes changent la partie au
+  même événement. Ici, une nouvelle liste va après le plus grand indice, et le parcours suit les
+  indices ; dans chaque liste, les écouteurs gardent l'ordre du jeu. Les `Events.X` du moteur et les
+  `GameEvents` ne passent pas par là. Une table qui a une autre clé qu'un entier positif garde le
+  chemin d'origine, comme tout en solo, en hotseat, en PlayByCloud et hors POL. Une machine où il ne
+  se pose pas n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `Lua listeners: ...`.
 - [relecture_sur_place](src/relecture_sur_place.rs), client seulement, avec un réglage
   (`relecture_fidele`, options avancées, section Performances, comme `relecture` dans le proxy de GameCore ; pas POL) :
   quand l'hôte renvoie en données de création une archive que le client a déjà, le client ne relit

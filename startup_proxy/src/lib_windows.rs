@@ -41,6 +41,7 @@ mod creation_sur_place;
 mod loyaute;
 mod synchro_commune;
 mod maths_communes;
+mod ecouteurs_lua;
 mod medias;
 mod rejoin;
 mod flush;
@@ -207,6 +208,7 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
             // Après ces deux derniers : il redirige le même appel que reparation_synchro, et son refus passe
             // par le détour de creation_sur_place.
             loyaute::install();
+            ecouteurs_lua::install();
             let exe_base = win::GetModuleHandleW(std::ptr::null()) as usize;
             assets::install(exe_base);
             ramasse_miettes::install(exe_base);
