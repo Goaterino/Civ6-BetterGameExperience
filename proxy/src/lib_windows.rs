@@ -210,6 +210,9 @@ pub(crate) fn read_config() {
         if let Some(v) = line.trim().strip_prefix("ui_epingles=") {
             ui::set_epingles(v.trim() != "off");
         }
+        if let Some(v) = line.trim().strip_prefix("ui_epingles_touches=") {
+            ui::set_epingles_touches(v.trim() != "off");
+        }
         if let Some(v) = line.trim().strip_prefix("ui_carte_entiere=") {
             carte::set_enabled(v.trim() != "off");
         }
@@ -336,6 +339,7 @@ pub(crate) fn read_config() {
 const NOUVEAUTES_UI: &[(&str, fn())] = &[
     ("wmd_accel", || wmd::set_factor(1.0)),
     ("ui_boutons", || ui::set_boutons(false)),
+    ("ui_epingles_touches", || ui::set_epingles_touches(false)),
     ("ui_carte_entiere", || carte::set_enabled(false)),
     ("ui_banniere_annuler", || ui::set_banniere_annuler(false)),
     ("ui_reduction_quartiers", || ui::set_reduction_quartiers(false)),

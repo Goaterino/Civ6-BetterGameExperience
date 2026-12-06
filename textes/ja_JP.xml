@@ -206,6 +206,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_AIDE" Language="ja_JP">
 			<Text>変化がないときはマップピンとその一覧を再構築しません。マルチプレイでの引っかかりが減ります。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="ja_JP">
+			<Text>マップピンのショートカット</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="ja_JP">
+			<Text>Shift+A でカーソル下のタイルのマップピン画面を開き、Shift+D でそのタイルの自分のピンを削除し、Shift+S ですべてのマップピンを表示/非表示にします。その画面では、アイコンをダブルクリックするか Enter キーで確定します。Detailed Map Tacks と同じキーで、Detailed Map Tacks が有効な場合はそちらのショートカットが使われます。ピンの非表示は自分の画面にだけ反映されます。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="ja_JP">
 			<Text>最初からマップ全体</Text>
 		</Row>

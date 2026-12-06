@@ -206,6 +206,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_AIDE" Language="ru_RU">
 			<Text>Метки и их список больше не перестраиваются, если ничего не изменилось: меньше подтормаживаний в сетевой игре.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="ru_RU">
+			<Text>Горячие клавиши меток карты</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="ru_RU">
+			<Text>Shift+A открывает окно метки для клетки под курсором, Shift+D удаляет вашу метку на этой клетке, а Shift+S скрывает или показывает все метки. В этом окне двойной щелчок по значку или Enter подтверждает выбор. Это клавиши Detailed Map Tacks, который при включении использует собственные горячие клавиши. Скрытие меток меняет только ваш экран.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="ru_RU">
 			<Text>Вся карта с самого начала</Text>
 		</Row>
