@@ -226,9 +226,10 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
             loyaute::install();
             ecouteurs_lua::install();
             attente_ecouteurs::install();
-            // Après loyaute, reparation_synchro, sync_notes et reload_all : il enchaîne l'entrée de
-            // traitement du contrôle et l'appel du gestionnaire de l'hôte qu'ils ont redirigés, et aucun
-            // d'eux ne voit une empreinte à la place d'une table.
+            // En dernier sur deux appels qu'il enchaîne. L'appel du gestionnaire de l'hôte passe
+            // ensuite par loyaute, reparation_synchro et sync_notes : ils ne voient qu'une table
+            // entière, reconstruite ou envoyée telle quelle. L'entrée de traitement du contrôle passe
+            // par reload_all, qui voit la ligne témoin d'une empreinte mais n'en lit que l'en-tête.
             synchro_compacte::install();
             let exe_base = win::GetModuleHandleW(std::ptr::null()) as usize;
             assets::install(exe_base);

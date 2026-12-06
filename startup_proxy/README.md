@@ -1033,24 +1033,29 @@ Pas encore essayé en partie : le seuil n'a été vérifié que sur les chiffres
 
 [synchro_compacte](src/synchro_compacte.rs) (`controle_compact=on|off` et
 `reparations_compressees=on|off`, `on` par défaut), seulement entre machines qui annoncent la même
-version de BGE et le même protocole de ces trames, en partie réseau, correctifs POL actifs. Les règles indépendantes de l'exe (SHA-256,
-trames, esquisse, reconstruction) sont dans [synchro_compacte_regle](src/synchro_compacte_regle.rs).
+version de BGE et le même protocole de ces trames, en partie réseau, correctifs POL actifs. Les
+règles indépendantes de l'exe (SHA-256, trames, esquisse, reconstruction) sont dans
+[synchro_compacte_regle](src/synchro_compacte_regle.rs).
 
 - **Le constat.** À chaque fin de tour, chaque client envoie à l'hôte sa table de contrôle, une
-  ligne par archive : 30 Ko sur une petite carte à deux joueurs, 230 Ko par client (médiane) sur une
-  carte KOTH à six joueurs, où l'hôte reçoit plus d'un Mo par tour. Presque toujours, tout concorde.
-- **Contrôle compact (client → hôte).** Le client envoie une empreinte de 57 octets : un
-  identifiant, le nombre de lignes, le SHA-256 de ses paires (clé, hachage) triées, et en entier ses
-  lignes de hachage 0, que l'hôte répare toujours avec leurs variables. Il garde ses quatre dernières
-  tables. L'hôte compare au moment où le jeu comparerait (même état, même test « hôte dans le
-  tour ») :
+  ligne par archive : 30 Ko sur une petite carte à deux joueurs, 230 Ko par client (médiane) en fin
+  de partie à six joueurs, où l'hôte reçoit plus d'un Mo par tour. Presque toujours, tout concorde.
+- **Contrôle compact (client → hôte).** Le client envoie une empreinte : 57 octets à la place de la
+  table, 86 octets pour tout le message. Elle porte un identifiant, le nombre de lignes, le SHA-256
+  de ses paires (clé, hachage) triées, et en entier ses lignes de hachage 0, que l'hôte répare
+  toujours avec leurs variables. Il garde ses quatre dernières tables. L'hôte compare au moment où le
+  jeu comparerait (même état, même test : l'hôte a lui-même répondu à la ronde de synchro) :
   - même empreinte que ses propres paires : la table du client est reconstruite et passée au
     gestionnaire d'origine, qui répond comme toujours ;
   - empreinte différente : l'hôte demande une esquisse (blocs de 1152 octets : 4, 8 puis 16),
     en tire les clés qui diffèrent, demande ces lignes seulement, reconstruit la table et vérifie
     son empreinte ;
   - tout échec (esquisse qui ne se décode pas, empreinte fausse, trame illisible, identifiant
-    inconnu, 10 s sans réponse) : l'hôte demande la table entière, au format d'origine.
+    inconnu, table reconstruite refusée par la lecture du jeu, 10 s sans réponse) : le contrôle
+    sort de la file et l'hôte demande la table entière, au format d'origine. Pour un contrôle qu'il
+    ne garde plus, ou une demande sans identifiant, le client renvoie sa dernière table, celle d'un
+    contrôle plus récent : rare, mais l'hôte peut alors comparer deux fois le même état, et
+    `reparation_synchro` y voir deux écarts de suite.
 - **La file.** Pendant l'échange, le contrôle attend dans la file du gestionnaire. Le jeu ne la
   reparcourt qu'à l'arrivée d'un contrôle : quand la table est prête, ou l'échange abandonné, ce
   module reprend lui-même le parcours, depuis le traitement de la réponse.
@@ -1058,9 +1063,10 @@ trames, esquisse, reconstruction) sont dans [synchro_compacte_regle](src/synchro
   qu'il ne garde plus le dit à l'hôte (trame « not kept »), qui abandonne l'échange. Pour une réponse
   qui n'arrive pas du tout, l'hôte arme pendant l'échange un minuteur Windows (`SetTimer`, chaque
   seconde) sur le thread qui traite les contrôles, le seul où il se déclenche : passé 10 s, il
-  reprend le parcours et le gestionnaire demande la table entière. Le minuteur s'arrête quand plus
-  aucun échange n'attend. Une réponse arrivée plus tard est ignorée, et ce contrôle passe par la
-  table entière, comme dans le jeu d'origine.
+  reprend le parcours, le contrôle sort de la file et l'hôte demande la table entière. Ce contrôle
+  n'est comparé que si elle arrive ; un client qui ne garde plus aucune table (rechargé entre-temps)
+  répond « not kept », et il est abandonné. Le minuteur s'arrête quand plus aucun échange n'attend.
+  Une réponse arrivée plus tard est ignorée.
 - **Réparations compressées (hôte → client).** Les cinq parties d'un `NetSyncSnapshot` sont
   compressées (deflate, avec leur taille et leur SHA-256) ; l'en-tête et les deux octets de fin
   restent ceux du jeu. Le client vérifie tout avant que rien n'atteigne le gestionnaire : un message
@@ -1074,10 +1080,12 @@ trames, esquisse, reconstruction) sont dans [synchro_compacte_regle](src/synchro
   leur propre identité et son protocole avec leur jeton. Un client n'envoie d'empreinte qu'à un hôte
   de cette liste, l'hôte ne compresse que pour un client de cette liste ; la lecture reconnaît
   toujours les deux formes.
-- **Ordre.** Posé après `loyaute`, `reparation_synchro`, `sync_notes` et `reload_all` : il enchaîne
-  l'entrée de traitement du contrôle et l'appel du gestionnaire qu'ils ont redirigés, et aucun d'eux
-  ne voit une empreinte à la place d'une table. Un module posé plus tard sur le même appel est appelé
-  avant lui : il voit la ligne témoin d'une empreinte et ne doit lire que l'en-tête du contrôle.
+- **Ordre.** Posé en dernier sur les deux appels qu'il enchaîne. L'appel du gestionnaire de l'hôte
+  passe ensuite par `loyaute`, `reparation_synchro` et `sync_notes`, qui ne voient qu'une table
+  entière (reconstruite, ou envoyée telle quelle). L'entrée de traitement du contrôle passe par
+  `reload_all`, qui voit la ligne témoin d'une empreinte mais n'en lit que l'en-tête. Un module posé
+  plus tard sur l'un de ces appels est appelé avant lui : il voit la ligne témoin, et ne doit lire
+  que l'en-tête du contrôle.
 - **Mesuré** sur une petite carte à deux joueurs, 12 tours dont 8 avec un écart d'IA chez le
   client : contrôles du client 414 Ko → 14 Ko (esquisses et lignes comprises), réparations 444 Ko →
   41 Ko, même issue de synchro qu'avec les deux réglages coupés.
@@ -1089,7 +1097,9 @@ trames, esquisse, reconstruction) sont dans [synchro_compacte_regle](src/synchro
   `… same digest (N rows), table rebuilt`, `… digest differs …, sketch requested`, `… K sketch
   block(s) decoded …`, `… rebuilt table handed to the game's comparison`, `compact sync: repair to
   player P compressed, C bytes instead of B`, `… check no longer kept by the client`, `… no answer
-  for 10 s, full table requested`.
+  for 10 s, full table requested`, `… rebuilt table not taken by the game's reader, full table
+  requested`. Le nombre d'octets d'une empreinte est celui de la table (57), sans les 29 octets
+  d'en-tête du message.
 
 ## Contrôles de synchro plus rapides : cache des hachages de l'hôte
 

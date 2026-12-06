@@ -4,8 +4,8 @@
 //! dans `synchro_compacte_regle.rs`.
 //!
 //! **Le contrôle d'origine.** À la fin d'un tour, chaque client envoie à l'hôte `NetGameSyncCheck` :
-//! une ligne par AutoArchive (clé, hachage, indices des variables modifiées), 230 Ko par client sur
-//! une carte KOTH à 6 joueurs, plus d'un Mo reçu par l'hôte à chaque tour. L'hôte compare
+//! une ligne par AutoArchive (clé, hachage, indices des variables modifiées), 230 Ko par client en
+//! fin de partie à 6 joueurs, plus d'un Mo reçu par l'hôte à chaque tour. L'hôte compare
 //! (`1407f53d0` en DX11) et répond à chacun par un `NetSyncSnapshot`, vide quand tout concorde.
 //!
 //! **Contrôle compact (client → hôte).** À l'écriture du message, le client remplace la table par
@@ -13,8 +13,8 @@
 //! triées, et en entier ses lignes de hachage 0 (l'hôte les répare toujours, avec leurs variables).
 //! Il garde ses quatre dernières tables. Chez l'hôte, la lecture range l'empreinte et met dans la
 //! table du message une seule ligne témoin ; le message suit le chemin d'origine jusqu'à la file du
-//! gestionnaire. Au moment où le gestionnaire d'origine comparerait (même état du jeu, même test
-//! « hôte dans le tour »), ce module calcule les paires de l'hôte :
+//! gestionnaire. Au moment où le gestionnaire d'origine comparerait (même état du jeu, même test :
+//! l'hôte a lui-même répondu à la ronde de synchro), ce module calcule les paires de l'hôte :
 //! - même empreinte : la table du client est celle de l'hôte, plus les variables des lignes de
 //!   hachage 0. Elle est reconstruite dans le message en file et passée au gestionnaire d'origine,
 //!   qui répond comme toujours ;
@@ -25,17 +25,23 @@
 //!   Le jeu ne reparcourt pas sa file pendant cet échange : quand la table est prête, ou l'échange
 //!   abandonné, ce module relance lui-même le parcours, depuis le traitement de la réponse.
 //! - tout échec (esquisse qui ne se décode pas en 16 blocs, empreinte fausse, trame illisible,
-//!   identifiant inconnu, 10 s sans réponse) : l'hôte demande la table entière, que le client renvoie
-//!   au format d'origine. Le message témoin est retiré de la file.
+//!   identifiant inconnu, table reconstruite refusée par la lecture du jeu, 10 s sans réponse) : le
+//!   message témoin est retiré de la file et l'hôte demande la table entière, que le client renvoie
+//!   au format d'origine ; elle entre dans la file comme un contrôle du jeu. Pour un contrôle qu'il ne
+//!   garde plus, ou une demande sans identifiant (trame illisible, empreinte inconnue de l'hôte), le
+//!   client renvoie sa dernière table : celle d'un contrôle plus récent, que l'hôte peut alors comparer
+//!   deux fois. C'est rare ; si cet état diffère, `reparation_synchro` peut y voir deux écarts de
+//!   suite et envoyer sans besoin l'archive entière (`fulldelta`).
 //!
 //! **Jamais d'attente sans fin.** Un client à qui l'hôte demande l'esquisse ou les lignes d'un
 //! contrôle qu'il ne garde plus le dit (`NonGarde`) : l'hôte abandonne l'échange. Une réponse qui
 //! n'arrive pas du tout (envoi perdu, client parti) n'a, elle, rien pour relancer le parcours : pendant
 //! un échange, l'hôte arme donc un minuteur Windows (`SetTimer`, chaque seconde) sur le thread qui
 //! traite les contrôles, le seul où le minuteur se déclenche. Passé 10 s sans réponse, il relance le
-//! parcours, et le gestionnaire demande la table entière. Le minuteur s'arrête quand plus aucun échange
-//! n'attend. Une réponse arrivée plus tard est ignorée : l'échange n'existe plus, et le contrôle passe
-//! par la table entière, comme dans le jeu d'origine.
+//! parcours : le contrôle sort de la file et l'hôte demande la table entière. Il n'est comparé que si
+//! elle arrive ; un client qui ne garde plus aucune table (rechargé entre-temps) répond « not kept »,
+//! et ce contrôle est abandonné. Le minuteur s'arrête quand plus aucun échange n'attend. Une réponse
+//! arrivée plus tard est ignorée : l'échange n'existe plus.
 //!
 //! Les demandes et réponses sont aussi des `NetGameSyncCheck`, reconnues à leur premier mot (à la
 //! place du nombre de lignes) et traitées avant la file ; elles n'y entrent jamais.
@@ -114,7 +120,7 @@ const APPEL: usize = 6;
 const SIG_PARCOURS: &str = "40 56 48 83 EC 20 8B 51 08 48 8B F1 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 85 C0                             0F 84 ?? ?? ?? ?? 8B 46 50 48 6B D0 68";
 const PARCOURS_APPEL: u32 = 0x56;
 /// Gestionnaire de l'hôte, tête : session locale, son joueur réseau, puis le test
-/// `testSync || joueur[0x1f]` (« l'hôte est dans le tour »).
+/// `testSync || joueur[0x1f]` (« l'hôte a répondu à la ronde de synchro »).
 const MARQUE_GESTIONNAIRE: &str = "FF 93 48 01 00 00 8B D0 49 8B CE FF 93 58 01 00 00 0F B6 57 38 84 D2 75 ?? 48 85 C0 74 ?? 38 50 1F 74";
 /// Appel du hachage d'archive dans le gestionnaire (celui que `cache_synchro` redirige).
 const SIG_HACHAGE: &str = "48 8B 4B 08 E8 ?? ?? ?? ?? 8B F0 41 39 46 08 75 ?? 85 C0 0F 85";
@@ -159,7 +165,8 @@ const S_LOCAL: usize = 0x148;
 const S_HOTE: usize = 0x150;
 const S_JOUEUR: usize = 0x158;
 const S_EST_HOTE: usize = 0x1c0;
-const J_DANS_LE_TOUR: usize = 0x1f;
+/// Joueur réseau : a répondu à la ronde de synchro (`PLAYER_ANSWERED` de `reload_all`).
+const J_A_REPONDU: usize = 0x1f;
 /// Flux du jeu : écrire(flux, octets, n), lire(flux, desc, dest, n), garde(flux).
 const F_ECRIRE: usize = 0x28;
 const F_LIRE: usize = 0x30;
@@ -236,7 +243,8 @@ fn adr() -> Option<&'static Adresses> {
     *ADR.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Les lignes de chaque tour : les 30 premières, puis une sur 25.
+/// Les lignes répétées de chaque partie : les 30 premières, puis une sur 25 (compteurs remis à zéro
+/// par `new_game`).
 fn souvent(compteur: &AtomicU32) -> bool {
     let n = compteur.fetch_add(1, Ordering::Relaxed);
     n < 30 || n % 25 == 0
@@ -293,7 +301,6 @@ struct Recue {
     nulles: Vec<Ligne>,
     etape: Etape,
     depuis: Instant,
-    blocs: u32,
 }
 
 enum Entrant {
@@ -698,7 +705,7 @@ unsafe extern "system-unwind" fn lire_controle(flux: usize, table: usize) {
                 e.recues.retain(|_, r| r.depuis.elapsed() < Duration::from_secs(3600));
                 e.prochaine = e.prochaine.wrapping_add(1).max(1);
                 let local = e.prochaine;
-                let r = Recue { joueur: -1, id, lignes, empreinte, nulles, etape: Etape::Nouvelle, depuis: Instant::now(), blocs: 0 };
+                let r = Recue { joueur: -1, id, lignes, empreinte, nulles, etape: Etape::Nouvelle, depuis: Instant::now() };
                 e.recues.insert(local, r);
                 local
             });
@@ -823,7 +830,6 @@ unsafe fn trame_hote(a: &Adresses, session: usize, joueur: i32, t: Trame) {
                 if debut as usize * regle::CELLULES_PAR_BLOC == recues.len() && f == fin =>
             {
                 recues.extend(cellules);
-                r.blocs = fin;
                 let mut d = recues.clone();
                 regle::soustraire(&mut d, &regle::esquisse(&hote, 0, recues.len()));
                 match regle::eplucher(d) {
@@ -1000,12 +1006,13 @@ unsafe fn comparer(mgr: usize, msg: usize) -> u8 {
     if !est_hote(session) {
         return 0;
     }
-    // Le test du jeu : un contrôle de test, ou l'hôte dans le tour.
+    // Le test du jeu : un contrôle de test, ou l'hôte a lui-même répondu à la ronde de synchro ;
+    // sinon le contrôle reste en file.
     let local_np = methode::<unsafe extern "system-unwind" fn(usize, i32) -> usize>(session, S_JOUEUR)(
         session,
         methode::<unsafe extern "system-unwind" fn(usize) -> i32>(session, S_LOCAL)(session),
     );
-    if rd::<u8>(msg + C_TEST) == 0 && (local_np == 0 || rd::<u8>(local_np + J_DANS_LE_TOUR) == 0) {
+    if rd::<u8>(msg + C_TEST) == 0 && (local_np == 0 || rd::<u8>(local_np + J_A_REPONDU) == 0) {
         return 0;
     }
     enum Suite {
@@ -1013,7 +1020,7 @@ unsafe fn comparer(mgr: usize, msg: usize) -> u8 {
         Attendre,
         Retirer,
         Comparer,
-        Passer(Vec<Ligne>),
+        Passer(u64, Vec<Ligne>),
         Delai(u64),
     }
     enum Quoi {
@@ -1040,7 +1047,7 @@ unsafe fn comparer(mgr: usize, msg: usize) -> u8 {
             Quoi::Attendre => Suite::Attendre,
             Quoi::Comparer => Suite::Comparer,
             Quoi::Passer => match e.recues.remove(&local) {
-                Some(Recue { etape: Etape::Prete(lignes), .. }) => Suite::Passer(lignes),
+                Some(Recue { id, etape: Etape::Prete(lignes), .. }) => Suite::Passer(id, lignes),
                 _ => Suite::Retirer,
             },
             Quoi::Retirer => {
@@ -1063,13 +1070,17 @@ unsafe fn comparer(mgr: usize, msg: usize) -> u8 {
             envoyer_trame(a, session, joueur, &Trame::DemandeComplete { id });
             1
         }
-        Suite::Passer(lignes) => {
+        Suite::Passer(id, lignes) => {
             if remplir(a, msg + C_TABLE, &lignes) {
                 journal(&format!("compact sync: player {joueur}: rebuilt table handed to the game's comparison ({} rows)", lignes.len()));
+                appel(mgr, msg)
             } else {
-                journal(&format!("compact sync: player {joueur}: rebuilt table not taken by the game's reader"));
+                // La lecture du jeu vide la table d'abord : une table partielle ferait croire à
+                // l'hôte que des archives manquent chez le client. Comme pour la même empreinte.
+                journal(&format!("compact sync: player {joueur}, check {id:016x}: rebuilt table not taken by the game's reader, full table requested"));
+                envoyer_trame(a, session, joueur, &Trame::DemandeComplete { id });
+                1
             }
-            appel(mgr, msg)
         }
         Suite::Comparer => {
             let Some(hote) = paires_hote(a, mgr) else {
@@ -1234,6 +1245,9 @@ pub(crate) unsafe extern "C-unwind" fn lua_joueurs(l: *mut std::ffi::c_void) -> 
 pub fn new_game() {
     EQUIPES.store(0, Ordering::Relaxed);
     *ETAT.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    for compteur in [&LOGS, &N_ENVOIS, &N_EGALES, &N_COMPRESSEES] {
+        compteur.store(0, Ordering::Relaxed);
+    }
     let cfg = crate::options::read_config().map(|(t, _)| t).unwrap_or_default();
     COMPACT.store(regle::controle_compact(&cfg), Ordering::Relaxed);
     COMPRESSE.store(regle::reparations_compressees(&cfg), Ordering::Relaxed);
@@ -1328,7 +1342,7 @@ pub fn locate(img: &Image) -> Result<Sites, String> {
     let demande_complete = unique(code, text.rva, "full snapshot request", SIG_COMPLET)?;
     let global_reseau = rip(img, demande_complete, COMPLET_RESEAU as u32 + 3, COMPLET_RESEAU as u32 + 7).ok_or("network global not readable")?;
     let session = call(demande_complete + COMPLET_SESSION as u32)?;
-    // Gestionnaire de l'hôte : son appel depuis la file, sa chaîne, le test « hôte dans le tour »,
+    // Gestionnaire de l'hôte : son appel depuis la file, sa chaîne, le test « l'hôte a répondu »,
     // l'appel du hachage d'archive.
     let appel = unique(code, text.rva, "check handler call", SIG_APPEL)? + APPEL as u32;
     let parcours = unique(code, text.rva, "check queue walk", SIG_PARCOURS)?;
@@ -1426,7 +1440,8 @@ pub unsafe fn install() {
         rels[k] = r;
     }
     // Les entrées des tables virtuelles telles qu'elles sont : celle du traitement du contrôle mène
-    // à `reload_all` ; celles de l'instantané doivent être celles du jeu.
+    // à `reload_all`. Celles de l'instantané sont celles du jeu, aucun autre module ne les change ;
+    // la vérification ne sert qu'à ne pas enchaîner un détour posé un jour avant celui-ci.
     let slot = |vt: u32, k: usize| m(vt) + 8 * k;
     let inst = [V_ECRIRE, V_LIRE, V_TRAITER].map(|k| crate::exe::rd::<usize>(slot(s.vtable_instantane, k)));
     let attendu = [V_ECRIRE, V_LIRE, V_TRAITER].map(|k| img.pointer_at(s.vtable_instantane + 8 * k as u32).map(m).unwrap_or(0));
