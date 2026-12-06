@@ -395,6 +395,7 @@ static DERNIER: AtomicUsize = AtomicUsize::new(0);
 static JOUEURS: Mutex<u64> = Mutex::new(0);
 /// Le contrôle en cours vient d'un client qui a le niveau de synchro.
 static NIVEAU_DU_CLIENT: AtomicBool = AtomicBool::new(false);
+/// Lignes écrites depuis le chargement de la partie.
 static LOGS: AtomicU32 = AtomicU32::new(0);
 const MAX_LOGS: u32 = 500;
 
@@ -402,6 +403,11 @@ fn log_limited(msg: &str) {
     if LOGS.fetch_add(1, Ordering::Relaxed) < MAX_LOGS {
         log(&format!("loyalty check: {msg}"));
     }
+}
+
+/// Une partie se charge (`creation_sur_place::nouvelle_partie`) : le journal retrouve toutes ses lignes.
+pub fn nouvelle_partie() {
+    LOGS.store(0, Ordering::Relaxed);
 }
 
 /// Le réglage `loyaute_synchro` (dernière occurrence ; `on` par défaut).

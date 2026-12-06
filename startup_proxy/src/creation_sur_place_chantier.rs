@@ -561,8 +561,11 @@ impl Chantier<'_> {
         let u = non_nul(fonction::<FnU32>(o.place)(unites, numero(x.cle)))?;
         self.lire(u + UNIT_ARCHIVE, flux);
         fonction::<Fn1>(o.typer)(u);
-        // Pas inscrite : il manque toujours un objet, le rechargement est demandé.
+        // Pas inscrite : il manque toujours un objet, le rechargement est demandé. Elle quitte d'abord son
+        // conteneur, où l'IA la trouverait sans les données de son type. Pas par la fabrique : la mort
+        // d'une unité prévient ses écouteurs, qui les liraient aussi.
         if rd::<usize>(u + UNIT_TYPE_DATA) == 0 {
+            fonction::<FnU32>(o.liberer)(unites + UNITS_POOL, numero(x.cle));
             return Err("its type is unknown".into());
         }
         for f in [o.inscrire, o.afficher] {

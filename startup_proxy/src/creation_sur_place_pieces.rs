@@ -179,6 +179,17 @@ const SUBSCRIBE: &str = "48 89 5C 24 08 57 48 83 EC 70 48 89 4C 24 20 48 8D 05 ?
 const UNIT_TYPE: &str = "48 89 5C 24 08 57 48 83 EC 20 8B 99 C8 00 00 00 48 8B F9 E8 ?? ?? ?? ?? 8B D3 48 8B C8 E8 ?? ?? ?? ?? 48 8D 8F B8 00 00 00 \
                          48 85 C0 74 1C 48 89 87 98 00 00 00 8B 58 14 E8 ?? ?? ?? ?? 89 18 48 8B 5C 24 30 48 83 C4 20 5F C3 48 C7 87 98 00 00 00 00 00 00 00 \
                          E8 ?? ?? ?? ?? 48 8B 5C 24 30 C7 00 FF FF FF FF 48 83 C4 20 5F C3";
+/// Retrait d'un objet de son conteneur à places (`180265d80`) : son destructeur, puis sa place libérée.
+/// C'est la dernière étape du retrait d'une unité (`18034d4e0`) et de celui d'une ville, sans leurs
+/// événements. Les 21 octets où la place libérée passe en tête sont libres : le proxy GameCore les
+/// remplace (`places_libres`).
+const POOL_REMOVE: &str = "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 41 56 48 83 EC 20 4C 8B 09 45 33 F6 48 8B 41 08 48 8B D9 49 2B \
+     C1 0F B7 EA 44 8B C5 48 C1 F8 03 41 C1 E8 03 41 8B F6 44 3B C0 0F 83 B6 00 00 00 8B CD 48 89 7C 24 30 42 8D 04 C5 00 00 \
+     00 00 2B C8 48 8D 14 49 4B 8B 0C C1 48 8D 3C D1 48 8B 0C D1 48 85 C9 74 72 48 8B 01 33 D2 FF 10 4C 89 37 48 3B 7B 40 75 \
+     21 48 8B 47 08 48 85 C0 74 0E 4C 89 70 10 48 8B 47 08 48 89 43 40 EB 36 4C 89 73 40 4C 89 73 38 EB 2C 48 8B 77 10 48 3B \
+     7B 38 75 0E 4C 89 76 08 48 8B 47 10 48 89 43 38 EB 14 48 8B 47 08 48 89 70 10 48 8B 4F 10 48 8B 47 08 48 89 41 08 \
+     ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? \
+     48 8B 7C 24 30 48 8B C6 48 8B 5C 24 38 48 8B 6C 24 40 48 8B 74 24 48 48 83 C4 20 41 5E C3 48 8B C6 EB E5";
 /// Entrée de contrôle à une place donnée (`180400200`) : la fonction de ce conteneur, les autres en
 /// diffèrent par la taille de l'objet.
 const ENTRY_ALLOC: &str = "48 89 5C 24 20 56 48 83 EC 20 0F B7 F2 48 8B D9 8D 56 01 E8 ?? ?? ?? ?? 4C 8B 1B 44 8B C6 41 C1 E8 03 8B D6 4B 8B 0C C3 \
@@ -268,6 +279,8 @@ pub(super) struct Unites {
     pub(super) donnees: usize,
     pub(super) inscrire: usize,
     pub(super) afficher: usize,
+    /// Rend sa place au conteneur, sans la mort de l'unité ni ses événements.
+    pub(super) liberer: usize,
 }
 
 pub(super) struct Villes {
@@ -331,7 +344,7 @@ pub(super) struct Troncons {
 }
 
 /// Cherchées une fois par GameCore chargé.
-const CHERCHES: [(&str, &str); 11] = [
+const CHERCHES: [(&str, &str); 12] = [
     ("tree subscription", SUBSCRIBE),
     ("control entry", ENTRY_ALLOC),
     ("unit type", UNIT_TYPE),
@@ -343,15 +356,16 @@ const CHERCHES: [(&str, &str); 11] = [
     ("player AI load", PLAYER_AI_LOADED),
     ("formation unit removal", FORMATION_QUITTER),
     ("trade segment number", ROUTE_NUMBER),
+    ("pool removal", POOL_REMOVE),
 ];
 /// (module, adresses de `CHERCHES`).
-static CHERCHEES: Mutex<(usize, [usize; 11])> = Mutex::new((0, [0; 11]));
+static CHERCHEES: Mutex<(usize, [usize; 12])> = Mutex::new((0, [0; 12]));
 
-unsafe fn cherchees(module: usize) -> Result<[usize; 11], String> {
+unsafe fn cherchees(module: usize) -> Result<[usize; 12], String> {
     let mut c = CHERCHEES.lock().unwrap_or_else(|e| e.into_inner());
     // Un autre GameCore a pu être chargé à la même adresse.
     if c.0 != module || CHERCHES.iter().zip(c.1).any(|((_, m), at)| !motifs::correspond(at, &motifs::motif(m))) {
-        let mut la = [0; 11];
+        let mut la = [0; 12];
         for (at, (nom, m)) in la.iter_mut().zip(CHERCHES) {
             match motifs::chercher(module, &motifs::motif(m))[..] {
                 [h] => *at = h,
@@ -420,7 +434,7 @@ unsafe fn poignees(contrats_arbre: usize, charger: usize) -> Poignees {
 /// Les fonctions appelées par celles de la fabrique, dont les octets sont vérifiés.
 unsafe fn pieces(
     fabrique: HashMap<Genre, Fabrique>,
-    [abonner, entree, typer, table, preparer, charger, contrats_ia, contrats_arbre, ia_joueur, quitter_formation, numero_troncon]: [usize; 11],
+    [abonner, entree, typer, table, preparer, charger, contrats_ia, contrats_arbre, ia_joueur, quitter_formation, numero_troncon, liberer]: [usize; 12],
 ) -> Outils {
     let appel = |g: Genre, o: usize| motifs::cible_rel32(fabrique[&g].creer + o);
     let globale = |g: Genre, o: usize| {
@@ -439,6 +453,7 @@ unsafe fn pieces(
             donnees: motifs::cible_rel32(typer + 0x1d),
             inscrire: appel(Genre::Unite, 0x49),
             afficher: appel(Genre::Unite, 0x51),
+            liberer,
         },
         ville: Villes {
             place: appel(Genre::Ville, 0x28),
@@ -512,6 +527,13 @@ mod tests {
         for m in motifs {
             assert_eq!(uniques(m), 1, "{m}");
         }
+        // Les octets libres du retrait d'un conteneur sont ceux que remplace `places_libres` (proxy
+        // GameCore), et eux seuls.
+        let p = pattern(POOL_REMOVE);
+        let h = find_pattern(code, &p)[0];
+        let libres: Vec<u8> = p.iter().enumerate().filter(|(_, o)| o.is_none()).map(|(i, _)| code[h + i]).collect();
+        let fin = [0x8B, 0x4B, 0x2C, 0x89, 0x4F, 0x08, 0x83, 0x7B, 0x30, 0xFF, 0x89, 0x6B, 0x2C, 0x75, 0x03, 0x89, 0x6B, 0x30, 0xFF, 0x4B, 0x20];
+        assert_eq!(libres, fin);
         // La destruction d'un tronçon a les octets d'une autre fonction, qui saute ailleurs.
         let vers = |h: &usize, o: usize, m: &str| {
             let m = pattern(m);

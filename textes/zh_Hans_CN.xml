@@ -294,7 +294,7 @@
 			<Text>缺失对象无需重新载入即可修复</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="zh_Hans_CN">
-			<Text>当主机拥有您的游戏中缺少的对象（单位、编队、城市、区域、商路、修改器、AI 行动、行为树和合约），或者相反时，您的游戏会直接创建或移除它们，而不是重新载入整局游戏。如果无法安全完成，则照常重新载入。仅限 Gathering Storm。仅当主机的 BGE 版本支持此功能时才会启用。</Text>
+			<Text>当主机拥有您的游戏中缺少的对象（单位、编队、城市、区域、商路、修改器、AI 行动、行为树和合约），或者相反时，您的游戏会直接创建或移除它们，而不是重新载入整局游戏。如果无法安全完成，则照常重新载入。仅限 Gathering Storm。仅当主机的 BGE 版本支持此功能时才会启用。只有当所有人类玩家都使用此版本时，修复才能持续；否则相同的对象会反复出现，直到游戏重新载入。</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="zh_Hans_CN">
 			<Text>在旗帜上显示建造者次数</Text>

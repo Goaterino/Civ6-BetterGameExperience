@@ -294,7 +294,7 @@
 			<Text>Objetos ausentes reparados sin recarga</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="es_ES">
-			<Text>Cuando el anfitrión tiene objetos (unidades, formaciones, ciudades, distritos, rutas comerciales, modificadores, operaciones, árboles de comportamiento y contratos de la IA) que tu juego no tiene, o al revés, tu juego los crea o los elimina en vez de recargar toda la partida. Si no puede hacerlo sin riesgo, la partida se recarga como siempre. Solo Gathering Storm. Solo se activa si el anfitrión tiene una versión de BGE compatible.</Text>
+			<Text>Cuando el anfitrión tiene objetos (unidades, formaciones, ciudades, distritos, rutas comerciales, modificadores, operaciones, árboles de comportamiento y contratos de la IA) que tu juego no tiene, o al revés, tu juego los crea o los elimina en vez de recargar toda la partida. Si no puede hacerlo sin riesgo, la partida se recarga como siempre. Solo Gathering Storm. Solo se activa si el anfitrión tiene una versión de BGE compatible. Una reparación solo se mantiene si todos los jugadores humanos tienen esta versión; si no, los mismos objetos vuelven una y otra vez hasta que la partida se recarga.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="es_ES">
 			<Text>Cargas de los constructores en su bandera</Text>

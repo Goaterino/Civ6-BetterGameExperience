@@ -936,8 +936,14 @@ diagnostic) :
   `rollover_proxy.cfg` : cette machine n'annonce plus de niveau de synchro (ci-dessous). Journal :
   `loyalty check: ...`.
 - [synchro_commune](src/synchro_commune.rs) : `creation_sur_place` et `loyaute` n'agissent chez un client
-  que si l'hôte a une version de BGE qui les prend en charge. Les autres joueurs ne comptent pas : le
-  contrôle compare un client à l'hôte, jamais deux clients, et rien n'est envoyé aux autres. Chaque
+  que si l'hôte a une version de BGE qui les prend en charge. Les autres joueurs ne comptent pas pour
+  cela : le contrôle compare un client à l'hôte, jamais deux clients, et rien n'est envoyé aux autres.
+  Ils comptent pour qu'une réparation tienne : les objets suivants du client ne prennent les places et
+  les numéros de ceux de l'hôte qu'avec les correctifs POL `places_libres` et `numeros_serie` (proxy
+  GameCore), actifs seulement si tous les joueurs humains ont cette version. Sinon, des objets d'un
+  seul côté reviennent aux contrôles suivants, chaque réparation renvoie ses données de création (hors
+  du volume de `resynchro_volume`), et les règles d'abandon de `creation_sur_place` finissent par
+  laisser le rechargement d'origine. Chaque
   machine annonce son niveau dans le salon (`BGD_SYNCHRO = "<niveau>#<jeton personnel>"`) ; en partie,
   le `partie.lua` du client relit celle de l'hôte à chaque arrivée, migration et tour. Le réglage de
   l'hôte ne compte pas : `creation_sur_place=off` n'agit que chez le client qui l'a. Journal :

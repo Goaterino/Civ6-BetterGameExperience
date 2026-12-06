@@ -296,6 +296,7 @@ static REQUEST_FN: AtomicUsize = AtomicUsize::new(0);
 static DEMANDEE: AtomicBool = AtomicBool::new(false);
 /// Le réglage ; le détour reste posé sans lui, pour `loyaute`.
 static ACTIVE: AtomicBool = AtomicBool::new(false);
+/// Lignes écrites depuis le chargement de la partie.
 static LOGS: AtomicU32 = AtomicU32::new(0);
 const MAX_LOGS: u32 = 1000;
 
@@ -328,9 +329,12 @@ unsafe fn fonction<F: Copy>(at: usize) -> F {
 
 static HISTORIQUE: Mutex<Option<Historique>> = Mutex::new(None);
 
-/// Une partie se charge (nouvelle, sauvegarde ou rechargement complet) : ses contrôles repartent de zéro.
+/// Une partie se charge (nouvelle, sauvegarde ou rechargement complet) : ses contrôles repartent de zéro,
+/// et les journaux d'ici et de `loyaute` retrouvent toutes leurs lignes.
 pub fn nouvelle_partie() {
     *HISTORIQUE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    LOGS.store(0, Ordering::Relaxed);
+    crate::loyaute::nouvelle_partie();
 }
 
 /// Ce que l'instantané demande : objets d'un seul côté, et modificateurs des deux à refaire.
