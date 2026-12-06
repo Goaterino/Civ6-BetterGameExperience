@@ -810,3 +810,61 @@ if Civ6Proxy_MorceauxReseau ~= nil then
 		end
 	end
 end
+
+-- Compact end-of-turn sync check and compressed repairs (startup_proxy/src/synchro_compacte.rs). A
+-- machine without them would misread both, so they are only used with the players that announce this
+-- machine's version of BGE under their own identity (their Steam ID), in a network game with POL on.
+-- As for the chunks, a player back with the announcement they left with does not count: they may be
+-- on the stock game. Every other player keeps the game's own messages.
+--   Civ6Proxy_SynchroCompacte(ids) -> "id,id" player IDs of those players, or ""
+if Civ6Proxy_SynchroCompacte ~= nil then
+	local last = nil;
+
+	local function Announce(pc)
+		return string.match(tostring((pc:GetValue("BGD_VERSION"))), "^([^@#:]*)@([^@#:]*)#([^@#:,]*)$");
+	end
+
+	local function Equipped()
+		if not GameConfiguration.IsNetworkMultiplayer() or GameConfiguration.IsPlayByCloud()
+			or Civ6Proxy_PolActifs() ~= 1 then
+			return "";
+		end
+		local me = Network.GetLocalPlayerID();
+		local mine = PlayerConfigurations[me] and Announce(PlayerConfigurations[me]);
+		if mine == nil then return ""; end
+		local ids = {};
+		for _, id in ipairs(GameConfiguration.GetMultiplayerPlayerIDs()) do
+			if id ~= me and Network.IsPlayerConnected(id) then
+				local pc = PlayerConfigurations[id];
+				local steam = pc and pc.GetNetworkIdentifer ~= nil and tostring(pc:GetNetworkIdentifer() or "") or "";
+				local version, _, perso = nil, nil, nil;
+				if pc ~= nil then version, _, perso = Announce(pc); end
+				local ident = perso and string.match(perso, "~(%d+)$");
+				if version == mine and string.match(steam, "^%d+$") and ident == steam
+					and not (perso ~= nil and BGD_PartieDepart(id) == perso) then
+					table.insert(ids, tostring(id));
+				end
+			end
+		end
+		return table.concat(ids, ",");
+	end
+
+	local function Update()
+		local ok, ids = pcall(Equipped);
+		if not ok then
+			BGD_PartieJournal("compact sync: error: " .. tostring(ids));
+			ids = "";
+		end
+		if ids ~= last then
+			last = ids;
+			Civ6Proxy_SynchroCompacte(ids);
+		end
+	end
+
+	for _, name in ipairs({ "LoadScreenClose", "PlayerInfoChanged", "MultiplayerPlayerConnected",
+		"MultiplayerPrePlayerDisconnected", "MultiplayerPostPlayerDisconnected", "MultiplayerHostMigrated", "TurnBegin" }) do
+		if Events[name] ~= nil then
+			Events[name].Add(Update);
+		end
+	end
+end

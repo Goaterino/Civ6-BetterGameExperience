@@ -119,5 +119,78 @@ do
 	Expect("World Congress: and only once", #game.sent <= 2);
 end
 
+-- Compact sync block: the players that announce this machine's version under their own Steam ID,
+-- in a network game with POL on. Only TurnBegin is fired: no other block listens to it here.
+do
+	local sent, handlers, pol, partis = {}, {}, 1, nil;
+	local Events = setmetatable({}, { __index = function(t, name)
+		local event = { Add = function(f)
+			handlers[name] = handlers[name] or {};
+			table.insert(handlers[name], f);
+		end };
+		rawset(t, name, event);
+		return event;
+	end });
+	-- id -> announced version, Steam ID, connected.
+	local players = {
+		[0] = { announce = "9.9.9@tok#Me~111", steam = "111", connected = true },
+		[1] = { announce = "9.9.9@tok#Ann~222", steam = "222", connected = true },
+		[2] = { announce = "9.9.8@tok#Bob~333", steam = "333", connected = true },
+		[3] = { announce = "9.9.9@tok#Cat~999", steam = "444", connected = true },
+		[4] = { announce = "9.9.9@tok#Dan~555", steam = "555", connected = false },
+		[5] = { steam = "666", connected = true },
+	};
+	local env = {
+		pcall = pcall, tostring = tostring, tonumber = tonumber, type = type, ipairs = ipairs, pairs = pairs,
+		string = string, table = table, os = os,
+		Events = Events,
+		GameConfiguration = {
+			IsNetworkMultiplayer = function() return true; end,
+			IsPlayByCloud = function() return false; end,
+			GetMultiplayerPlayerIDs = function() return { 0, 1, 2, 3, 4, 5 }; end,
+		},
+		Network = {
+			GetLocalPlayerID = function() return 0; end,
+			GetGameHostPlayerID = function() return 1; end,
+			IsGameHost = function() return false; end,
+			IsPlayerConnected = function(id) return players[id].connected; end,
+		},
+		PlayerConfigurations = {},
+		Civ6Proxy_Journal = function() end,
+		Civ6Proxy_PolActifs = function() return pol; end,
+		Civ6Proxy_SynchroCompacte = function(ids) table.insert(sent, ids); end,
+	};
+	for id, p in pairs(players) do
+		env.PlayerConfigurations[id] = {
+			GetValue = function(_, key)
+				if key == "BGD_VERSION" then return p.announce; end
+				if key == "BGD_PARTIS" and id == 1 then return partis; end
+			end,
+			GetNetworkIdentifer = function() return p.steam; end,
+		};
+	end
+	assert(load(SOURCE, "@partie.lua", "t", env))();
+	local function Turn()
+		for _, f in ipairs(handlers.TurnBegin or {}) do f(); end
+	end
+	Turn();
+	Expect("compact sync: only the player with this version under its own identity", sent[1] == "1");
+	Turn();
+	Expect("compact sync: no call when nothing changed", #sent == 1);
+	players[2].announce = "9.9.9@tok#Bob~333";
+	Turn();
+	Expect("compact sync: a player who updates is added", sent[2] == "1,2");
+	-- The host noted player 2 leaving with this announcement: back with it, maybe on the stock game.
+	partis = "2=Bob~333";
+	Turn();
+	Expect("compact sync: a player back with the announcement they left with is not counted", sent[3] == "1");
+	players[2].announce = "9.9.9@tok#Bob2~333";
+	Turn();
+	Expect("compact sync: counted again with a new announcement", sent[4] == "1,2");
+	pol = 0;
+	Turn();
+	Expect("compact sync: nobody with POL off", sent[5] == "");
+end
+
 print(failures == 0 and "all passed" or (failures .. " failure(s)"));
 os.exit(failures == 0 and 0 or 1);

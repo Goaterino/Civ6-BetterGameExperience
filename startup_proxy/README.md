@@ -1029,6 +1029,56 @@ piste 2).
 
 Pas encore essayé en partie : le seuil n'a été vérifié que sur les chiffres des rapports.
 
+## Contrôle de synchro compact et réparations compressées
+
+[synchro_compacte](src/synchro_compacte.rs) (`controle_compact=on|off` et
+`reparations_compressees=on|off`, `on` par défaut), seulement entre machines qui annoncent la même
+version de BGE, en partie réseau, correctifs POL actifs. Les règles indépendantes de l'exe (SHA-256,
+trames, esquisse, reconstruction) sont dans [synchro_compacte_regle](src/synchro_compacte_regle.rs).
+
+- **Le constat.** À chaque fin de tour, chaque client envoie à l'hôte sa table de contrôle, une
+  ligne par archive : 30 Ko sur une petite carte à deux joueurs, 230 Ko par client (médiane) sur une
+  carte KOTH à six joueurs, où l'hôte reçoit plus d'un Mo par tour. Presque toujours, tout concorde.
+- **Contrôle compact (client → hôte).** Le client envoie une empreinte de 57 octets : un
+  identifiant, le nombre de lignes, le SHA-256 de ses paires (clé, hachage) triées, et en entier ses
+  lignes de hachage 0, que l'hôte répare toujours avec leurs variables. Il garde ses quatre dernières
+  tables. L'hôte compare au moment où le jeu comparerait (même état, même test « hôte dans le
+  tour ») :
+  - même empreinte que ses propres paires : la table du client est reconstruite et passée au
+    gestionnaire d'origine, qui répond comme toujours ;
+  - empreinte différente : l'hôte demande une esquisse (blocs de 1152 octets : 1, 2, 4, 8 puis 16),
+    en tire les clés qui diffèrent, demande ces lignes seulement, reconstruit la table et vérifie
+    son empreinte ;
+  - tout échec (esquisse qui ne se décode pas, empreinte fausse, trame illisible, identifiant
+    inconnu, 30 s sans réponse) : l'hôte demande la table entière, au format d'origine.
+- **La file.** Pendant l'échange, le contrôle attend dans la file du gestionnaire. Le jeu ne la
+  reparcourt qu'à l'arrivée d'un contrôle : quand la table est prête, ou l'échange abandonné, ce
+  module reprend lui-même le parcours, depuis le traitement de la réponse.
+- **Réparations compressées (hôte → client).** Les cinq parties d'un `NetSyncSnapshot` sont
+  compressées (deflate, avec leur taille et leur SHA-256) ; l'en-tête et les deux octets de fin
+  restent ceux du jeu. Le client vérifie tout avant que rien n'atteigne le gestionnaire : un message
+  qui échoue n'est pas appliqué et le client demande l'instantané complet. Une réparation de moins
+  de 512 octets, ou que deflate ne réduit pas, part telle quelle.
+- **Avec qui.** `partie.lua` passe (`Civ6Proxy_SynchroCompacte`) les joueurs connectés qui annoncent
+  la version de cette machine sous leur propre identité. Un client n'envoie d'empreinte qu'à un hôte
+  de cette liste, l'hôte ne compresse que pour un client de cette liste ; la lecture reconnaît
+  toujours les deux formes. Une machine où les détours n'ont pas pu être posés annonce le suffixe
+  `-s0`. Un Mac annonce `-macos-partiel` : il reçoit toujours les messages du jeu.
+- **Ordre.** Posé après `loyaute`, `reparation_synchro`, `sync_notes` et `reload_all` : il enchaîne
+  l'entrée de traitement du contrôle et l'appel du gestionnaire qu'ils ont redirigés, et aucun d'eux
+  ne voit une empreinte à la place d'une table.
+- **Mesuré** sur une petite carte à deux joueurs, 12 tours dont 8 avec un écart d'IA chez le
+  client : contrôles du client 414 Ko → 14 Ko (esquisses et lignes comprises), réparations 444 Ko →
+  41 Ko, même issue de synchro qu'avec les deux réglages coupés.
+- **Sites, sans table d'adresses**, vérifiés à l'installation et par `sites_dans_les_exes`. En DX12
+  .74 : table du contrôle `14104ead0`, table de l'instantané `141050d70`, gestionnaire de l'hôte
+  `1407f65e0`, parcours de la file `1407f9cd0` ; en DX11 .74 : `14103f590`, `141041830`,
+  `1407f53d0`, `1407f8ac0`.
+- **Journal** : `compact sync: check … sent as a digest to host H: N rows, 57 bytes instead of B`,
+  `… same digest (N rows), table rebuilt`, `… digest differs …, sketch requested`, `… K sketch
+  block(s) decoded …`, `… rebuilt table handed to the game's comparison`, `compact sync: repair to
+  player P compressed, C bytes instead of B`.
+
 ## Contrôles de synchro plus rapides : cache des hachages de l'hôte
 
 [cache_synchro](src/cache_synchro.rs) (`cache_synchro=on|verify|off`, `on` par défaut depuis la 0.15.0), **hôte

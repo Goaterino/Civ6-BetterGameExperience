@@ -246,12 +246,13 @@ fn version_du_fichier() -> Option<String> {
 /// encore publiés. Une machine dont le tampon de réception n'a pas pu être agrandi (`debit_steam`)
 /// ajoute `-t0` : elle planterait sur les gros morceaux réseau des autres. Une autre machine n'est
 /// donc comptée, pour les correctifs POL comme pour les gros morceaux, que si elle annonce la même
-/// chose.
+/// chose. Une machine où les détours de `synchro_compacte` n'ont pas pu être posés ajoute `-s0` : elle
+/// lirait mal le contrôle compact et les réparations compressées des autres.
 pub fn version_annoncee() -> String {
     #[cfg(feature = "diag")]
-    return format!("{VERSION}-diag{}", crate::debit_steam::announced_suffix());
+    return format!("{VERSION}-diag{}{}", crate::debit_steam::announced_suffix(), crate::synchro_compacte::suffixe_annonce());
     #[cfg(not(feature = "diag"))]
-    format!("{VERSION}{}", crate::debit_steam::announced_suffix())
+    format!("{VERSION}{}{}", crate::debit_steam::announced_suffix(), crate::synchro_compacte::suffixe_annonce())
 }
 
 /// `Civ6Proxy_Version()` → la version ; ou nil et la raison si cette machine n'appliquerait pas les
@@ -497,6 +498,7 @@ const PARTIE_NATIVES: Natives = &[
     (crate::rejoin::lua_keep_check, b"Civ6Proxy_RejoinKeepCheck\0"),
     (crate::absent_turn::lua_end_turn, b"Civ6Proxy_EndTurnFor\0"),
     (crate::debit_steam::lua_set_peers, b"Civ6Proxy_MorceauxReseau\0"),
+    (crate::synchro_compacte::lua_joueurs, b"Civ6Proxy_SynchroCompacte\0"),
 ];
 const OPTION_NATIVES: Natives = &[
     (lua_log, b"Civ6Proxy_Journal\0"),
@@ -524,6 +526,7 @@ pub unsafe fn prepare_partie(l: *mut std::ffi::c_void, src: &[u8]) -> Vec<u8> {
     crate::sync_notes::new_game();
     crate::creation_sur_place::nouvelle_partie();
     crate::coupure_pol::nouvelle_partie();
+    crate::synchro_compacte::new_game();
     publish_natives(l, PARTIE_NATIVES, "partie");
     patch_in_game_lua(src)
 }

@@ -34,6 +34,7 @@ mod relink;
 mod pings;
 mod snapshots;
 mod reparation_synchro;
+mod synchro_compacte;
 mod cache_synchro;
 mod relecture_sur_place;
 mod archives;
@@ -225,6 +226,10 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
             loyaute::install();
             ecouteurs_lua::install();
             attente_ecouteurs::install();
+            // Après loyaute, reparation_synchro, sync_notes et reload_all : il enchaîne l'entrée de
+            // traitement du contrôle et l'appel du gestionnaire de l'hôte qu'ils ont redirigés, et aucun
+            // d'eux ne voit une empreinte à la place d'une table.
+            synchro_compacte::install();
             let exe_base = win::GetModuleHandleW(std::ptr::null()) as usize;
             assets::install(exe_base);
             ramasse_miettes::install(exe_base);
