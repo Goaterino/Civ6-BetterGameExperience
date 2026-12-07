@@ -697,6 +697,73 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   détour et `ST_POL` est retiré. Adresses identiques en 1.0.12.58 et 1.0.12.74.
 - **Tests.** `cargo test`, `check_hooks.py`.
 
+## Analyse des villes par l'IA : notes des bâtiments (correctif POL)
+
+[src/analyse_villes.rs](src/analyse_villes.rs).
+
+- **Le défaut du jeu.** À chaque tour, l'IA de chaque joueur lance une tâche « City Analysis » par
+  ville (`1803d8fc0`), en parallèle sur les fils de travail. Chaque tâche réécrit sur place les
+  fiches des cases de sa ville, dont les notes des bâtiments (`m_buildingEvaluations`). Deux notes
+  lisent ce qui change pendant ce temps :
+  - celle d'un bâtiment à l'effet `EFFECT_ADJUST_UNIT_BUILD_CHARGES` (pyramides, ou bâtiment qu'un
+    mod dote de charges) prend le meilleur score d'aménagement de toutes les villes du joueur
+    (`180481460`), dans les fiches que les autres tâches sont en train de réécrire ;
+  - celle d'un bâtiment à l'effet `EFFECT_ADJUST_VALID_FEATURES_DISTRICTS` (canal de Panama d'un mod
+    courant) porte sur toutes les villes du joueur : pour chacune, la meilleure case pour un quartier
+    (`1803e5550`, avec les notes des quartiers que la fiche désigne en `+0x20`) et une case à une
+    caractéristique (`1803e6480`), dans les fiches que leurs tâches réécrivent.
+
+  Les deux sautent les cases réservées par un contrat vivant de l'IA de contrôle (`m_reservations`,
+  sept contrôles dans l'analyse, recherche du contrat `1804019f0`), que le fil principal crée et
+  termine pendant le tour. L'hôte et un client trouvent deux valeurs, réparées par delta à chaque
+  contrôle, et ça recommence au tour suivant. Sur une partie standard à 150 mods, des villes l'ont
+  fait vingt tours de suite (canal de Panama), jusqu'au rechargement par la limite de volume des
+  réparations.
+
+  Un octet des fiches dépend en plus de la mémoire de la machine : le constructeur d'une fiche
+  (`1803ee350`, `1803ee560`) laisse `+0x51` (quartier en chantier sur la case) tel quel, et la mise à
+  jour de la fiche (`1803e2aa0`) ne l'écrit pas pour une case tenue par une autre ville. La case à une
+  caractéristique (`1803e6480`) saute une case où il n'est pas nul. Sur la partie de test, une case
+  y gardait 112 sur l'hôte et 0 sur le client, et la ville comptait pour le canal de Panama sur le
+  client seulement, tour après tour.
+- **Les détours.** Remise à zéro du gestionnaire (`1803d98f0`), appelée au début de chaque tour par
+  l'IA de contrôle de chaque joueur, depuis la routine de début de tour, sur le fil principal, avant
+  toute tâche d'analyse : chaque ville du gestionnaire reçoit sa valeur, calculée par les fonctions du
+  jeu (`1803e5750`, `1803e8000`) sur ses fiches telles que l'analyse précédente les a laissées, ses
+  cases tenues par un contrat vivant, et une copie de ses fiches et des notes de ses quartiers (les
+  vues des fiches recalées dans la copie). Entrée du travail d'une tâche (`1803e2a40`) : le relevé de
+  son joueur, pour son fil. Entrées de `1803e5550` et `1803e6480` : appelées par une tâche pour une
+  autre ville que la sienne, elles reçoivent une IA de ville de remplacement (la ville, la copie des
+  fiches, leur nombre : tout ce qu'elles lisent de l'IA de ville). Mise à jour d'une fiche, case
+  tenue par une autre ville : ses deux écritures (`+0x57`, `+0x55` à zéro) passent par un saut qui
+  les refait, puis écrit `+0x51` à zéro.
+- **Les relais.** Corps de la boucle de `180481460` : dans une tâche, toutes les villes sont lues
+  dans le relevé, celle de la tâche comprise ; hors des tâches, dans le dernier relevé du joueur de
+  la ville ; une ville absente du relevé (fondée ou prise pendant le tour) ne compte pas. Les sept
+  contrôles de réservation : dans une tâche, une case est tenue si elle l'était au début du tour ;
+  hors des tâches, la recherche du jeu. Pour un joueur pas encore relevé (le tour d'un chargement),
+  tout se lit comme dans le jeu. Relever au passage du gestionnaire qui lance les tâches ne suffisait
+  pas : ce passage attend les tâches hors tour des IA de recherche, de culture et de diplomatie, il
+  dépend donc de la machine, et les réservations changent entre deux passages.
+- **Correctif POL, réseau seulement, sans réglage.** Même règle que les précédents (`BgdPolActifs`),
+  et `BgdPartieReseau`. Sans eux, les relais appellent les mêmes fonctions que le jeu, dans le même
+  ordre, et le saut de la fiche fait les deux mêmes écritures (l'octet qu'il lit est posé au début de
+  chaque tour).
+- **Garde-fou.** Les sites sont cherchés par leurs octets, aux mêmes endroits en 1.0.12.72 (aux mêmes
+  adresses que 1.0.12.58) et en 1.0.12.74 (`1804814d0`, `1803d91b0`, `1803e2300`, `1803e4e10`,
+  `1803e5d40`, `1803e25f4`, sept contrôles de `1803de70b` à `1803e79c3`). Le lancement d'une tâche doit placer la
+  tâche en `+0x490` de l'IA de ville ; la meilleure case doit lire le joueur de la ville en `+0x90`
+  puis `+0xd8`, et les fiches en `+0x4c8` (nombre en `+0x4d8`, 0x78 octets, emplacement en `+0x48`) ;
+  les sept contrôles doivent appeler les deux mêmes fonctions ; les deux fonctions des quartiers sont
+  trouvées par leurs appels dans l'évaluation de l'effet, leurs débuts vérifiés, et le tableau des
+  notes des quartiers doit être en `+0x508` (données `+0x518`, nombre `+0x528`) ; la mise à jour d'une
+  fiche doit écrire `+0x51` sur ses autres chemins, et la case à une caractéristique le lire. Sinon
+  rien n'est posé et `ST_POL` est retiré.
+- **Tests.** `cargo test` : sites et octets écrits, choix des valeurs (relevé du joueur, ville de la
+  tâche comprise, ville absente du relevé, relevé suivant pendant une tâche, joueurs séparés, lecture
+  hors des tâches), réservations du début du tour, fiches des autres villes lues dans la copie, vues
+  des quartiers recalées dans la copie, code du saut de la fiche.
+
 ## Départ et fin de tour simultanés (option de partie « No First/Last moves (BGE) »)
 
 [src/depart.rs](src/depart.rs), [src/ui_depart.lua](src/ui_depart.lua),
