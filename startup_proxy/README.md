@@ -196,7 +196,7 @@ dans les builds locaux : la release est compilée sans la feature `diag`
   longues que leur seuil, et 500 fois au plus par zone.
 - **Ce que fait le proxy.** Il détourne la fermeture dès DllMain, avant que l'exe exécute son code. Il
   la retrouve par une signature de 24 octets, identique dans les deux exes. Chaque zone est notée dans
-  un tampon circulaire de 65 536 entrées : thread, nom (47 octets au plus), début et fin en QPC.
+  un tampon circulaire de 524 288 entrées (un clic du salon chronométré en ferme plus de 100 000) : thread, nom (47 octets au plus), début et fin en QPC.
 - **Le fichier.** Un thread d'écriture vide le tampon toutes les 100 ms dans
   `%LOCALAPPDATA%\Civ6RolloverProxy\zones\zones-<pid>-<horodatage>.bin`, environ 1 Mo par seconde.
   Le format est décrit en tête de `zones.rs`. Les zones perdues parce que le tampon a débordé sont
@@ -206,6 +206,25 @@ dans les builds locaux : la release est compilée sans la feature `diag`
   chaque zone. Les zones et la trace WPR partagent la même horloge, QPC : `analyze.py` attribue
   aussi les échantillons CPU à la zone ouverte sur leur thread à cet instant.
 - **Le journal.** `zones : détour posé en exe+0x…`, puis `zones : écriture dans …`.
+- **Le salon multijoueur.** Avec ce réglage, le salon est chronométré aussi. Code :
+  [src/profil_salon.lua](src/profil_salon.lua) et `bloc_profil` dans `zones.rs`.
+  - Ce qui est enveloppé : les fonctions globales du salon (celui de MPH ou du jeu), relevées dans
+    son source, celles des fichiers qu'il inclut et les méthodes de `SetupParameters`, sauf
+    `Utility_ToBool` et `Utility_SortFunction` (des centaines de milliers d'appels minuscules par
+    clic). Ses gestionnaires d'événements et de contexte sont réinscrits avec leurs enveloppes.
+  - Les étapes que `SetupParameters.lua` signale (`BeginProfiling`, `ProfileStep`, vides sans
+    profil) deviennent des zones `lua:étape:<nom>` : « Cache Data », « Query Parameters »… de
+    `Data_DiscoverParameters`.
+  - Le fichier : chaque appel y devient une zone `lua:<fonction>`, à sa place sous les zones de
+    l'exe.
+  - Le journal : chaque appel Lua le plus externe de plus de 20 ms y est résumé (`profil salon : …`),
+    avec le temps propre, le total et le nombre d'appels de chaque fonction, puis le temps des étapes.
+  - Les images lentes : dans les 5 s qui suivent du Lua du salon, chaque image (`Civ6App_UpdateFrame`)
+    et chaque traitement des entrées (`UIManager_ProcessInput`, hors de l'image : un clic y tourne) de
+    plus de 100 ms y est résumé par temps propre de ses zones (`zones : image de …`,
+    `zones : entrées de …`). « (hors zones) » est le temps qu'aucune zone ne couvre.
+  - Pour lire le fichier : `python -I rollover/zones.py <fichier .bin> --pics [seuil en ms]` liste les
+    images les plus longues et le contenu de chacune.
 
 **Toute nouvelle fonctionnalité des proxys doit avoir son réglage dans cet onglet.** Le test
 `cles_communes_avec_le_proxy` échoue si une clé lue par `read_config` (proxy/src/lib_windows.rs) manque à
@@ -295,6 +314,63 @@ défilement : les lignes ne couvrent plus la bordure et ne bougent pas quand la 
 Le proxy de démarrage ajoute le champ et le filtre au Lua et au XML chargés par le jeu
 (`StagingRoom` et `AdvancedSetup`). Le filtre passe les choix trouvés à la fonction d'affichage
 d'origine et laisse le jeu ou MPH gérer les droits de chaque emplacement et le clic sur un choix.
+
+Le salon repasse sur la liste de chaque joueur à chaque changement de configuration, souvent
+plusieurs fois. Quand aucune recherche n'est en cours, que les valeurs reçues sont celles déjà
+affichées et que le cadre a gardé ses dimensions, rien n'est refait. Le pilote de MPH, sans cache,
+aurait reconstruit toutes les lignes à chaque passage.
+
+## Choix d'un dirigeant plus rapide
+
+Mesuré le 2026-12-07 avec le profil du salon (`profil_zones`), MPH, 14 emplacements : un clic sur un
+dirigeant bloquait le traitement des entrées de 390 à 600 ms, de plus en plus au fil du salon. Cinq
+causes, cinq correctifs d'interface (sans effet sur la synchro, pas de réglage : ce sont des bugs) :
+
+- **La fuite des critères** (jeu de base, recopiée par MPH). `Data_DiscoverParameters`
+  (`SetupParameters.lua`) range les lignes de `ParameterQueries` venues du cache de `CachedQuery`,
+  puis leur ajoute leurs critères et dépendances. Les lignes restent en cache tant que la base de
+  configuration ne change pas : chaque rafraîchissement en ajoutait un exemplaire de plus, et
+  `Parameter_MeetsCriteria` relisait tout (de 7 à 66 ms par écriture en une quinzaine de clics, sans
+  limite). L'accroche sur `SetupParameters.lua` vide ces deux listes avant de les remplir
+  (`corriger_criteres`, salon_texte.rs) ; elles ne sont lues que par cette fonction, juste après. Dans
+  tous les écrans qui incluent ce fichier, sous Windows. Si la ligne attendue manque (autre version
+  du fichier), rien n'est changé et le journal le dit.
+- **Deux rafraîchissements complets par clic.** Le clic de MPH remet la couleur alternative du
+  joueur à 0, puis écrit le dirigeant. Chaque écriture relance `GameSetup_RefreshParameters` (partie et
+  tous les joueurs, ~270 ms). [src/salon_rafraichissement.lua](src/salon_rafraichissement.lua) met en
+  attente le rafraîchissement de l'écriture de `PlayerColorAlternate` d'un joueur : celui de
+  l'écriture suivante le couvre, et part de l'état final. L'écriture elle-même et son envoi
+  (`Network.BroadcastPlayerInfo`, dans l'écriture) ne changent pas. Sans écriture suivante (sélecteur
+  de couleur), le rafraîchissement est fait à l'événement `GameCoreEventPublishComplete` suivant,
+  environ une image plus tard. Les écritures de paramètres de partie, suivies d'un envoi de la
+  configuration qui attend leur rafraîchissement, ne sont pas touchées.
+- **`GetLocalModVersion`** (salon de MPH) parcourt tous les mods installés à chaque appel (~17 ms
+  avec beaucoup de mods), deux fois par changement de joueur, chez tout le monde. Les versions
+  locales sont gardées 5 s, et oubliées à chaque `Events.ModStatusUpdated`.
+- **Les bans de MPH relançaient un second rafraîchissement chez l'hôte.** `BAN_1` à `BAN_10`,
+  paramètres de partie cachés, valent `LEADER_NONE` par défaut, et le salon de MPH remet `BAN_1` à
+  `BAN_6` à `LEADER_NONE` à chaque image (`QuickRefresh`, formats de ban 0 et 1). Leur domaine, la
+  requête `BansQuery`, ne contient `LEADER_NONE` que par une ligne `Players` de domaine `PLAYER_NONE`
+  qu'aucun mod ne fournit : à chaque rafraîchissement, l'hôte y écrivait le premier dirigeant de la
+  liste (Abraham Lincoln), écriture qui relançait un second rafraîchissement complet (~95 ms des
+  ~180 ms d'un clic). Effet de bord probable dans MPH : `BAN_7` à `BAN_10` restaient à Lincoln,
+  compté comme banni dans les drafts (formats 3 et 4). [src/option_partie.lua](src/option_partie.lua)
+  ajoute `LEADER_NONE` (nom `LOC_LEADER_NONE_NAME`, en tête) aux `DomainValues` de `BansQuery`, si la
+  requête attend `PLAYER_NONE` et que la valeur manque ; vérifié une fois par état de la base.
+- **La liste des dirigeants permis relançait aussi un second rafraîchissement chez l'hôte.** Quand
+  un joueur prend une civilisation, MPH marque `Invalid` ses dirigeants pour les autres emplacements
+  (option sans doublons) ; pendant le rafraîchissement, la clé `LEADER_VALUES` (dirigeants permis,
+  valeur annexe de `PlayerLeader`) de chacun des autres emplacements est réécrite (23 sur 24 mesurés),
+  et toute écriture pendant un rafraîchissement en demande un autre complet, qui ne change plus rien.
+  Aucun paramètre du salon ne dépend de `LEADER_VALUES` : seul le jeu la lit, au lancement.
+  [src/salon_rafraichissement.lua](src/salon_rafraichissement.lua) suit chaque lot d'écritures d'un
+  joueur pendant un rafraîchissement (`Config_BeginWrite` à `Config_EndWrite`) : s'il ne change que
+  cette clé, sans changer le dirigeant (écrit par `SetLeaderTypeName`, comparé avant et après), il ne
+  demande pas d'autre rafraîchissement. L'écriture et l'envoi des infos du joueur restent faits ; tout
+  autre lot (autre clé changée, effacement, paramètre de partie), ou hors rafraîchissement : inchangé.
+
+Tests : `tests/test_salon_rafraichissement.lua`, `tests/test_option_partie.lua` (bans),
+`corriger_criteres` dans les tests de salon.rs.
 
 ## Le salon multijoueur : qui a le proxy ?
 
