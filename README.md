@@ -30,8 +30,8 @@ The full list of changes is in the [changelog](CHANGELOG.md), also available in
 ### Windows
 
 1. Close Civilization VI.
-2. Download `BetterGameExperience_V<version>.exe` from the [latest release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest)
-   and run it.
+2. Download `BetterGameExperience_V<version>_Windows.zip` from the [latest release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest),
+   extract it, and run `BetterGameExperience_V<version>.exe`, the only file inside.
 3. Click **Install**. The installer finds the game in your Steam libraries, downloads the release,
    and checks its signature and the SHA-256 of every file before copying anything. Windows may ask
    for administrator rights if the game is in `Program Files`.
@@ -88,6 +88,28 @@ The game gets its original files back, and the installer removes its own files.
 
 For a menu (status, reinstall, pre-release channel), run
 `~/.local/share/BetterGameExperience/BetterGameExperience` in a terminal.
+
+### macOS (preview)
+
+The macOS version is still being tested. As long as some fixes are missing on Mac, it announces a
+different version in the lobby: in a game with Windows players, the **[all players]** fixes are off
+for everyone.
+
+1. Close Civilization VI.
+2. Download `BetterGameExperience_V<version>_macOS.zip` from the [latest release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest)
+   and open it: you get `BetterGameExperience.app`.
+3. The app is not notarized by Apple, so macOS refuses to open it with a double-click. Right-click it,
+   then **Open**, and confirm (or **System Settings > Privacy & Security > Open Anyway**).
+4. Click **Install**. The installer finds the game in your Steam libraries, downloads the release and
+   checks its signature and the SHA-256 of every file. Nothing is written inside the game: BGE goes
+   to `~/Library/Application Support/BetterGameExperience`, and the installer sets the game's Steam
+   launch options so that BGE loads. If Steam is open, it offers to restart it.
+
+That's it: start the game from Steam. A **BetterGameExperience** tab now appears in the game Options.
+
+**Updates.** Each time you start the game, BGE checks for a new version and installs it.
+
+**Uninstall.** Run the installer again and click **Uninstall**.
 
 ## In multiplayer
 
