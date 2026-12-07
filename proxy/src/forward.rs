@@ -87,6 +87,7 @@ pub(crate) fn real_module() -> usize {
         crate::depart::on_gamecore_loaded(h);
         crate::carte::on_gamecore_loaded();
         crate::journal_chokepoints::on_gamecore_loaded(h);
+        // Après les modules qui lèvent `ST_POL` : sans tous ses sites, il le retire.
         crate::analyse_villes::on_gamecore_loaded(h);
         crate::delaunay::on_gamecore_loaded(h);
         crate::executions::on_gamecore_loaded(h);

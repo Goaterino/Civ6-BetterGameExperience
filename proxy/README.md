@@ -731,38 +731,52 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   toute tâche d'analyse : chaque ville du gestionnaire reçoit sa valeur, calculée par les fonctions du
   jeu (`1803e5750`, `1803e8000`) sur ses fiches telles que l'analyse précédente les a laissées, ses
   cases tenues par un contrat vivant, et une copie de ses fiches et des notes de ses quartiers (les
-  vues des fiches recalées dans la copie). Entrée du travail d'une tâche (`1803e2a40`) : le relevé de
-  son joueur, pour son fil. Entrées de `1803e5550` et `1803e6480` : appelées par une tâche pour une
-  autre ville que la sienne, elles reçoivent une IA de ville de remplacement (la ville, la copie des
-  fiches, leur nombre : tout ce qu'elles lisent de l'IA de ville). Mise à jour d'une fiche, case
-  tenue par une autre ville : ses deux écritures (`+0x57`, `+0x55` à zéro) passent par un saut qui
-  les refait, puis écrit `+0x51` à zéro.
-- **Les relais.** Corps de la boucle de `180481460` : dans une tâche, toutes les villes sont lues
-  dans le relevé, celle de la tâche comprise ; hors des tâches, dans le dernier relevé du joueur de
-  la ville ; une ville absente du relevé (fondée ou prise pendant le tour) ne compte pas. Les sept
-  contrôles de réservation : dans une tâche, une case est tenue si elle l'était au début du tour ;
-  hors des tâches, la recherche du jeu. Pour un joueur pas encore relevé (le tour d'un chargement),
-  tout se lit comme dans le jeu. Relever au passage du gestionnaire qui lance les tâches ne suffisait
-  pas : ce passage attend les tâches hors tour des IA de recherche, de culture et de diplomatie, il
-  dépend donc de la machine, et les réservations changent entre deux passages.
+  vues des fiches recalées dans la copie). Chaque ville y est connue par son IA et son identifiant
+  (`+0xa8`) : une IA de ville rendue à une autre ville pendant le tour n'est pas prise pour l'ancienne.
+  Entrée du travail d'une tâche (`1803e2a40`) : le relevé de son joueur, pour son fil, et le drapeau
+  du saut de la fiche (seules les tâches mènent à la mise à jour des fiches ; remis à zéro à chaque
+  nouvelle partie). Entrées de `1803e5550` et `1803e6480` : appelées par une tâche pour une autre ville
+  de son joueur, elles reçoivent une IA de ville de remplacement (la ville, la copie des fiches, leur
+  nombre : tout ce qu'elles lisent de l'IA de ville). Mise à jour d'une fiche, case tenue par une
+  autre ville : ses deux écritures (`+0x57`, `+0x55` à zéro) passent par un saut qui les refait, puis
+  écrit `+0x51` à zéro.
+- **Les relais.** Corps de la boucle de `180481460` : dans une tâche, la meilleure valeur du relevé,
+  quelle que soit la ville du nœud (le maximum ne dépend pas des villes que la liste tient encore quand
+  la tâche la parcourt ; une ville perdue pendant le tour compte jusqu'au tour suivant) ; hors des
+  tâches, la valeur de la ville dans le dernier relevé de son joueur ; une ville absente du relevé
+  (fondée ou prise pendant le tour) ne compte pas. Les sept contrôles de réservation : dans une tâche,
+  une case est tenue si elle l'était au début du tour ; hors des tâches, la recherche du jeu. Le
+  relevé ne sert qu'aux villes de son joueur et aux contrôles de son IA de contrôle : une autre tâche
+  exécutée sur le même fil pendant une attente lit comme hors des tâches. Pour un joueur pas encore
+  relevé (le tour d'un chargement), tout se lit comme dans le jeu. Relever au passage du gestionnaire
+  qui lance les tâches ne suffisait pas : ce passage attend les tâches hors tour des IA de recherche,
+  de culture et de diplomatie, il dépend donc de la machine, et les réservations changent entre deux
+  passages.
 - **Correctif POL, réseau seulement, sans réglage.** Même règle que les précédents (`BgdPolActifs`),
   et `BgdPartieReseau`. Sans eux, les relais appellent les mêmes fonctions que le jeu, dans le même
-  ordre, et le saut de la fiche fait les deux mêmes écritures (l'octet qu'il lit est posé au début de
-  chaque tour).
-- **Garde-fou.** Les sites sont cherchés par leurs octets, aux mêmes endroits en 1.0.12.72 (aux mêmes
-  adresses que 1.0.12.58) et en 1.0.12.74 (`1804814d0`, `1803d91b0`, `1803e2300`, `1803e4e10`,
+  ordre, le saut de la fiche fait les deux mêmes écritures, et les relevés sont effacés à chaque début
+  de tour. Windows seulement : le portage macOS ne l'a pas, et y annonce une version partielle.
+- **Limites connues, par lecture.** L'évaluation de l'effet des quartiers parcourt les villes que le
+  joueur a quand la tâche l'évalue : une ville prise pendant que les tâches de son joueur tournent peut
+  compter sur une machine et pas sur l'autre. Un client qui rejoint en cours de tour n'a pas de relevé
+  avant le début du tour suivant, alors que l'hôte en a un.
+- **Garde-fou.** Les sites sont cherchés par leurs octets, aux mêmes endroits en 1.0.12.72 (même
+  `.text` que 1.0.12.58) et en 1.0.12.74 (`1804814d0`, `1803d91b0`, `1803e2300`, `1803e4e10`,
   `1803e5d40`, `1803e25f4`, sept contrôles de `1803de70b` à `1803e79c3`). Le lancement d'une tâche doit placer la
   tâche en `+0x490` de l'IA de ville ; la meilleure case doit lire le joueur de la ville en `+0x90`
   puis `+0xd8`, et les fiches en `+0x4c8` (nombre en `+0x4d8`, 0x78 octets, emplacement en `+0x48`) ;
   les sept contrôles doivent appeler les deux mêmes fonctions ; les deux fonctions des quartiers sont
   trouvées par leurs appels dans l'évaluation de l'effet, leurs débuts vérifiés, et le tableau des
   notes des quartiers doit être en `+0x508` (données `+0x518`, nombre `+0x528`) ; la mise à jour d'une
-  fiche doit écrire `+0x51` sur ses autres chemins, et la case à une caractéristique le lire. Sinon
+  fiche doit écrire `+0x51` sur ses autres chemins, et la case à une caractéristique le lire ;
+  l'écriture d'une réservation doit comparer la ville d'une case à l'identifiant en `+0xa8`. Sinon
   rien n'est posé et `ST_POL` est retiré.
-- **Tests.** `cargo test` : sites et octets écrits, choix des valeurs (relevé du joueur, ville de la
-  tâche comprise, ville absente du relevé, relevé suivant pendant une tâche, joueurs séparés, lecture
-  hors des tâches), réservations du début du tour, fiches des autres villes lues dans la copie, vues
-  des quartiers recalées dans la copie, code du saut de la fiche.
+- **Tests.** `cargo test` : sites et octets écrits, sites incomplets (rien n'est posé), maximum de la
+  boucle, choix des valeurs (relevé du joueur, ville de la tâche comprise, meilleure valeur quelle que
+  soit la ville du nœud, ville absente du relevé, IA de ville rendue à une autre ville, relevé suivant
+  pendant une tâche, joueurs séparés, autre joueur sur le même fil, lecture hors des tâches, relevés
+  effacés sans les correctifs POL), réservations du début du tour, fiches des autres villes lues dans
+  la copie, vues des quartiers recalées dans la copie, code du saut de la fiche.
 
 ## Départ et fin de tour simultanés (option de partie « No First/Last moves (BGE) »)
 
