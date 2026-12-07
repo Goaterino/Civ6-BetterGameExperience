@@ -9,7 +9,9 @@
 //! - `ui_bandeau` : nourriture, production, population, activités moyennes par ville et luxes dans
 //!   le bandeau (TopPanel Extension Pro, 号码菌 / Azukii) ;
 //! - `ui_politiques` : effet chiffré des cartes de politique (Extended Policy Cards, Aristos) ;
-//! - `ui_rapports` : écran des rapports de Better Report Screen (Infixo).
+//! - `ui_rapports` : écran des rapports de Better Report Screen (Infixo) ;
+//! - `ui_ressources_equipe` : ressources vues par un coéquipier, en icône pâle sur la carte (Team
+//!   Resource Visibility Sharing, 号码菌).
 //!
 //! Les scripts passent par l'accroche `luaL_loadbuffer` de `ui` en trois étapes : `remplacer` (le
 //! texte entier : fichier du mod neutralisé, ou fichier du jeu remplacé par le nôtre), les correctifs
@@ -36,6 +38,7 @@ static NOTIFICATIONS: AtomicBool = AtomicBool::new(true);
 static BANDEAU: AtomicBool = AtomicBool::new(true);
 static POLITIQUES: AtomicBool = AtomicBool::new(true);
 static RAPPORTS: AtomicBool = AtomicBool::new(true);
+static RESSOURCES_EQUIPE: AtomicBool = AtomicBool::new(true);
 
 pub fn set_charges(on: bool) {
     CHARGES.store(on, Ordering::Relaxed);
@@ -55,6 +58,9 @@ pub fn set_politiques(on: bool) {
 pub fn set_rapports(on: bool) {
     RAPPORTS.store(on, Ordering::Relaxed);
 }
+pub fn set_ressources_equipe(on: bool) {
+    RESSOURCES_EQUIPE.store(on, Ordering::Relaxed);
+}
 
 fn on(flag: &AtomicBool) -> bool {
     flag.load(Ordering::Relaxed)
@@ -62,19 +68,20 @@ fn on(flag: &AtomicBool) -> bool {
 
 /// Une reprise au moins est active : l'accroche Lua doit être posée.
 pub fn any() -> bool {
-    [&CHARGES, &ROUTES, &NOTIFICATIONS, &BANDEAU, &POLITIQUES, &RAPPORTS].iter().any(|f| on(f))
+    [&CHARGES, &ROUTES, &NOTIFICATIONS, &BANDEAU, &POLITIQUES, &RAPPORTS, &RESSOURCES_EQUIPE].iter().any(|f| on(f))
 }
 
 pub fn journal_reglages() -> String {
     let s = |f: &AtomicBool| if on(f) { "on" } else { "off" };
     format!(
-        "charges {}, routes {}, notifications {}, bandeau {}, politiques {}, rapports {}",
+        "charges {}, routes {}, notifications {}, bandeau {}, politiques {}, rapports {}, ressources d'équipe {}",
         s(&CHARGES),
         s(&ROUTES),
         s(&NOTIFICATIONS),
         s(&BANDEAU),
         s(&POLITIQUES),
-        s(&RAPPORTS)
+        s(&RAPPORTS),
+        s(&RESSOURCES_EQUIPE)
     )
 }
 
@@ -109,6 +116,7 @@ const RAPPORTS_LUA: &[u8] = include_bytes!("mods/rapports/reportscreen.lua");
 const RAPPORTS_XML: &str = include_str!("mods/rapports/reportscreen.xml");
 const LISTE: &str = include_str!("mods/rapports/liste.lua");
 const TEXTES: &str = include_str!("mods/textes.tsv");
+const RESSOURCES_EQUIPE_LUA: &str = include_str!("mods/ressources_equipe.lua");
 
 /// Better Spectator Mod : son script du bandeau, que TopPanel Extension Pro évinçait.
 const BSM_ID: &str = "c6e5ad32-0600-4a98-a7cd-5854a1abcaaf";
@@ -331,6 +339,12 @@ pub fn remplacer(chunk: &str, src: &[u8]) -> Option<Result<(Vec<u8>, String), St
                  end\r\n";
         return Some(Ok((t.as_bytes().to_vec(), "Better Builder Charges Tracking neutralisé".into())));
     }
+    // Le ReplaceUIScript du mod : le contexte reprend la chaîne du jeu (ou le fichier de BSM, importé
+    // sous le même nom), à laquelle notre bloc est ajouté.
+    if on(&RESSOURCES_EQUIPE) && is_file(chunk, "WorldViewIconsManager_STR.lua") && has(src, "m_TeamVisibleResources") {
+        let t = "-- BetterGameDLLs : Team Resource Visibility Sharing neutralisé.\r\ninclude(\"WorldViewIconsManager\");\r\n";
+        return Some(Ok((t.as_bytes().to_vec(), "Team Resource Visibility Sharing neutralisé".into())));
+    }
     None
 }
 
@@ -409,6 +423,12 @@ pub fn ajouter(chunk: &str, src: &[u8], entree_bandeau: bool) -> Option<Result<(
     }
     if on(&RAPPORTS) && is_file(chunk, "ReportsList.lua") {
         return Some(Ok((ajoute(src, LISTE), "liste des rapports de Better Report Screen".into())));
+    }
+    if on(&RESSOURCES_EQUIPE) && is_file(chunk, "WorldViewIconsManager.lua") {
+        if has(src, "src/mods/ressources_equipe.lua") {
+            return Some(Err("déjà modifié".into()));
+        }
+        return Some(Ok((ajoute(src, RESSOURCES_EQUIPE_LUA), "ressources vues par les coéquipiers".into())));
     }
     None
 }
@@ -870,6 +890,32 @@ mod tests {
         assert!(ajouter("TradeOverview.lua", b"x", false).is_none());
     }
 
+    /// Le bloc est ajouté au fichier du jeu comme à celui de BSM, après leur Initialize(), une fois.
+    #[test]
+    fn ressources_equipe() {
+        set_ressources_equipe(true);
+        const BSM: &str = r"C:\Program Files (x86)\Steam\steamapps\workshop\content\289070\1916397407\UI\WorldViewIconsManager.lua";
+        for path in [format!(r"{GAME}\Base\Assets\UI\WorldViewIconsManager.lua"), BSM.to_string()] {
+            let Some(src) = read(path.clone()) else { continue };
+            // Les fonctions globales dont le bloc se sert.
+            for f in ["GetNonEmptyAt(", "GetPlotIndex(", "GetInstanceAt(", "SetResourceIcon(", "UnloadResourceIconAt(", "ChangeToMidFog(", "ChangeToVisible(", "Rebuild("] {
+                assert!(has(&src, &format!("function {f}")), "{path} : {f}");
+            }
+            let Some(Ok((out, _))) = ajouter(&path, &src, false) else { panic!("{path} : pas de bloc") };
+            let t = String::from_utf8_lossy(&out);
+            assert!(t.ends_with(RESSOURCES_EQUIPE_LUA));
+            assert!(t.rfind("Initialize();").unwrap() < t.find("BetterGameDLLs (src/mods/ressources_equipe.lua)").unwrap());
+            assert!(matches!(ajouter(&path, &out, false), Some(Err(_))), "pas deux fois");
+        }
+        // Le fichier du mod n'est pas celui du jeu ; sans sa marque, il n'est pas neutralisé.
+        assert!(ajouter("WorldViewIconsManager_STR.lua", b"x", false).is_none());
+        assert!(remplacer("WorldViewIconsManager_STR.lua", b"x").is_none());
+        set_ressources_equipe(false);
+        assert!(ajouter("WorldViewIconsManager.lua", b"x", false).is_none());
+        assert!(remplacer("WorldViewIconsManager_STR.lua", b"m_TeamVisibleResources").is_none());
+        set_ressources_equipe(true);
+    }
+
     #[test]
     fn drapeaux_regles() {
         let out = String::from_utf8(patch_drapeaux(b"x = 1", true, false)).unwrap();
@@ -891,6 +937,7 @@ mod tests {
             (format!(r"{w}\2997927787\TPE\UI\TopPanel_TT.lua"), "infobulles de TopPanel Extension Pro neutralisé"),
             (format!(r"{w}\3063966792\NotificationPanel_QuickClear.lua"), "NotificationClear neutralisé"),
             (format!(r"{w}\2409116842\UnitFlagManager_BuilderCharges.lua"), "Better Builder Charges Tracking neutralisé"),
+            (format!(r"{w}\3139749709\STR\UI\WorldViewIconsManager_STR.lua"), "Team Resource Visibility Sharing neutralisé"),
         ];
         for (path, quoi) in cas {
             let Some(src) = read(path.clone()) else { continue };

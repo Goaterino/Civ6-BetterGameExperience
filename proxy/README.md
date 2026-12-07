@@ -781,7 +781,7 @@ réglage `ui_rendements=on|off` (`-UiRendements`), on par défaut. Analyse et tr
 ## Mods d'interface repris
 
 [src/mods_ui.rs](src/mods_ui.rs) et [src/mods](src/mods). Analyse, choix et diagnostic de RMA :
-[mods_ui/README.md](../mods_ui/README.md). Cinq mods du Workshop, repris avec leurs défauts corrigés,
+[mods_ui/README.md](../mods_ui/README.md). Six mods du Workshop, repris avec leurs défauts corrigés,
 plus les tours des routes commerciales.
 
 | réglage | défaut | effet |
@@ -792,6 +792,7 @@ plus les tours des routes commerciales.
 | `ui_bandeau=on\|off` (`-UiBandeau`) | on | nourriture, production, population, activités moyennes par ville et luxes dans le bandeau (TopPanel Extension Pro, 号码菌 / Azukii) |
 | `ui_politiques=on\|off` (`-UiPolitiques`) | on | effet chiffré des cartes de politique (Extended Policy Cards, Aristos), avec RMA corrigé |
 | `ui_rapports=on\|off` (`-UiRapports`) | on | écran des rapports de Better Report Screen (Infixo), avec RMA corrigé |
+| `ui_ressources_equipe=on\|off` (`-UiRessourcesEquipe`) | on | ressources vues par un coéquipier, en icône pâle sur la carte (Team Resource Visibility Sharing, 号码菌), ajoutées par [src/mods/ressources_equipe.lua](src/mods/ressources_equipe.lua) à `WorldViewIconsManager.lua` ; test hors jeu : `lua proxy/tests/test_mods_ressources_equipe.lua` |
 
 - **Le proxy prime.** Réglage actif, les fichiers du mod sont neutralisés quand l'exe les compile ou
   les lit, reconnus par leur nom et une marque de leur contenu. Réglage inactif, le mod reste tel quel.
@@ -851,7 +852,8 @@ plus les tours des routes commerciales.
   - Extended Policy Cards : Aristos ;
   - TopPanel Extension Pro : 号码菌 (Azukii) ; remerciements : JNNR ;
   - NotificationClear : 336tarot ;
-  - Better Builder Charges Tracking : wltk ; remerciements : DeepLogic, 小小雨10101.
+  - Better Builder Charges Tracking : wltk ; remerciements : DeepLogic, 小小雨10101 ;
+  - Team Resource Visibility Sharing : 号码菌.
 
 ## Défauts d'interface corrigés (raccourcis, émissaires, colon, déplacements)
 

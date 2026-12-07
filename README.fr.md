@@ -16,7 +16,8 @@ lancement du jeu, les images et sons des signaux d'équipe dans `DLC\BGEPings`.
 - **No First/Last moves** : une option de partie, cochée par défaut, qui fait commencer et finir
   chaque tour au même instant pour tous les joueurs.
 - Des mods d'interface populaires intégrés et corrigés : Better Report Screen, Extended Policy Cards,
-  TopPanel Extension Pro, NotificationClear, Better Builder Charges Tracking.
+  TopPanel Extension Pro, NotificationClear, Better Builder Charges Tracking, Team Resource
+  Visibility Sharing.
 - Fonctionne en DirectX 11 et DirectX 12, avec [Better Balanced Game](https://steamcommunity.com/sharedfiles/filedetails/?id=2865001760),
   Better Spectator Mod et MPH.
 - Disponible dans les 11 langues de Better Balanced Game : English, Français, Deutsch, Español,
@@ -154,6 +155,7 @@ Les mods d'interface intégrés reprennent le travail de leurs auteurs :
 - TopPanel Extension Pro : 号码菌 (Azukii). Remerciements : JNNR.
 - NotificationClear : 336tarot.
 - Better Builder Charges Tracking : wltk. Remerciements : DeepLogic, 小小雨10101.
+- Team Resource Visibility Sharing : 号码菌.
 
 ## Pour les développeurs
 

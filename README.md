@@ -13,7 +13,7 @@ The startup DLL also writes the team ping artwork and audio to `DLC\BGEPings` wh
 - **No First/Last moves**: a game setting, on by default, that makes every player start and end each
   turn at the same moment.
 - Popular interface mods built in and fixed: Better Report Screen, Extended Policy Cards, TopPanel
-  Extension Pro, NotificationClear, Better Builder Charges Tracking.
+  Extension Pro, NotificationClear, Better Builder Charges Tracking, Team Resource Visibility Sharing.
 - Works with DirectX 11 and DirectX 12, [Better Balanced Game](https://steamcommunity.com/sharedfiles/filedetails/?id=2865001760),
   Better Spectator Mod and MPH.
 - Available in the 11 languages of Better Balanced Game: English, Français, Deutsch, Español,
@@ -153,6 +153,7 @@ The built-in interface mods build on the work of their authors:
 - TopPanel Extension Pro: 号码菌 (Azukii). Thanks: JNNR.
 - NotificationClear: 336tarot.
 - Better Builder Charges Tracking: wltk. Thanks: DeepLogic, 小小雨10101.
+- Team Resource Visibility Sharing: 号码菌.
 
 ## For developers
 
