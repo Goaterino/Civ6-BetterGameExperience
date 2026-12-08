@@ -11,13 +11,15 @@ fichiers compilés par le workflow, sans les recompiler.
 |---|---|
 | `BGD_GameCore_XP2.dll` | proxy de GameCore (`proxy/`), à poser dans `DLC/Expansion2/Binaries/Win64`, à côté de l'original |
 | `winmm.dll` | proxy de démarrage (`startup_proxy/`), à poser dans `Base/Binaries/Win64Steam`, à côté de l'exe |
-| `BetterGameExperience_V<version>.exe` | l'installeur ([updater/](../updater/README.md)), hors manifeste : c'est lui qui le lit |
+| `BetterGameExperience_V<version>_Windows.zip` | l'installeur `BetterGameExperience_V<version>.exe` ([updater/](../updater/README.md)), seul dans un zip : les navigateurs bloquent plus volontiers le téléchargement d'un `.exe` nu. Hors manifeste : c'est lui qui le lit |
 | `manifest.json` | version, version du salon (`proxy/src/version.rs`), commit, et pour chaque fichier : dossier de destination, taille, SHA-256 |
 | `manifest.json.sig` | signature ed25519 du manifeste, en base64 |
 | `BetterGameExperience-linux-x86_64` | l'installeur Linux (même crate, [updater/](../updater/README.md#linux-proton)), hors manifeste |
 | `BetterGameExperience-linux-x86_64.sig` | sa signature ed25519 (même clé, `manifest.py sign-file`), en base64 : `install.sh` la vérifie avec openssl avant de le lancer. `signer.ps1` ne touche ni l'un ni l'autre |
 | `install.sh` | télécharge l'installeur Linux et sa signature, la vérifie, puis lance `install` (`curl … \| sh`) |
-| `manifest-macos.json`, `.sig` | macOS, plus tard : les dylibs `libBGE_Chargeur.dylib` et `BGD_GameCore_XP2.dylib` (`build --platform macos`), lues par le lanceur macOS ([updater/README.md](../updater/README.md#macos)) |
+| `libBGE_Chargeur.dylib`, `BGD_GameCore_XP2.dylib` | macOS : le chargeur et le proxy de GameCore (`macos_dylibs.sh`), universels et signés ad hoc, posés par le lanceur macOS dans `~/Library/Application Support/BetterGameExperience/dylib` |
+| `manifest-macos.json`, `.sig` | macOS : le manifeste des deux dylibs (`build --platform macos`), signé avec la même clé, lu par le lanceur macOS ([updater/README.md](../updater/README.md#macos)) |
+| `BetterGameExperience_V<version>_macOS.zip` | le lanceur macOS `BetterGameExperience.app` (`updater/macos/bundle.sh`), signé ad hoc, sans notarisation. Hors manifeste |
 
 Les scripts Lua et XML sont compilés dans les DLL (`include_str!`) : aucun autre fichier à installer.
 Les images et sons des signaux d'équipe (`ping_assets/`) sont embarqués dans `winmm.dll`
@@ -74,8 +76,9 @@ faut recompiler et réinstaller pour les retrouver.
    git tag v0.2.0
    git push origin v0.2.0
    ```
-5. Le workflow vérifie les textes traduits ([textes/](../textes/README.md)), teste, compile, signe le
-   manifeste et crée une release **en brouillon**, titrée « BetterGameExperience X.Y.Z (à signer) ».
+5. Le workflow vérifie les textes traduits ([textes/](../textes/README.md)), teste, compile (Windows,
+   Linux et macOS, un job chacun), signe les deux manifestes et crée une release **en brouillon**,
+   titrée « BetterGameExperience X.Y.Z (à signer) ».
 6. Signer le brouillon depuis le PC qui a accès au certificat (« Signature Authenticode ») :
    ```
    .\release\signer.ps1 v0.2.0
@@ -102,12 +105,15 @@ SimpliSign Desktop, connectée avec le code à usage unique de l'application mob
 Windows comme une carte à puce. La CI ne peut donc pas signer : c'est [signer.ps1](signer.ps1), lancé
 depuis le PC, qui :
 1. télécharge les fichiers du brouillon et vérifie le manifeste signé par la CI ;
-2. signe `BGD_GameCore_XP2.dll`, `winmm.dll` et `BetterGameExperience_V<version>.exe` (signtool,
-   SHA-256, horodatage `http://time.certum.pl` : la signature reste valide après l'expiration du
-   certificat) ;
+2. signe `BGD_GameCore_XP2.dll`, `winmm.dll` et `BetterGameExperience_V<version>.exe`, sorti de
+   `BetterGameExperience_V<version>_Windows.zip` (signtool, SHA-256, horodatage
+   `http://time.certum.pl` : la signature reste valide après l'expiration du certificat), puis refait
+   le zip avec l'exe signé seul ;
 3. recalcule le manifeste (`manifest.py rehash` : taille et SHA-256 changent, version et commit
    non), le re-signe en ed25519 et le vérifie ;
 4. renvoie les fichiers dans le brouillon et retire « (à signer) » du titre.
+
+Les fichiers macOS et Linux ne sont pas touchés : `manifest-macos.json` reste celui de la CI.
 
 Relancé sur un brouillon déjà signé, il ne re-signe pas les fichiers qui portent déjà la signature du
 même certificat. Il refuse une release publiée : ses fichiers sont déjà chez les joueurs.

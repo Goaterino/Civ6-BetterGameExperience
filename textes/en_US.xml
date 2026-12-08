@@ -338,6 +338,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RAPPORTS_AIDE" Language="en_US">
 			<Text>Based on Better Report Screen (Infixo). Reworked report screen, with Deals, Units, Policies, City-States and Cities tabs, and the effect of each policy and city-state, fixed like the cards. Replaces the mod if it is active.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_NOM" Language="en_US">
+			<Text>Teammates' resources on the map</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="en_US">
+			<Text>Based on Team Resource Visibility Sharing (号码菌). A resource that a teammate can see but you cannot yet is shown on the map with a faded icon. Display only: nothing changes in the game. Replaces the mod if it is active.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="en_US">
 			<Text>Log loaded scripts and XML</Text>
 		</Row>

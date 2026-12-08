@@ -50,7 +50,8 @@ Aucun fichier du jeu n'est remplacé, et Steam ne retire donc pas les proxys :
 - [citoyens](citoyens/README.md) : choix des cases travaillées qui préfère une 2/1 à une 2/2,
   corrigé dans le proxy (premier correctif POL, actif si tous les joueurs ont le proxy) ;
 - [mods_ui](mods_ui/README.md) : mods d'interface du Workshop (Better Report Screen, Extended Policy
-  Cards, TopPanel Extension Pro, NotificationClear, Better Builder Charges Tracking) repris dans le
+  Cards, TopPanel Extension Pro, NotificationClear, Better Builder Charges Tracking, Team Resource
+  Visibility Sharing) repris dans le
   proxy, corrigés (RMA) et prioritaires sur le mod ; tours restants des routes commerciales
   et or de Poundmaker dans l'écran de choix des routes ;
 - [pantheon](analyses/pantheon/README.md) : joueur désigné pour le panthéon, égalités et restriction d'un tour

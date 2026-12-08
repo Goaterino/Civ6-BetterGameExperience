@@ -469,6 +469,7 @@ const PARTIE_NATIVES: Natives = &[
     (crate::relink::lua_start, b"Civ6Proxy_RelinkStart\0"),
     (crate::relink::lua_state, b"Civ6Proxy_RelinkState\0"),
     (crate::relink::lua_forget, b"Civ6Proxy_RelayForgetPair\0"),
+    (crate::relink::lua_drop_test, b"Civ6Proxy_RelinkDropTest\0"),
     (crate::sync_notes::lua_notes, b"Civ6Proxy_SyncNotes\0"),
     (crate::reload_all::lua_ready, b"Civ6Proxy_ReloadAllReady\0"),
     (crate::reload_all::lua_state, b"Civ6Proxy_ReloadAllState\0"),
@@ -490,7 +491,15 @@ const OPTION_NATIVES: Natives = &[
 /// Appelée par l'accroche sur StagingRoom.lua : pose les natives, puis rend le texte à compiler.
 pub unsafe fn prepare(l: *mut std::ffi::c_void, src: &[u8]) -> Vec<u8> {
     publish_natives(l, NATIVES, "salon");
-    patch_staging_lua(src)
+    #[allow(unused_mut)]
+    let mut texte = patch_staging_lua(src);
+    // Diagnostic : chronométrage du salon avec le profil des zones (zones.rs).
+    #[cfg(feature = "diag")]
+    if crate::zones::actif() && publish_natives(l, crate::zones::NATIVES, "profil salon") {
+        texte.extend_from_slice(crate::zones::bloc_profil(src).as_bytes());
+        crate::log("profil salon : chronométrage ajouté au salon");
+    }
+    texte
 }
 
 /// Appelée par l'accroche sur LoadScreen.lua.
@@ -513,7 +522,13 @@ pub unsafe fn prepare_partie(l: *mut std::ffi::c_void, src: &[u8]) -> Vec<u8> {
 /// Appelée par l'accroche sur SetupParameters.lua, inclus par chaque écran de réglage de partie.
 pub unsafe fn prepare_option(l: *mut std::ffi::c_void, src: &[u8]) -> Vec<u8> {
     publish_natives(l, OPTION_NATIVES, "option");
-    patch_setup_parameters_lua(src)
+    match corriger_criteres(src) {
+        Some(corrige) => patch_setup_parameters_lua(&corrige),
+        None => {
+            crate::log("option : rangement des ParameterQueries introuvable, fuite des critères non corrigée");
+            patch_setup_parameters_lua(src)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -609,6 +624,22 @@ mod tests {
             assert!(PARTIE_BLOCK.contains(name), "{name} posée mais pas utilisée");
         }
         assert!(patch_setup_parameters_lua(b"x = 1").starts_with(b"x = 1\r\n-- "));
+        let src = b"for i, row in ipairs(q) do\r\n\t\tparameter_queries[row.ParameterQueryId] = row;\r\n\tend";
+        assert_eq!(
+            corriger_criteres(src).unwrap(),
+            b"for i, row in ipairs(q) do\r\n\t\trow.Criteria = nil; row.Dependencies = nil; parameter_queries[row.ParameterQueryId] = row;\r\n\tend"
+        );
+        assert!(corriger_criteres(b"x = 1").is_none());
+        assert!(corriger_criteres(&[&src[..], &src[..]].concat()).is_none(), "deux fois : autre version, rien");
+        // Les SetupParameters.lua installés (jeu, MPH) : la ligne y est une seule fois.
+        for chemin in [
+            r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Assets\UI\Scripts\SetupParameters.lua",
+            r"C:\Program Files (x86)\Steam\steamapps\workshop\content\289070\3307282026\ui\setupparameters.lua",
+        ] {
+            if let Ok(f) = std::fs::read(chemin) {
+                assert!(corriger_criteres(&f).is_some(), "{chemin}");
+            }
+        }
         for &(_, name) in OPTION_NATIVES {
             let name = std::str::from_utf8(&name[..name.len() - 1]).unwrap();
             assert!(OPTION_BLOCK.contains(name), "{name} posée mais pas utilisée");
