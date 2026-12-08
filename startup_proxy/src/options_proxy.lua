@@ -207,6 +207,8 @@ local PROXY_REGLAGES = {
 		choix = PROXY_ON_OFF },
 	{ cle = "ui_rapports", defaut = "on", nouveaute_ui = true,
 		choix = PROXY_ON_OFF },
+	{ cle = "ui_ressources_equipe", defaut = "on", nouveaute_ui = true,
+		choix = PROXY_ON_OFF },
 
 	{ titre = "LOC_BGD_OPT_TITRE_DIAGNOSTIC", avance = true },
 	{ cle = "ui_journal", defaut = "off", diag = true,
@@ -268,6 +270,7 @@ local function Proxy_Credits()
 		{ "TopPanel Extension Pro", "2997927787", Proxy_T("LOC_BGD_OPT_CREDITS_AUTEURS_MERCI", "号码菌 (Azukii)", "JNNR") },
 		{ "NotificationClear", "3063966792", "336tarot" },
 		{ "Better Builder Charges Tracking", "2409116842", Proxy_T("LOC_BGD_OPT_CREDITS_AUTEURS_MERCI", "wltk", "DeepLogic, 小小雨10101") },
+		{ "Team Resource Visibility Sharing", "3139749709", "号码菌" },
 	};
 end
 

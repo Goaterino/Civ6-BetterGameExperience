@@ -350,6 +350,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RAPPORTS_AIDE" Language="es_ES">
 			<Text>Basado en Better Report Screen (Infixo). Pantalla de informes rehecha, con las pestañas Acuerdos, Unidades, Políticas, Ciudades-estado y Ciudades, y el efecto de cada política y ciudad-estado, corregido como las cartas. Sustituye al mod si está activo.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_NOM" Language="es_ES">
+			<Text>Recursos de los compañeros en el mapa</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="es_ES">
+			<Text>Basado en Team Resource Visibility Sharing (号码菌). Un recurso que un compañero de equipo ve y tú todavía no se muestra en el mapa con un icono atenuado. Solo visualización: nada cambia en la partida. Sustituye al mod si está activo.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="es_ES">
 			<Text>Registrar los scripts y XML cargados</Text>
 		</Row>

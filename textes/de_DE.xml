@@ -350,6 +350,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RAPPORTS_AIDE" Language="de_DE">
 			<Text>Nach Better Report Screen (Infixo). Überarbeiteter Berichtsbildschirm mit den Reitern Abkommen, Einheiten, Politiken, Stadtstaaten und Städte sowie der Wirkung jeder Politik und jedes Stadtstaats, korrigiert wie die Karten. Ersetzt den Mod, wenn er aktiv ist.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_NOM" Language="de_DE">
+			<Text>Ressourcen der Teammitglieder auf der Karte</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="de_DE">
+			<Text>Nach Team Resource Visibility Sharing (号码菌). Eine Ressource, die ein Teammitglied sieht, Sie aber noch nicht, wird auf der Karte mit einem blassen Symbol angezeigt. Nur Anzeige: Am Spiel ändert sich nichts. Ersetzt den Mod, wenn er aktiv ist.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="de_DE">
 			<Text>Geladene Skripte und XML protokollieren</Text>
 		</Row>

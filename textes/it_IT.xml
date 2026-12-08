@@ -350,6 +350,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RAPPORTS_AIDE" Language="it_IT">
 			<Text>Basato su Better Report Screen (Infixo). Schermata dei rapporti rifatta, con le schede Accordi, Unità, Politiche, Città-stato e Città, e l'effetto di ogni politica e città-stato, corretto come le carte. Sostituisce la mod se è attiva.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_NOM" Language="it_IT">
+			<Text>Risorse dei compagni sulla mappa</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="it_IT">
+			<Text>Basato su Team Resource Visibility Sharing (号码菌). Una risorsa che un compagno di squadra vede e tu non ancora viene mostrata sulla mappa con un'icona sbiadita. Solo visualizzazione: nella partita non cambia nulla. Sostituisce la mod se è attiva.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="it_IT">
 			<Text>Registra script e XML caricati</Text>
 		</Row>

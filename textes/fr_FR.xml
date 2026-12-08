@@ -350,6 +350,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RAPPORTS_AIDE" Language="fr_FR">
 			<Text>D'après Better Report Screen (Infixo). Écran des rapports refait, avec les onglets Accords, Unités, Politiques, Cités-États et Villes, et l'effet de chaque politique et cité-État, corrigé comme les cartes. Remplace le mod s'il est actif.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_NOM" Language="fr_FR">
+			<Text>Ressources des coéquipiers sur la carte</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="fr_FR">
+			<Text>D'après Team Resource Visibility Sharing (号码菌). Une ressource qu'un coéquipier voit et que vous ne voyez pas encore est montrée sur la carte en icône pâle. Affichage seulement : rien ne change dans la partie. Remplace le mod s'il est actif.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="fr_FR">
 			<Text>Journal des scripts et XML chargés</Text>
 		</Row>

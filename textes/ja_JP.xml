@@ -350,6 +350,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RAPPORTS_AIDE" Language="ja_JP">
 			<Text>Better Report Screen (Infixo) に基づきます。取引、ユニット、政策、都市国家、都市のタブを持つ新しいレポート画面で、各政策と都市国家の効果をカードと同じく修正して表示します。MOD が有効な場合はそれに置き換わります。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_NOM" Language="ja_JP">
+			<Text>チームメイトの資源をマップに表示</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="ja_JP">
+			<Text>Team Resource Visibility Sharing（号码菌）に基づく。チームメイトには見えていて自分にはまだ見えない資源を、薄いアイコンでマップに表示します。表示のみで、ゲームには何も影響しません。このMODが有効な場合はそれに代わります。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="ja_JP">
 			<Text>読み込んだスクリプトと XML を記録</Text>
 		</Row>
