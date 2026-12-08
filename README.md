@@ -13,7 +13,7 @@ The startup DLL also writes the team ping artwork and audio to `DLC\BGEPings` wh
 - **No First/Last moves**: a game setting, on by default, that makes every player start and end each
   turn at the same moment.
 - Popular interface mods built in and fixed: Better Report Screen, Extended Policy Cards, TopPanel
-  Extension Pro, NotificationClear, Better Builder Charges Tracking.
+  Extension Pro, NotificationClear, Better Builder Charges Tracking, Team Resource Visibility Sharing.
 - Works with DirectX 11 and DirectX 12, [Better Balanced Game](https://steamcommunity.com/sharedfiles/filedetails/?id=2865001760),
   Better Spectator Mod and MPH.
 - Available in the 11 languages of Better Balanced Game: English, Français, Deutsch, Español,
@@ -30,8 +30,8 @@ The full list of changes is in the [changelog](CHANGELOG.md), also available in
 ### Windows
 
 1. Close Civilization VI.
-2. Download `BetterGameExperience_V<version>.exe` from the [latest release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest)
-   and run it.
+2. Download `BetterGameExperience_V<version>_Windows.zip` from the [latest release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest),
+   extract it, and run `BetterGameExperience_V<version>.exe`, the only file inside.
 3. Click **Install**. The installer finds the game in your Steam libraries, downloads the release,
    and checks its signature and the SHA-256 of every file before copying anything. Windows may ask
    for administrator rights if the game is in `Program Files`.
@@ -88,6 +88,28 @@ The game gets its original files back, and the installer removes its own files.
 
 For a menu (status, reinstall, pre-release channel), run
 `~/.local/share/BetterGameExperience/BetterGameExperience` in a terminal.
+
+### macOS (preview)
+
+The macOS version is still being tested. As long as some fixes are missing on Mac, it announces a
+different version in the lobby: in a game with Windows players, the **[all players]** fixes are off
+for everyone.
+
+1. Close Civilization VI.
+2. Download `BetterGameExperience_V<version>_macOS.zip` from the [latest release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest)
+   and open it: you get `BetterGameExperience.app`.
+3. The app is not notarized by Apple, so macOS refuses to open it with a double-click. Right-click it,
+   then **Open**, and confirm (or **System Settings > Privacy & Security > Open Anyway**).
+4. Click **Install**. The installer finds the game in your Steam libraries, downloads the release and
+   checks its signature and the SHA-256 of every file. Nothing is written inside the game: BGE goes
+   to `~/Library/Application Support/BetterGameExperience`, and the installer sets the game's Steam
+   launch options so that BGE loads. If Steam is open, it offers to restart it.
+
+That's it: start the game from Steam. A **BetterGameExperience** tab now appears in the game Options.
+
+**Updates.** Each time you start the game, BGE checks for a new version and installs it.
+
+**Uninstall.** Run the installer again and click **Uninstall**.
 
 ## In multiplayer
 
@@ -153,6 +175,7 @@ The built-in interface mods build on the work of their authors:
 - TopPanel Extension Pro: 号码菌 (Azukii). Thanks: JNNR.
 - NotificationClear: 336tarot.
 - Better Builder Charges Tracking: wltk. Thanks: DeepLogic, 小小雨10101.
+- Team Resource Visibility Sharing: 号码菌.
 
 ## For developers
 

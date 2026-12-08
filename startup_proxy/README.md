@@ -196,7 +196,7 @@ dans les builds locaux : la release est compilée sans la feature `diag`
   longues que leur seuil, et 500 fois au plus par zone.
 - **Ce que fait le proxy.** Il détourne la fermeture dès DllMain, avant que l'exe exécute son code. Il
   la retrouve par une signature de 24 octets, identique dans les deux exes. Chaque zone est notée dans
-  un tampon circulaire de 65 536 entrées : thread, nom (47 octets au plus), début et fin en QPC.
+  un tampon circulaire de 524 288 entrées (un clic du salon chronométré en ferme plus de 100 000) : thread, nom (47 octets au plus), début et fin en QPC.
 - **Le fichier.** Un thread d'écriture vide le tampon toutes les 100 ms dans
   `%LOCALAPPDATA%\Civ6RolloverProxy\zones\zones-<pid>-<horodatage>.bin`, environ 1 Mo par seconde.
   Le format est décrit en tête de `zones.rs`. Les zones perdues parce que le tampon a débordé sont
@@ -206,6 +206,25 @@ dans les builds locaux : la release est compilée sans la feature `diag`
   chaque zone. Les zones et la trace WPR partagent la même horloge, QPC : `analyze.py` attribue
   aussi les échantillons CPU à la zone ouverte sur leur thread à cet instant.
 - **Le journal.** `zones : détour posé en exe+0x…`, puis `zones : écriture dans …`.
+- **Le salon multijoueur.** Avec ce réglage, le salon est chronométré aussi. Code :
+  [src/profil_salon.lua](src/profil_salon.lua) et `bloc_profil` dans `zones.rs`.
+  - Ce qui est enveloppé : les fonctions globales du salon (celui de MPH ou du jeu), relevées dans
+    son source, celles des fichiers qu'il inclut et les méthodes de `SetupParameters`, sauf
+    `Utility_ToBool` et `Utility_SortFunction` (des centaines de milliers d'appels minuscules par
+    clic). Ses gestionnaires d'événements et de contexte sont réinscrits avec leurs enveloppes.
+  - Les étapes que `SetupParameters.lua` signale (`BeginProfiling`, `ProfileStep`, vides sans
+    profil) deviennent des zones `lua:étape:<nom>` : « Cache Data », « Query Parameters »… de
+    `Data_DiscoverParameters`.
+  - Le fichier : chaque appel y devient une zone `lua:<fonction>`, à sa place sous les zones de
+    l'exe.
+  - Le journal : chaque appel Lua le plus externe de plus de 20 ms y est résumé (`profil salon : …`),
+    avec le temps propre, le total et le nombre d'appels de chaque fonction, puis le temps des étapes.
+  - Les images lentes : dans les 5 s qui suivent du Lua du salon, chaque image (`Civ6App_UpdateFrame`)
+    et chaque traitement des entrées (`UIManager_ProcessInput`, hors de l'image : un clic y tourne) de
+    plus de 100 ms y est résumé par temps propre de ses zones (`zones : image de …`,
+    `zones : entrées de …`). « (hors zones) » est le temps qu'aucune zone ne couvre.
+  - Pour lire le fichier : `python -I rollover/zones.py <fichier .bin> --pics [seuil en ms]` liste les
+    images les plus longues et le contenu de chacune.
 
 **Toute nouvelle fonctionnalité des proxys doit avoir son réglage dans cet onglet.** Le test
 `cles_communes_avec_le_proxy` échoue si une clé lue par `read_config` (proxy/src/lib_windows.rs) manque à
@@ -295,6 +314,63 @@ défilement : les lignes ne couvrent plus la bordure et ne bougent pas quand la 
 Le proxy de démarrage ajoute le champ et le filtre au Lua et au XML chargés par le jeu
 (`StagingRoom` et `AdvancedSetup`). Le filtre passe les choix trouvés à la fonction d'affichage
 d'origine et laisse le jeu ou MPH gérer les droits de chaque emplacement et le clic sur un choix.
+
+Le salon repasse sur la liste de chaque joueur à chaque changement de configuration, souvent
+plusieurs fois. Quand aucune recherche n'est en cours, que les valeurs reçues sont celles déjà
+affichées et que le cadre a gardé ses dimensions, rien n'est refait. Le pilote de MPH, sans cache,
+aurait reconstruit toutes les lignes à chaque passage.
+
+## Choix d'un dirigeant plus rapide
+
+Mesuré le 2026-12-07 avec le profil du salon (`profil_zones`), MPH, 14 emplacements : un clic sur un
+dirigeant bloquait le traitement des entrées de 390 à 600 ms, de plus en plus au fil du salon. Cinq
+causes, cinq correctifs d'interface (sans effet sur la synchro, pas de réglage : ce sont des bugs) :
+
+- **La fuite des critères** (jeu de base, recopiée par MPH). `Data_DiscoverParameters`
+  (`SetupParameters.lua`) range les lignes de `ParameterQueries` venues du cache de `CachedQuery`,
+  puis leur ajoute leurs critères et dépendances. Les lignes restent en cache tant que la base de
+  configuration ne change pas : chaque rafraîchissement en ajoutait un exemplaire de plus, et
+  `Parameter_MeetsCriteria` relisait tout (de 7 à 66 ms par écriture en une quinzaine de clics, sans
+  limite). L'accroche sur `SetupParameters.lua` vide ces deux listes avant de les remplir
+  (`corriger_criteres`, salon_texte.rs) ; elles ne sont lues que par cette fonction, juste après. Dans
+  tous les écrans qui incluent ce fichier, sous Windows. Si la ligne attendue manque (autre version
+  du fichier), rien n'est changé et le journal le dit.
+- **Deux rafraîchissements complets par clic.** Le clic de MPH remet la couleur alternative du
+  joueur à 0, puis écrit le dirigeant. Chaque écriture relance `GameSetup_RefreshParameters` (partie et
+  tous les joueurs, ~270 ms). [src/salon_rafraichissement.lua](src/salon_rafraichissement.lua) met en
+  attente le rafraîchissement de l'écriture de `PlayerColorAlternate` d'un joueur : celui de
+  l'écriture suivante le couvre, et part de l'état final. L'écriture elle-même et son envoi
+  (`Network.BroadcastPlayerInfo`, dans l'écriture) ne changent pas. Sans écriture suivante (sélecteur
+  de couleur), le rafraîchissement est fait à l'événement `GameCoreEventPublishComplete` suivant,
+  environ une image plus tard. Les écritures de paramètres de partie, suivies d'un envoi de la
+  configuration qui attend leur rafraîchissement, ne sont pas touchées.
+- **`GetLocalModVersion`** (salon de MPH) parcourt tous les mods installés à chaque appel (~17 ms
+  avec beaucoup de mods), deux fois par changement de joueur, chez tout le monde. Les versions
+  locales sont gardées 5 s, et oubliées à chaque `Events.ModStatusUpdated`.
+- **Les bans de MPH relançaient un second rafraîchissement chez l'hôte.** `BAN_1` à `BAN_10`,
+  paramètres de partie cachés, valent `LEADER_NONE` par défaut, et le salon de MPH remet `BAN_1` à
+  `BAN_6` à `LEADER_NONE` à chaque image (`QuickRefresh`, formats de ban 0 et 1). Leur domaine, la
+  requête `BansQuery`, ne contient `LEADER_NONE` que par une ligne `Players` de domaine `PLAYER_NONE`
+  qu'aucun mod ne fournit : à chaque rafraîchissement, l'hôte y écrivait le premier dirigeant de la
+  liste (Abraham Lincoln), écriture qui relançait un second rafraîchissement complet (~95 ms des
+  ~180 ms d'un clic). Effet de bord probable dans MPH : `BAN_7` à `BAN_10` restaient à Lincoln,
+  compté comme banni dans les drafts (formats 3 et 4). [src/option_partie.lua](src/option_partie.lua)
+  ajoute `LEADER_NONE` (nom `LOC_LEADER_NONE_NAME`, en tête) aux `DomainValues` de `BansQuery`, si la
+  requête attend `PLAYER_NONE` et que la valeur manque ; vérifié une fois par état de la base.
+- **La liste des dirigeants permis relançait aussi un second rafraîchissement chez l'hôte.** Quand
+  un joueur prend une civilisation, MPH marque `Invalid` ses dirigeants pour les autres emplacements
+  (option sans doublons) ; pendant le rafraîchissement, la clé `LEADER_VALUES` (dirigeants permis,
+  valeur annexe de `PlayerLeader`) de chacun des autres emplacements est réécrite (23 sur 24 mesurés),
+  et toute écriture pendant un rafraîchissement en demande un autre complet, qui ne change plus rien.
+  Aucun paramètre du salon ne dépend de `LEADER_VALUES` : seul le jeu la lit, au lancement.
+  [src/salon_rafraichissement.lua](src/salon_rafraichissement.lua) suit chaque lot d'écritures d'un
+  joueur pendant un rafraîchissement (`Config_BeginWrite` à `Config_EndWrite`) : s'il ne change que
+  cette clé, sans changer le dirigeant (écrit par `SetLeaderTypeName`, comparé avant et après), il ne
+  demande pas d'autre rafraîchissement. L'écriture et l'envoi des infos du joueur restent faits ; tout
+  autre lot (autre clé changée, effacement, paramètre de partie), ou hors rafraîchissement : inchangé.
+
+Tests : `tests/test_salon_rafraichissement.lua`, `tests/test_option_partie.lua` (bans),
+`corriger_criteres` dans les tests de salon.rs.
 
 ## Le salon multijoueur : qui a le proxy ?
 
@@ -759,6 +835,47 @@ against its exe, the attempt-following logic and the partner list.
 **Not tried in a game yet**: it needs three machines with BGE (the host, and both players of the
 pair: a relay never involves a link with the host), and a link that fails.
 
+### A direct link lost during the game (BGE-9AAB65)
+
+**The problem.** When the direct link between two clients closes (the transport gives up after
+about 20 s without an answer), Civ6's `ConnectionClosed` drops the player from our game at once
+(departure published), then sends `NetCloseConnection(player)` to the host. The host, and every
+machine, closes that player without checking its own link to it. One machine with a bad link has
+every player it lost kicked out. BGE-9AAB65 (T71, during a reload of everyone): at 00:12:45 two
+clients reported the same three players lost in the same second; the host, still linked to all
+three, kicked them, and the game fell apart. A player who loses its link to the host asks for a
+host migration, which the host, still there, answers by kicking it: that part does not change.
+
+**What BGE does**, with the fixes on (the host's verdict: every machine has the same BGE):
+1. `ConnectionClosed` is detoured. A lost player other than the host, while our own link to the
+   host is still alive, stays: its connection leaves the connection → player table, the player
+   keeps none (as a relayed player), and the pair enters our relay table in both directions. Our
+   messages to it now go through the host, which forwards a message carrying a final recipient
+   without looking at its own table; the recipient reads the original sender from the message.
+   No departure, nothing sent to the host.
+2. We send the partner `NetRelay(us, partner)` through the host: its own end of the link may still
+   look alive. A `NetRelay` that does not come from the host is BGE's (Civ6 sends it only from the
+   host): the partner keeps us the same way. Civ6's own handling of it, which would resend the
+   introductions and make us replace the player, is never called.
+3. At the next simultaneous turn start, the re-link above rebuilds the direct link.
+
+Left to Civ6: a player disconnected on purpose (closed by the host, left the game: Civ6 calls the
+session's `disconnect`, hooked in both session vtables, and its link closes a moment later), the
+host's own links, a link to the host, and everything when our link to the host is gone too (Civ6
+then drops the relayed players, as before). Messages in flight on the lost link are lost, as before;
+a desync that follows is handled by the resync.
+
+Reverse on the DX12 1.0.12.72 exe (Ghidra project `civ6exe1105`), functions found in the four
+supported exes by their bytes (`ConnectionClosed`, its thunk at session + 0x108, `disconnect` at
+session + 0xf0, the relay table's insert and list push, the connection table's erase), checked at
+startup; log: `relink: a lost direct link goes through the host (with the fixes on)`, then
+`relink: direct link to player N lost …: kept through the host`. Same switch, `relink=off`.
+Diagnostic builds only: `relink_drop=<player>` closes our direct link to that player at our next
+turn (`Civ6Proxy_RelinkDropTest`, called by `partie.lua`), to try it without waiting for a real
+failure. `cargo test` checks the decision (`on_closed`) and the bytes in each exe.
+
+**Not tried in a game yet**: it needs three machines with BGE.
+
 ## Pings stuck at 0 ms
 
 [src/pings.rs](src/pings.rs).
@@ -897,6 +1014,16 @@ piste 2).
   chat, avec le tour de reprise. Le compte repart de zéro au chargement : le premier gros contrôle de
   la partie rechargée n'est qu'un premier dépassement. Si le chargement recréait lui-même l'écart, on
   ne recharge donc pas en boucle. Un rechargement déjà en cours n'est ni compté ni gêné.
+- **Pas au tour d'un départ** (BGE-9AAB65) : si un joueur est parti pendant ce tour, ni ce chemin
+  ni celui des objets d'un seul côté ne recharge tout le monde ; le jeu répare, ou recharge le seul
+  joueur concerné. Chaque machine applique un départ quand elle le voit, pas à un point commun de
+  la partie : au T71 de BGE-9AAB65, le joueur 9 part 26 s après la fin du tour, et le contrôle
+  tardif du joueur 3, parti avant qu'il ne voie ce départ, diffère sur 41 archives (unités et
+  formations du joueur 9, état de la partie). Ce n'était pas une désynchro, mais l'hôte a rechargé
+  tout le monde alors que les connexions bougeaient encore (un joueur expiré pendant le chargement,
+  le joueur 9 revenu au milieu) : tout le salon est tombé 45 s plus tard. `partie.lua` donne le tour
+  du départ à `Civ6Proxy_ReloadAllRecheck(tour, joueur)` ; journal `reload: player N left during
+  turn T: no reload of everyone in this turn`.
 - **Chat** (`partie.lua`, `Civ6Proxy_ResyncVolume(tour)`, en anglais comme les autres messages
   `BGE -`) : après le rechargement, qui l'a causé, avec le nombre d'archives et les Ko
   (`LOC_BGD_CHAT_SYNC_RELOAD_VOLUME`) ; la pause (`LOC_BGD_CHAT_SYNC_RELOAD_PAUSE`).

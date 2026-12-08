@@ -269,6 +269,9 @@ pub(crate) fn read_config() {
         if let Some(v) = line.trim().strip_prefix("ui_rapports=") {
             mods_ui::set_rapports(v.trim() != "off");
         }
+        if let Some(v) = line.trim().strip_prefix("ui_ressources_equipe=") {
+            mods_ui::set_ressources_equipe(v.trim() != "off");
+        }
         if let Some(v) = line.trim().strip_prefix("journal_chokepoints=") {
             journal_chokepoints::set_journal(v.trim() == "on");
         }
@@ -346,6 +349,7 @@ const NOUVEAUTES_UI: &[(&str, fn())] = &[
     ("ui_bandeau", || mods_ui::set_bandeau(false)),
     ("ui_politiques", || mods_ui::set_politiques(false)),
     ("ui_rapports", || mods_ui::set_rapports(false)),
+    ("ui_ressources_equipe", || mods_ui::set_ressources_equipe(false)),
 ];
 
 /// `ui_nouveautes=off` : les ajouts d'interface absents du fichier sont coupés. Quand le joueur

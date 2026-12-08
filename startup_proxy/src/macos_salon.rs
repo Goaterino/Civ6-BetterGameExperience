@@ -229,7 +229,7 @@ mod tests {
         // tant que `reload_all` et `rejoin` manquent.
         let sans = [
             "Civ6Proxy_MediasPings", "Civ6Proxy_GardeMessages", "Civ6Proxy_RelayedPairs", "Civ6Proxy_RelinkStart",
-            "Civ6Proxy_RelinkState", "Civ6Proxy_RelayForgetPair", "Civ6Proxy_ExeInconnu", "Civ6Proxy_RemapOublier",
+            "Civ6Proxy_RelinkState", "Civ6Proxy_RelayForgetPair", "Civ6Proxy_RelinkDropTest", "Civ6Proxy_ExeInconnu", "Civ6Proxy_RemapOublier",
             "Civ6Proxy_DoubleLoadRefused", "Civ6Proxy_GardeWipes", "Civ6Proxy_LaunchGuarded",
             "Civ6Proxy_ResyncVolume",
             // Niveau des départs : le Mac n'en annonce pas, sa protection des départs reste celle de
