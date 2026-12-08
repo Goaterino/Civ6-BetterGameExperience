@@ -45,6 +45,19 @@
 		return resultats;
 	end
 
+	-- Mêmes valeurs, aux yeux du pilote du jeu (ValuesMatch, PlayerSetupLogic.lua) et de l'affichage.
+	local function MemesValeurs(a, b)
+		if a == nil or b == nil or #a ~= #b then return false; end
+		for i, v in ipairs(b) do
+			local w = a[i];
+			if w.QueryId ~= v.QueryId or w.QueryIndex ~= v.QueryIndex or w.Value ~= v.Value or w.Domain ~= v.Domain
+				or w.Name ~= v.Name or w.Invalid ~= v.Invalid or w.InvalidReason ~= v.InvalidReason then
+				return false;
+			end
+		end
+		return true;
+	end
+
 	-- Marge entre la bordure dorée du cadre et son contenu, et place de la loupe dans le champ.
 	local MARGE = 6;
 	local LOUPE = 25;
@@ -102,6 +115,9 @@
 		local saisie = "";
 		local valeurs;
 		local hauteurComplete;
+		-- Dimensions du cadre posées ici en dernier : le pilote du jeu les remet aux siennes quand il
+		-- reconstruit la liste.
+		local largeurPosee, hauteurPosee;
 
 		local function Actualiser()
 			if not valeurs then return; end
@@ -128,6 +144,7 @@
 				grille:SetOffsetY(ancienDecalage + ancienneHauteur - hauteur);
 			end
 			grille:ReprocessAnchoring();
+			largeurPosee, hauteurPosee = grille:GetSizeX(), grille:GetSizeY();
 		end
 
 		local function ModifierSaisie()
@@ -153,15 +170,24 @@
 			else
 				AjusterLargeur(liste, entete, grille, panneau);
 				grille:ReprocessAnchoring();
+				largeurPosee = grille:GetSizeX();
 			end
 			panneau:SetScrollValue(0);
 			entete.Champ:TakeFocus();
 		end);
 		-- UpdateValue et SetEnabled continuent à recevoir la sélection et les permissions
 		-- du jeu. Seule la liste transmise au moteur d'affichage est filtrée.
+		-- Le salon repasse sur la liste de chaque joueur à chaque changement de configuration, souvent
+		-- plusieurs fois. Sans recherche en cours, des valeurs identiques à celles affichées et un cadre
+		-- resté aux dimensions posées ici : rien à refaire. Le pilote du jeu s'arrête de même (son cache,
+		-- PlayerSetupLogic.lua), celui de MPH reconstruirait toutes les lignes.
 		pilote.UpdateValues = function(nouvellesValeurs)
+			local inchange = saisie == "" and hauteurPosee ~= nil and MemesValeurs(valeurs, nouvellesValeurs)
+				and grille:GetSizeX() == largeurPosee and grille:GetSizeY() == hauteurPosee;
 			valeurs = nouvellesValeurs;
-			Actualiser();
+			if not inchange then
+				Actualiser();
+			end
 		end;
 	end
 

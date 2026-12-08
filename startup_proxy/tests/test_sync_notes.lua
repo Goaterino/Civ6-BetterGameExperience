@@ -92,7 +92,7 @@ local function NewMachine(host, game, opts)
 			end
 			return m.state;
 		end,
-		Civ6Proxy_ReloadAllRecheck = function() m.rechecks = (m.rechecks or 0) + 1; end,
+		Civ6Proxy_ReloadAllRecheck = function(turn, player) m.rechecks = (m.rechecks or 0) + 1; m.leftTurn = turn; m.leftPlayer = player; end,
 		Civ6Proxy_RejoinKeepCheck = function() m.kept = (m.kept or 0) + 1; end,
 		Civ6Proxy_ResyncVolume = function(turn) m.volumeTurn = turn; local v = m.volume or ""; m.volume = ""; return v; end,
 	}, { __index = _G });
@@ -172,9 +172,13 @@ do
 	h.state = 5;
 	h.events.MultiplayerSnapshotRequested.Fire(1);
 	check(h.started == 3 and #h.chat == 5 and Logged(h, "not every player has this version"), "mixed versions: left to the game");
-	-- A player leaving: the host looks again at who it waits for.
+	-- BGE-9AAB65: a player left during this turn: the game's own reload, logged.
+	h.state = 6;
+	h.events.MultiplayerSnapshotRequested.Fire(1);
+	check(h.started == 3 and #h.chat == 5 and Logged(h, "a player left during turn 125"), "a player left: left to the game");
+	-- A player leaving: the host looks again at who it waits for, and notes the turn (as text).
 	h.events.MultiplayerPrePlayerDisconnected.Fire(1);
-	check(h.rechecks == 1, "recheck on a leave");
+	check(h.rechecks == 1 and h.leftTurn == "125" and h.leftPlayer == "1", "recheck on a leave: " .. tostring(h.leftTurn) .. ", " .. tostring(h.leftPlayer));
 end
 
 do
