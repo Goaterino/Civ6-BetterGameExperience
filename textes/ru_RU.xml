@@ -338,6 +338,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RAPPORTS_AIDE" Language="ru_RU">
 			<Text>На основе Better Report Screen (Infixo). Переработанный экран отчётов с вкладками «Сделки», «Отряды», «Политика», «Города-государства» и «Города» и эффектом каждой политики и города-государства, исправленным, как на карточках. Заменяет мод, если он включён.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_NOM" Language="ru_RU">
+			<Text>Ресурсы союзников по команде на карте</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="ru_RU">
+			<Text>На основе Team Resource Visibility Sharing (号码菌). Ресурс, который видит союзник по команде, но ещё не видите вы, показывается на карте бледным значком. Только отображение: в игре ничего не меняется. Заменяет мод, если он включён.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="ru_RU">
 			<Text>Журнал загруженных скриптов и XML</Text>
 		</Row>

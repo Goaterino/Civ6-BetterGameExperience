@@ -338,6 +338,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RAPPORTS_AIDE" Language="pl_PL">
 			<Text>Na podstawie Better Report Screen (Infixo). Przebudowany ekran raportów z kartami Umowy, Jednostki, Doktryny, Miasta-państwa i Miasta oraz efektem każdej doktryny i miasta-państwa, poprawionym jak w kartach. Zastępuje moda, jeśli jest aktywny.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_NOM" Language="pl_PL">
+			<Text>Zasoby sojuszników z drużyny na mapie</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="pl_PL">
+			<Text>Na podstawie Team Resource Visibility Sharing (号码菌). Zasób, który widzi członek drużyny, a ty jeszcze nie, jest pokazywany na mapie wyblakłą ikoną. Tylko wyświetlanie: w grze nic się nie zmienia. Zastępuje moda, jeśli jest aktywny.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="pl_PL">
 			<Text>Zapisuj wczytane skrypty i XML</Text>
 		</Row>
