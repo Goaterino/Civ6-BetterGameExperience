@@ -83,6 +83,13 @@ unsafe extern "C" fn loadbuffer(l: *mut c_void, buff: *const c_char, size: usize
             }
             None => return hks(l, reglages, buff, size, name),
         },
+        nom if super::bsm::concerne(&chunk, nom) => match super::bsm::lua(&chunk, nom, source) {
+            Ok((t, quoi)) => (t, quoi),
+            Err(e) => {
+                log(&format!("bsm : {chunk} laissé tel quel : {e}"));
+                return hks(l, reglages, buff, size, name);
+            }
+        },
         nom => match super::congres::lua(l, nom, source).or_else(|| super::depart::lua(l, nom, source)) {
             Some(Ok((t, quoi))) => (t, quoi),
             Some(Err(e)) => {

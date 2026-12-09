@@ -45,9 +45,16 @@ extern "C" {
     fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
 }
 
-/// La version que cette machine annonce.
+/// La version que cette machine annonce. `macos_pol=on` dans le fichier de réglages (essais avec un
+/// PC, analyses/macos/TESTS.md) retire le suffixe `-macos-partiel` : avec un PC de la même version,
+/// le verdict passe à 1 et les correctifs POL s'appliquent partout.
 pub fn annonce() -> String {
-    format!("{VERSION}{PARTIEL}{}", super::debit::announced_suffix())
+    let partiel = if pol_essai(&lire().unwrap_or_default()) { "" } else { PARTIEL };
+    format!("{VERSION}{partiel}{}", super::debit::announced_suffix())
+}
+
+fn pol_essai(cfg: &str) -> bool {
+    cfg.lines().filter_map(|l| l.trim().strip_prefix("macos_pol=")).last().map(str::trim) == Some("on")
 }
 
 /// Pourquoi cette machine n'appliquerait pas les correctifs POL, ou None. Proxy de GameCore déjà
@@ -201,6 +208,13 @@ pub unsafe fn partie_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
 mod tests {
     use super::super::salon_texte::{LUA_BLOCK, PARTIE_BLOCK};
     use super::*;
+
+    #[test]
+    fn essai_pol() {
+        assert!(!pol_essai(""));
+        assert!(pol_essai("macos_pol=on\n"));
+        assert!(!pol_essai("macos_pol=on\nmacos_pol=off\n"));
+    }
 
     #[test]
     fn version_annoncee() {

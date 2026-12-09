@@ -67,7 +67,18 @@ Tant que le Mac annonce `<version>-macos-partiel` :
 
 ## 4. Avant de retirer `-macos-partiel`
 
-Tout est porté (2026-11-25). Retirer le suffixe seulement après, avec deux Mac puis avec un PC
+Correctifs POL portés (2026-12-09) : les 15 du proxy de GameCore, et les deux retouches de Better
+Spectator Mod (`Spectator.lua`, `Spectator_UI.lua`, macos_bsm.rs). Non portés, sans effet sur la
+simulation : les signaux d'équipe (`pings`, interface), le compteur des messages exécutés
+(`executions`, cache de l'hôte au contrôle de synchro), la reliaison des paires relayées (`relink`,
+réseau à trois joueurs ou plus).
+
+Essai avec un PC sans retirer le suffixe du code : `macos_pol=on` dans `rollover_proxy.cfg` (à côté
+de `RolloverProxy.log`) fait annoncer la version sans `-macos-partiel`. Au salon, le BGE Check doit
+montrer la même version partout et le lancement `correctifs POL activés` ; dans la partie, les
+lignes des correctifs (`citoyens : …`, `progression des unités : …`, `bsm : …` si BSM est là).
+
+Retirer le suffixe seulement après, avec deux Mac puis avec un PC
 de la même version : partie complète avec POL actif, gros morceaux réseau, une désynchro
 provoquée (rechargement de tous, Mac client puis Mac hôte), un joueur qui part, le départ
 simultané à deux. Points les plus fragiles : la réécriture en ligne de la réception de

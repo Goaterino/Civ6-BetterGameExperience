@@ -24,6 +24,7 @@ mod fin_tour;
 mod forward;
 mod improvements;
 mod journal_chokepoints;
+mod bsm_texte;
 mod mods_ui;
 mod mph_texte;
 mod noms;
