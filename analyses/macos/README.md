@@ -288,6 +288,13 @@ Conclusions, qui remplacent celles tirées de la CI :
      citoyens, fin du choix dans `x19`), ou rejoue l'instruction. Le choix du jeu, reproduit
      (`choix_du_jeu`, nœuds de `0x28` octets comparés en `0x2bfd50`), sert au journal des écarts.
      Posé dans le jeu, tours joués (2026-11-18) ; aucun écart journalisé pendant ce test.
+   - **Progression des unités** ([proxy/src/progression_unites_mac.rs](../../proxy/src/progression_unites_mac.rs)) :
+     porté (arm64 et x86_64). La conversion d'une unité en son amélioration (`str` puis `sub` sur le
+     tableau `file+0x230`) n'apparaît qu'une fois : `0x2ab988` (x86_64 `0x2911f0`), l'équivalent de
+     `180105850`, seule appelée par l'aiguillage du tour de production. Élément : genre `+0x2c`,
+     unité `+0xc` (Windows `+0x30`, `+0x10`) ; propriétaire `ville+0xe0`. Reconnaissance commune
+     avec Windows ([progression_unites_regle.rs](../../proxy/src/progression_unites_regle.rs)). Pas
+     encore essayé en partie.
    - Reste : départ simultané ; puis x86_64. Quand tout est porté, le suffixe `-macos-partiel` disparaît.
 5. Distribution : installation sous macOS, signature ad hoc des dylibs (obligatoire en arm64),
    compilation et tests sur une machine macOS de la CI, journal et réglages hors de `%LOCALAPPDATA%`.

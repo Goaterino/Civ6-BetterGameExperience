@@ -1,6 +1,6 @@
-//! État des correctifs POL sous macOS, le pendant de pol.rs : l'export `BgdPolActifs` du chargeur
-//! (startup_proxy/src/macos_pol.rs), injecté par `DYLD_INSERT_LIBRARIES`, donc visible de tous.
-//! Chargeur absent : correctifs coupés.
+//! État des correctifs POL et de la protection des départs sous macOS, le pendant de pol.rs : les
+//! exports `BgdPolActifs` et `BgdDepartsActifs` du chargeur (startup_proxy/src/macos_pol.rs),
+//! injecté par `DYLD_INSERT_LIBRARIES`, donc visibles de tous. Chargeur absent : tout est coupé.
 
 use super::journal::log;
 use std::ffi::{c_char, c_void};
@@ -10,6 +10,10 @@ use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 static EXPORT: AtomicUsize = AtomicUsize::new(0);
 /// Dernier état journalisé : 2 inconnu, puis 0 ou 1.
 static LAST: AtomicU8 = AtomicU8::new(2);
+/// Export `BgdDepartsActifs` : 0 pas encore cherché, 1 absent, sinon son adresse.
+static DEPARTS: AtomicUsize = AtomicUsize::new(0);
+/// Dernier état de la protection des départs journalisé : 2 inconnu, puis 0 ou 1.
+static LAST_DEPARTS: AtomicU8 = AtomicU8::new(2);
 
 extern "C" {
     fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
@@ -35,6 +39,39 @@ pub fn actifs() -> bool {
     // la ligne de cache d'un cœur à l'autre.
     if LAST.load(Ordering::Relaxed) != on as u8 && LAST.swap(on as u8, Ordering::Relaxed) != on as u8 {
         log(&format!("pol : correctifs POL {}", if on { "actifs" } else { "coupés" }));
+    }
+    on
+}
+
+/// Protection des départs (`drop_slot`, `absent_reactivation`), comme sous Windows : avec les
+/// correctifs POL, ou quand tous les humains annoncent le même `NIVEAU_DEPARTS` sans avoir la même
+/// version (export `BgdDepartsActifs` du chargeur, d'après le verdict de l'hôte, salon.lua). C'est
+/// ce qui la rend active dans une partie entre PC et Mac, où le Mac annonce une version
+/// `-macos-partiel` et où les correctifs POL sont coupés. Chargeur absent : coupée.
+pub fn departs() -> bool {
+    let pol = actifs();
+    let on = pol || {
+        let mut p = DEPARTS.load(Ordering::Relaxed);
+        if p == 0 {
+            let f = unsafe { dlsym(RTLD_DEFAULT, c"BgdDepartsActifs".as_ptr()) };
+            p = if f.is_null() { 1 } else { f as usize };
+            DEPARTS.store(p, Ordering::Relaxed);
+        }
+        p != 1 && {
+            let f: extern "C" fn() -> u32 = unsafe { std::mem::transmute(p) };
+            f() != 0
+        }
+    };
+    if LAST_DEPARTS.load(Ordering::Relaxed) != on as u8 && LAST_DEPARTS.swap(on as u8, Ordering::Relaxed) != on as u8 {
+        log(&format!(
+            "départs : protection des départs (niveau {}) {}",
+            super::version::NIVEAU_DEPARTS,
+            match (on, pol) {
+                (false, _) => "coupée",
+                (true, true) => "active (POL)",
+                (true, false) => "active (même niveau des départs, POL coupés)",
+            }
+        ));
     }
     on
 }

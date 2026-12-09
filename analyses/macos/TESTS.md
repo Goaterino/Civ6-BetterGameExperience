@@ -20,7 +20,8 @@ second joueur humain ; **PC** = demande un PC Windows.
 
 Au chargement d'une partie, le journal doit avoir une ligne par correctif, sans erreur :
 citoyens, fin de tour, ports, production, empilement, spectateurs, congrès, départs, absents,
-échange d'unités, vision après une guerre, unités promises, partie chargée, départ simultané ;
+échange d'unités, vision après une guerre, unités promises, progression des unités, partie chargée,
+départ simultané ;
 puis `pol : correctifs POL actifs`. Côté chargeur : `absent :`, `xml :`, les scripts du
 congrès, de la partie et du départ `compilation réussie`, `debit steam : tampon de réception de
 131072 octets…`, `reload :` sans erreur. Aucun rapport de crash
@@ -46,6 +47,7 @@ congrès, de la partie et du départ `compilation réussie`, `debit steam : tamp
 | Départs (drop_slot) | un joueur quitte la partie | sa place reste humaine, l'IA ne joue pas pour lui | 2H |
 | Absents | après son départ, l'hôte finit son tour | le tour passe et ne se rouvre pas (BGE-4EB5B0) ; `Civ6Proxy_EndTurnFor` | 2H |
 | Unités promises | partie avec IA jusqu'aux premiers quartiers, sauvegarder, recharger | pas de désynchro au rechargement ; journal du correctif | S puis 2H |
+| Progression des unités | unité en tête de file rendue obsolète par une technologie (amélioration formable), puis la remettre en file | `progression des unités : … améliorée en file : … remis à 0` ; l'ancienne unité revient sans progression négative | S |
 | Partie chargée | sauvegarder, recharger, continuer quelques tours | pas de désynchro après rechargement (améliorations, écouteurs, préférences d'IA) | S puis 2H |
 | Gros morceaux réseau | deux Mac de cette version, partie en réseau | `morceaux de 16384 octets (1 joueur(s) équipé(s))`, retour à 1166 au départ d'un joueur | 2H (deux Mac) |
 | Rechargement de tous | provoquer une désynchro (deux Mac) | l'hôte recharge tout le monde, lignes `reload:` et `rejoin:`, le tour reprend après le chargement de tous | 2H (deux Mac) |
@@ -56,7 +58,12 @@ congrès, de la partie et du départ `compilation réussie`, `debit steam : tamp
 Tant que le Mac annonce `<version>-macos-partiel` :
 - dans le salon, le PC voit la version partielle et coupe les correctifs POL pour toute la partie ;
 - la partie se joue sans désynchro, Mac hôte puis PC hôte ;
-- ni gros morceaux réseau (16 Ko) ni rechargement de tous (reload_all) entre le PC et le Mac.
+- ni gros morceaux réseau (16 Ko) ni rechargement de tous (reload_all) entre le PC et le Mac ;
+- protection des départs active partout (même `NIVEAU_DEPARTS`) : `drop verdict 1@…:1` chez
+  l'hôte, `départs : protection des départs (niveau 1) active` côté Mac, `drops: … on` côté PC ;
+  un joueur (PC puis Mac) qui part garde sa place, l'hôte finit ses tours. Avec MPH :
+  `mph : …MP_helper.lua : mouvements des absents laissés au jeu…, compilation réussie` côté Mac,
+  et un départ journalisé `BGE - MPH : départ du joueur … slot gardé humain` sur les deux.
 
 ## 4. Avant de retirer `-macos-partiel`
 
@@ -76,6 +83,6 @@ désynchros sans autre cause.
 
 - Lanceur macOS (`updater/`, bundle de la CI) : installation des dylibs et option de lancement
   Steam, puis jeu lancé par Steam. — S
-- Windows : `drop_slot`, `absent_reactivation` et `unites_promises` ont leur logique déplacée dans
+- Windows : `drop_slot`, `absent_reactivation`, `unites_promises` et `progression_unites` ont leur logique déplacée dans
   des `*_regle.rs` communs (tests Windows de la CI verts) ; une partie Windows de cette branche
   confirmerait qu'ils se comportent comme sur main. — PC

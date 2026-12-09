@@ -2,8 +2,10 @@
 //!
 //! - `Civ6Proxy_EndTurnFor(player)` pour `partie.lua` (bloc commun, salon_texte.rs) : l'hôte termine
 //!   le tour d'un joueur humain qui n'est plus connecté (son slot reste humain : le proxy de GameCore,
-//!   proxy/src/drop_slot_mac.rs). Comme sous Windows, par le « send turn complete » du contrôleur de
-//!   partie de l'exe, qui envoie le `PlayerTurnComplete` synchronisé.
+//!   proxy/src/drop_slot_mac.rs, quand la protection des départs est active, avec les correctifs POL
+//!   ou au même `NIVEAU_DEPARTS` que les autres, `Civ6Proxy_DepartsActifs`). Comme sous Windows, par
+//!   le « send turn complete » du contrôleur de partie de l'exe, qui envoie le `PlayerTurnComplete`
+//!   synchronisé.
 //! - `BgdPartieReseau`, lu par proxy/src/absent_reactivation_mac.rs, et `Civ6Proxy_PartieReseau(actif)`
 //!   pour `chargement.lua`, qui le pose à chaque écran de chargement.
 //!

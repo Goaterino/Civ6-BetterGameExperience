@@ -63,6 +63,10 @@ mod congres;
 mod congres_texte;
 #[path = "macos_depart.rs"]
 mod depart;
+#[path = "macos_mph.rs"]
+mod mph;
+#[path = "../../proxy/src/mph_texte.rs"]
+mod mph_texte;
 #[path = "macos_reload.rs"]
 mod reload;
 #[path = "macos_debit.rs"]
