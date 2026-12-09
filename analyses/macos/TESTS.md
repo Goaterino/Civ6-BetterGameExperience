@@ -68,9 +68,9 @@ simultané à deux. Points les plus fragiles : la réécriture en ligne de la r�
 détours Steam si le client Steam signait ses pointeurs (arm64e). Un hôte Mac recharge tout le
 monde sans le message de chat explicatif (`sync_notes` non porté).
 
-Limite connue : `maths_communes` aligne `exp`/`pow` de l'UCRT entre PC ; le Mac calcule avec sa
-propre bibliothèque. Une partie PC + Mac avec POL actif doit donc être surveillée pour des
-désynchros sans autre cause.
+`maths_communes` (le PC calcule `exp`/`pow` sans FMA3) n'est plus un correctif POL : il s'applique
+dans toutes les parties. Le Mac calcule avec sa propre bibliothèque, comme dans le jeu d'origine,
+où PC et Mac jouent ensemble sans désynchro : ce n'est pas une raison de garder `-macos-partiel`.
 
 ## 5. Installation et Windows
 

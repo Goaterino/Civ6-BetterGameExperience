@@ -1000,8 +1000,9 @@ diagnostic) :
   variable que personne n'a modifiée, que le delta d'origine n'envoie jamais, au lieu d'aller
   jusqu'au rechargement. Après trois essais de suite sur une archive, retour au delta d'origine.
   S'enchaîne au relais de `sync_notes`.
-- [maths_communes](src/maths_communes.rs), POL : l'UCRT calcule `exp`, `pow`… par la voie sans FMA3
-  sur toutes les machines ; remis à sa valeur de départ quand POL se désactive.
+- [maths_communes](src/maths_communes.rs), sans réglage, pas POL : l'UCRT calcule `exp`, `pow`… par
+  la voie sans FMA3 dans toutes les parties, quel que soit le verdict du salon (ces écarts existent
+  déjà entre PC et entre PC et Mac dans le jeu d'origine).
 - [ecouteurs_lua](src/ecouteurs_lua.rs), POL, en partie réseau : les listes d'écouteurs d'un événement
   `LuaEvents` (`LuaEvents.X`, et ceux faits par `LuaEvent()`) sont appelées dans l'ordre où elles ont
   été créées. Chaque contexte Lua a sa liste dans une table de l'événement aux valeurs faibles ; le
