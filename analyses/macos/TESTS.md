@@ -102,6 +102,14 @@ le Mac n'en annonce aucun, comme avant leur portage. Pour les essayer, mettre `m
   et le Mac `pol : bits des correctifs POL <bits du Mac> sur <bits du Mac>` ; puis une partie
   complète sans désynchro, et la même chose avec le Mac hôte.
 
+Ordre des écouteurs Lua (`ecouteurs_lua`, arm64 seulement, posé par le chargeur et non par le
+proxy de GameCore) : au lancement, `ordre des écouteurs Lua (macos_essai) : listes appelées dans
+l'ordre de leur création, …`. En réseau avec son bit, après qu'un écran a été fermé puis rouvert (ses
+écouteurs `LuaEvents` disparaissent, d'autres s'inscrivent), le journal du Mac peut avoir `ordre des
+écouteurs Lua : la nouvelle liste d'un contexte va à l'indice …` ou `… listes d'un événement appelées
+dans l'ordre de leur création …`, comme `Lua listeners: …` sur le PC. Rien de tel en solo. Le cas qui
+désynchronisait : des mods dont deux écrans agissent sur la partie au même `LuaEvents`.
+
 Un correctif essayé ainsi peut passer dans la liste ordinaire (`poser_correctifs` de
 proxy/src/macos.rs, et `bits_mac` de startup_proxy/src/macos_pol.rs sans le réglage).
 
