@@ -73,7 +73,10 @@ Correctifs POL portés (2026-12-09) : les 15 du proxy de GameCore, et les deux r
 Spectator Mod (`Spectator.lua`, `Spectator_UI.lua`, macos_bsm.rs). Non portés, sans effet sur la
 simulation : les signaux d'équipe (`pings`, interface), le compteur des messages exécutés
 (`executions`, cache de l'hôte au contrôle de synchro), la reliaison des paires relayées (`relink`,
-réseau à trois joueurs ou plus).
+réseau à trois joueurs ou plus), le contrôle de synchro compact et les réparations compressées
+(`synchro_compacte` : un Mac envoie et reçoit les tables et les réparations au format du jeu, les PC
+entre eux gardent la forme compacte), et l'index des tables du contrôle (`index_synchro`, propre à
+chaque machine : la fin de tour du Mac garde sa durée d'origine).
 
 Depuis le 2026-12-10, le Mac annonce la version sans `-macos-partiel` par défaut (essayé avec un
 PC le 2026-12-09, alors avec `macos_pol=on`). `macos_pol=off` remet le suffixe. Au salon, le BGE
