@@ -498,10 +498,11 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   que ce portage a, aucun sans les correctifs POL, tenus aux mêmes moments que `BgdPolActifs`
   (salon, compte à rebours, `chargement.lua`, tous en solo et en hotseat). À l'écran de chargement,
   chaque machine reprend les bits du dernier verdict de l'hôte, plus bas ou plus haut : un joueur
-  connecté pendant le lancement peut encore les baisser chez l'hôte. Avec un Mac dans le salon, ces
-  correctifs sont coupés pour tous et les autres correctifs POL restent actifs. Une migration d'hôte
-  en partie : le nouvel hôte récrit ce verdict d'après ses propres bits chaque fois qu'il en diffère
-  (`partie.lua`) ; un Mac devenu hôte écrit 0. Un client efface les verdicts restés dans son
+  connecté pendant le lancement peut encore les baisser chez l'hôte. Avec un Mac dans le salon, ceux
+  qu'il ne pose pas sont coupés pour tous (tous sans `macos_essai=on` ni `MAC_SANS_ESSAI`) et les
+  autres correctifs POL restent actifs. Une migration d'hôte en partie : le nouvel hôte récrit ce
+  verdict d'après ses propres bits chaque fois qu'il en diffère (`partie.lua`) ; un Mac devenu hôte
+  écrit les siens. Un client efface les verdicts restés dans son
   emplacement, qu'un swap avec l'hôte y aurait laissés.
 - **En cours de partie : reconnexions.** Un joueur qui rejoint ou se reconnecte repasse par le salon
   et tire un nouveau jeton, que l'hôte, en jeu, ne verrait pas. `partie.lua`, ajouté à la fin de

@@ -86,7 +86,7 @@ pub fn departs() -> bool {
 /// si tous les humains de la partie ont ce correctif (export `BgdPolBits` du chargeur, qui n'en
 /// garde que ceux que ce Mac pose : `macos_essai=on`, ou `MAC_SANS_ESSAI`). Chargeur absent ou sans cet
 /// export : coupé.
-#[allow(dead_code)] // tant qu'aucun correctif à bit n'est porté
+#[allow(dead_code)] // sans correctif à bit porté dans cette version (en x86_64 par exemple)
 pub fn bit(bit: u32) -> bool {
     let mut p = BITS.load(Ordering::Relaxed);
     if p == 0 {

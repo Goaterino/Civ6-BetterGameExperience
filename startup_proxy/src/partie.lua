@@ -8,7 +8,7 @@
 --   Civ6Proxy_NiveauSynchro() -> this proxy's sync level (synchro_commune.rs), nil without one
 --   Civ6Proxy_FixerSynchro(joueur) -> the host if it has our sync level, -1 otherwise (see below)
 --   Civ6Proxy_PolBitsActifs() -> les bits des correctifs POL actifs sur cette machine (salon.lua),
---                                0 sans POL ; absente sur Mac
+--                                0 sans POL ; absente sur un Mac qui n'en pose aucun
 --   Civ6Proxy_Journal(texte)  -> écrit dans RolloverProxy.log
 --   Civ6Proxy_GardeMessages() -> reads fixed by the network message guard since the last call
 --                                (see below)
@@ -182,7 +182,7 @@ local function BGD_PartieRelais()
 	-- Bits des correctifs POL (salon.lua) : la partie tourne avec ceux que chaque machine a posés à son
 	-- chargement, d'après le même verdict ; les nôtres en sont. Notre verdict les suit : repris avec les
 	-- autres, et récrit s'il en diffère (resté dans notre emplacement d'un autre hôte). Sans la native
-	-- (un Mac), aucun bit.
+	-- (un Mac qui n'en pose aucun), aucun bit.
 	local verdictBits, bitsChange = cfg:GetValue("BGD_VERDICT_POL_BITS"), false;
 	if repris or verdictBits ~= nil then
 		local bits = (actif == "1" and Civ6Proxy_PolBitsActifs ~= nil) and Civ6Proxy_PolBitsActifs() or 0;
