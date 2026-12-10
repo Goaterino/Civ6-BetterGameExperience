@@ -1,8 +1,9 @@
 //! GameCore arrête de vider sa file de messages tant que des événements attendent leurs écouteurs
 //! Lua, pour que ceux-ci tournent au même point de la partie sur toutes les machines. Les événements
 //! sont comptés par le proxy de démarrage (`attente_ecouteurs`), qui dit par son export
-//! `BgdEvenementsEnAttente` s'il faut retenir le prochain message : correctifs POL actifs en partie
-//! réseau, événement rangé mais pas encore distribué par l'application. Voir son en-tête.
+//! `BgdEvenementsEnAttente` s'il faut retenir le prochain message : son correctif POL à bit actif
+//! (`POL_BIT_ATTENTE_ECOUTEURS`, version.rs) en partie réseau, événement rangé mais pas encore
+//! distribué par l'application. Voir son en-tête.
 //!
 //! **Le site.** La boucle qui vide la file des messages (`ProcessMessages`, `1800372f0`, appelée une
 //! fois par tâche de GameCore) compte les messages de la liste avant chacun d'eux, et sort quand il

@@ -1017,7 +1017,7 @@ démarrage).
 
 ## Messages retenus tant que des écouteurs Lua attendent
 
-[messages_retenus](src/messages_retenus.rs), correctif POL en partie réseau, sans réglage : GameCore
+[messages_retenus](src/messages_retenus.rs), correctif POL à bit en partie réseau, sans réglage : GameCore
 arrête de vider sa file de messages tant qu'un événement suivi par
 [attente_ecouteurs](../startup_proxy/README.md) (proxy de démarrage) attend ses écouteurs Lua. La tâche
 de GameCore se termine, l'application appelle les écouteurs, et la tâche suivante reprend au message
@@ -1037,7 +1037,9 @@ toutes les machines.
 - Sans le site posé (GameCore inattendu, mémoire refusée), ou avec un proxy de démarrage sans
   l'export : rien n'est posé et `ST_POL` est retiré, la machine n'annonce pas les correctifs POL.
   Posé après les modules qui lèvent `ST_POL`.
-- Windows seulement.
+- Windows seulement : le choix de retenir suit `attente_ecouteurs` et son bit
+  (`POL_BIT_ATTENTE_ECOUTEURS`), coupé pour tous avec un Mac dans la partie (voir « Correctifs POL à
+  bit »).
 - `cargo test` : le relais, et le site dans les GameCore 1.0.12.58 et 1.0.12.74 présents.
 
 ## Correctifs POL à bit

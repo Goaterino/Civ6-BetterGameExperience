@@ -1019,7 +1019,7 @@ diagnostic) :
 - [maths_communes](src/maths_communes.rs), sans réglage, pas POL : l'UCRT calcule `exp`, `pow`… par
   la voie sans FMA3 dans toutes les parties, quel que soit le verdict du salon (ces écarts existent
   déjà entre PC et entre PC et Mac dans le jeu d'origine).
-- [ecouteurs_lua](src/ecouteurs_lua.rs), POL, en partie réseau : les listes d'écouteurs d'un événement
+- [ecouteurs_lua](src/ecouteurs_lua.rs), POL à bit (pas de Mac dans la partie), en partie réseau : les listes d'écouteurs d'un événement
   `LuaEvents` (`LuaEvents.X`, et ceux faits par `LuaEvent()`) sont appelées dans l'ordre où elles ont
   été créées. Chaque contexte Lua a sa liste dans une table de l'événement aux valeurs faibles ; le
   jeu range une nouvelle liste à `#t + 1`, qui peut tomber dans le trou laissé par la liste d'un
@@ -1031,7 +1031,7 @@ diagnostic) :
   `GameEvents` ne passent pas par là. Une table qui a une autre clé qu'un entier positif garde le
   chemin d'origine, comme tout en solo, en hotseat, en PlayByCloud et hors POL. Une machine où il ne
   se pose pas n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `Lua listeners: ...`.
-- [attente_ecouteurs](src/attente_ecouteurs.rs), POL, en partie réseau : les écouteurs Lua de
+- [attente_ecouteurs](src/attente_ecouteurs.rs), POL à bit (pas de Mac dans la partie), en partie réseau : les écouteurs Lua de
   `CityProductionChanged`, `ImprovementAddedToMap` et `PlayerTurnDeactivated` tournent juste après le
   message de GameCore qui a lancé leur événement. Le jeu range ces événements dans une file que le
   fil de l'application ne vide que si aucune tâche de GameCore n'est en cours ; selon la vitesse de
