@@ -80,6 +80,9 @@ mod spectateurs_calcul;
 // Correctifs à bit (version.rs) : `poser_essais`.
 #[path = "places_libres_mac.rs"]
 mod places_libres;
+#[path = "places_libres_regle.rs"]
+#[allow(dead_code)]
+mod places_libres_regle;
 
 #[path = "numeros_serie_mac.rs"]
 mod numeros_serie;

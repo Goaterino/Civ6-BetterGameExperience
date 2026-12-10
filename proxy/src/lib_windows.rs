@@ -32,6 +32,7 @@ mod numeros_serie;
 mod patch;
 mod pe;
 mod places_libres;
+mod places_libres_regle;
 mod pings;
 mod pol;
 mod ports;

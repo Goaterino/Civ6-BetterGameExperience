@@ -40,7 +40,7 @@ pub const POL_BITS: u32 = MAC_PLACES_LIBRES | MAC_NUMEROS_SERIE | MAC_ECOUTEURS_
 // Un portage Mac met le bit de son correctif sur sa ligne, pour l'architecture qu'il couvre (une
 // ligne chacun : les branches des portages se fusionnent sans conflit).
 #[cfg(target_os = "macos")]
-const MAC_PLACES_LIBRES: u32 = 0;
+const MAC_PLACES_LIBRES: u32 = if cfg!(target_arch = "aarch64") { POL_BIT_PLACES_LIBRES } else { 0 };
 #[cfg(target_os = "macos")]
 const MAC_NUMEROS_SERIE: u32 = 0;
 #[cfg(target_os = "macos")]
