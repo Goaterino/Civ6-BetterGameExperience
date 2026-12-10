@@ -7,6 +7,9 @@ son thread à cet instant.
 
 Usage seul :
     python -I rollover/zones.py <fichier .bin>
+    python -I rollover/zones.py <fichier .bin> --pics [seuil en ms, 100 par défaut]
+      les images (`Civ6App_UpdateFrame`) les plus longues, et le temps propre de leurs zones, dont
+      celles du Lua du salon (`lua:<fonction>`, profil_salon.lua).
 """
 import bisect
 import collections
@@ -157,8 +160,49 @@ def report(z, lines, lo=None, hi=None, samples=None, sample_ms=1.0, threads=None
     lines.append("")
 
 
+def pics(z, lines, seuil_ms=100.0, top=15, par_image=15):
+    """Les images de plus de `seuil_ms`, de la plus longue à la plus courte, chacune avec le temps
+    propre de ses zones (même thread) et le temps hors de toute zone."""
+    frame = next((i for i, n in z.names.items() if n == "Civ6App_UpdateFrame"), None)
+    if frame is None:
+        lines.append("Aucune zone `Civ6App_UpdateFrame`.")
+        return
+    ms = 1000 / z.freq
+    images = [(b - a, tid, a, b) for tid, ident, a, b in z.zones if ident == frame and (b - a) * ms >= seuil_ms]
+    t0 = min(a for _, _, a, _ in z.zones)
+    lines.append(f"{len(images)} images de plus de {seuil_ms:.0f} ms.")
+    for d, tid, a, b in sorted(images, reverse=True)[:top]:
+        filles = sorted(((za, zb, ident) for t, ident, za, zb in z.zones
+                         if t == tid and za >= a and zb <= b and not (za == a and zb == b)),
+                        key=lambda x: (x[0], -x[1]))
+        dur = [zb - za for za, zb, _ in filles]
+        hors = b - a
+        pile = []
+        for k, (za, zb, ident) in enumerate(filles):
+            while pile and pile[-1][0] <= za:
+                pile.pop()
+            if pile:
+                dur[pile[-1][1]] -= zb - za
+            else:
+                hors -= zb - za
+            pile.append((zb, k))
+        propre = collections.defaultdict(lambda: [0.0, 0])
+        for (za, zb, ident), p in zip(filles, dur):
+            e = propre[z.names.get(ident, str(ident))]
+            e[0] += p * ms
+            e[1] += 1
+        propre["(hors zones)"] = [hors * ms, 1]
+        lines.append(f"\n## Image de {d * ms:.0f} ms à {(a - t0) / z.freq:.2f} s (thread {tid})")
+        for nom, (p, n) in sorted(propre.items(), key=lambda kv: -kv[1][0])[:par_image]:
+            lines.append(f"  {p:8.1f} ms  x{n:<5} {nom}")
+
+
 if __name__ == "__main__":
     z = read(sys.argv[1])
     lines = []
-    report(z, lines)
+    if "--pics" in sys.argv:
+        i = sys.argv.index("--pics")
+        pics(z, lines, float(sys.argv[i + 1]) if len(sys.argv) > i + 1 else 100.0)
+    else:
+        report(z, lines)
     print("\n".join(lines))

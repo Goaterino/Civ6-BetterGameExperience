@@ -60,8 +60,12 @@ unsafe extern "C" fn ouvrir_options(nom: *const c_char, options: *const c_void, 
     original(nom, options, drapeaux)
 }
 
+/// Coupé par défaut sous macOS : essayé en jeu le 2026-12-09 (Apple Silicon, arm64), le démarrage
+/// restait bloqué à 95 % avec les deux ouvertures en échec, et passait avec `sauter_logos=off`.
+/// Seulement `sauter_logos=on`, le temps de trouver ce que l'exe attend après un échec. L'onglet
+/// d'options montre ce défaut (`defauts_macos`, macos_options.rs).
 fn active(cfg: &str) -> bool {
-    !actif_off(cfg) && cfg.lines().filter_map(|l| l.trim().strip_prefix("sauter_logos=")).last().map(str::trim) != Some("off")
+    !actif_off(cfg) && cfg.lines().filter_map(|l| l.trim().strip_prefix("sauter_logos=")).last().map(str::trim) == Some("on")
 }
 
 /// Remplace les deux imports, au chargement, avant toute vidéo.
@@ -109,7 +113,7 @@ mod tests {
 
     #[test]
     fn reglage() {
-        assert!(active(""));
+        assert!(!active(""), "coupé par défaut sous macOS");
         assert!(active("sauter_logos=on\n"));
         assert!(!active("sauter_logos=off\n"));
         assert!(!active("actif=off\n"));

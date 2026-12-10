@@ -126,9 +126,11 @@ dylibs), `game.rs`, `gui.rs` (NSAlert), `http.rs` (ureq 2 et le TLS du système)
 reste (manifeste signé, canaux, langues, états, pose et retour en arrière) est commun. `cfg(unix)`
 couvrant aussi macOS, le code et les dépendances Linux sont sous `target_os = "linux"`.
 
-**État** : le lanceur est prêt, mais les dylibs qu'il pose (le chargeur et le proxy de GameCore pour
-macOS) ne sont pas encore écrites, voir [analyses/macos](../analyses/macos/README.md). Tant qu'aucune
-release n'a de `manifest-macos.json`, la fenêtre affiche « Dernière version inconnue » (HTTP 404).
+**État** : le lanceur et les dylibs qu'il pose (le chargeur et le proxy de GameCore pour macOS)
+partent en release : le workflow ([release.yml](../.github/workflows/release.yml), job `macos`) joint
+les deux dylibs, `manifest-macos.json` et `BetterGameExperience_V<version>_macOS.zip`. Les tests en jeu
+restent à faire, voir [analyses/macos/TESTS.md](../analyses/macos/TESTS.md). Une release sans
+`manifest-macos.json` (toutes celles d'avant ce job) fait afficher « Dernière version inconnue » (HTTP 404).
 
 Différences avec Windows :
 

@@ -9,7 +9,9 @@
 //! - `ui_bandeau` : nourriture, production, population, activités moyennes par ville et luxes dans
 //!   le bandeau (TopPanel Extension Pro, 号码菌 / Azukii) ;
 //! - `ui_politiques` : effet chiffré des cartes de politique (Extended Policy Cards, Aristos) ;
-//! - `ui_rapports` : écran des rapports de Better Report Screen (Infixo).
+//! - `ui_rapports` : écran des rapports de Better Report Screen (Infixo) ;
+//! - `ui_ressources_equipe` : ressources vues par un coéquipier, en icône pâle sur la carte (Team
+//!   Resource Visibility Sharing, 号码菌).
 //!
 //! Les scripts passent par l'accroche `luaL_loadbuffer` de `ui` en trois étapes : `remplacer` (le
 //! texte entier : fichier du mod neutralisé, ou fichier du jeu remplacé par le nôtre), les correctifs
@@ -23,6 +25,7 @@
 //!   rend la fin de la durée minimale de la route commerciale et son tour de départ, lus dans
 //!   GameCore (voir `fin_route`), ou rien. La route finit ensuite au retour du négociant chez lui.
 
+use crate::bsm_texte::{dans_bsm, patch_spectateur_data, patch_spectateur_ui};
 use crate::exe::is_file;
 use crate::{log, win};
 use std::collections::HashMap;
@@ -36,6 +39,7 @@ static NOTIFICATIONS: AtomicBool = AtomicBool::new(true);
 static BANDEAU: AtomicBool = AtomicBool::new(true);
 static POLITIQUES: AtomicBool = AtomicBool::new(true);
 static RAPPORTS: AtomicBool = AtomicBool::new(true);
+static RESSOURCES_EQUIPE: AtomicBool = AtomicBool::new(true);
 
 pub fn set_charges(on: bool) {
     CHARGES.store(on, Ordering::Relaxed);
@@ -55,6 +59,9 @@ pub fn set_politiques(on: bool) {
 pub fn set_rapports(on: bool) {
     RAPPORTS.store(on, Ordering::Relaxed);
 }
+pub fn set_ressources_equipe(on: bool) {
+    RESSOURCES_EQUIPE.store(on, Ordering::Relaxed);
+}
 
 fn on(flag: &AtomicBool) -> bool {
     flag.load(Ordering::Relaxed)
@@ -62,19 +69,20 @@ fn on(flag: &AtomicBool) -> bool {
 
 /// Une reprise au moins est active : l'accroche Lua doit être posée.
 pub fn any() -> bool {
-    [&CHARGES, &ROUTES, &NOTIFICATIONS, &BANDEAU, &POLITIQUES, &RAPPORTS].iter().any(|f| on(f))
+    [&CHARGES, &ROUTES, &NOTIFICATIONS, &BANDEAU, &POLITIQUES, &RAPPORTS, &RESSOURCES_EQUIPE].iter().any(|f| on(f))
 }
 
 pub fn journal_reglages() -> String {
     let s = |f: &AtomicBool| if on(f) { "on" } else { "off" };
     format!(
-        "charges {}, routes {}, notifications {}, bandeau {}, politiques {}, rapports {}",
+        "charges {}, routes {}, notifications {}, bandeau {}, politiques {}, rapports {}, ressources d'équipe {}",
         s(&CHARGES),
         s(&ROUTES),
         s(&NOTIFICATIONS),
         s(&BANDEAU),
         s(&POLITIQUES),
-        s(&RAPPORTS)
+        s(&RAPPORTS),
+        s(&RESSOURCES_EQUIPE)
     )
 }
 
@@ -109,17 +117,11 @@ const RAPPORTS_LUA: &[u8] = include_bytes!("mods/rapports/reportscreen.lua");
 const RAPPORTS_XML: &str = include_str!("mods/rapports/reportscreen.xml");
 const LISTE: &str = include_str!("mods/rapports/liste.lua");
 const TEXTES: &str = include_str!("mods/textes.tsv");
+const RESSOURCES_EQUIPE_LUA: &str = include_str!("mods/ressources_equipe.lua");
 
 /// Better Spectator Mod : son script du bandeau, que TopPanel Extension Pro évinçait.
 const BSM_ID: &str = "c6e5ad32-0600-4a98-a7cd-5854a1abcaaf";
 
-/// Le chunk appartient-il au mod BSM ? Le dossier varie : Workshop (identifiant numerique),
-/// archive locale, ou copie de dev.
-fn dans_bsm(chunk: &str) -> bool {
-    const MARQUEURS: [&[u8]; 3] = [b"1916397407", b"betterspectatormod", b"spec_v1.2"];
-    let p = chunk.as_bytes();
-    MARQUEURS.iter().any(|m| p.windows(m.len()).any(|w| w.eq_ignore_ascii_case(*m)))
-}
 
 fn has(src: &[u8], pat: &str) -> bool {
     src.windows(pat.len()).any(|w| w == pat.as_bytes())
@@ -142,105 +144,6 @@ fn fichier_du_jeu(rel: &str) -> Result<Vec<u8>, String> {
     std::fs::read(&path).map_err(|e| format!("{} illisible : {e}", path.display()))
 }
 
-const SPEC_LAST_ID: &str = "Game:GetProperty(\"SPEC_LAST_ID\")";
-
-/// Bloc mis en tête de Spectator_UI.lua : le dernier joueur observé, retenu à chaque
-/// `UIDoObserverPlayer` (l'événement que Spectator.lua écoute).
-const SPECTATEUR_UI_BLOC: &str = "-- BetterGameDLLs : dernier joueur observé gardé dans l'interface. BSM le mettait dans une\r\n\
--- propriété de partie (SPEC_LAST_ID), écrite par la seule machine du spectateur : désynchro.\r\n\
-local BGD_SpecDernier = nil;\r\n\
-if ExposedMembers ~= nil and ExposedMembers.LuaEvents ~= nil then\r\n\
-\tExposedMembers.LuaEvents.UIDoObserverPlayer.Add(function(id)\r\n\
-\t\tif type(id) == \"number\" then BGD_SpecDernier = id; end\r\n\
-\tend);\r\n\
-end\r\n";
-
-/// Bloc mis en fin de Spectator_UI.lua : BSM ne passe le tour du spectateur qu'à
-/// `LocalPlayerTurnBegin`. Pendant une pause (celle de MPH est la pause du jeu), la demande
-/// n'aboutit pas et rien ne la refait : le spectateur devait passer son tour à la main. On la refait
-/// à la sortie de la pause, avec les mêmes règles (hors congrès, `BSM_SP` absent ou vrai).
-const SPECTATEUR_UI_PAUSE: &str = "\r\n-- BetterGameDLLs : tour du spectateur repassé à la sortie d'une pause.\r\n\
-do\r\n\
-\tlocal enPause = GameConfiguration.IsPaused();\r\n\
-\tlocal function BGD_SpecRepasser()\r\n\
-\t\tlocal ok, err = pcall(function()\r\n\
-\t\t\tlocal pause = GameConfiguration.IsPaused();\r\n\
-\t\t\tlocal sortie = enPause and not pause;\r\n\
-\t\t\tenPause = pause;\r\n\
-\t\t\tif not sortie or not UI.IsInGame() then return; end\r\n\
-\t\t\tlocal id = Game.GetLocalPlayer();\r\n\
-\t\t\tlocal pc, p = PlayerConfigurations[id], Players[id];\r\n\
-\t\t\tif pc == nil or p == nil or pc:GetLeaderTypeName() ~= \"LEADER_SPECTATOR\" or not p:IsTurnActive() then return; end\r\n\
-\t\t\tlocal sp = GameConfiguration.GetValue(\"BSM_SP\");\r\n\
-\t\t\tif sp ~= nil and sp ~= true then return; end\r\n\
-\t\t\tlocal segment = Game.GetCurrentTurnSegment();\r\n\
-\t\t\tif (WORLD_CONGRESS_STAGE_1 ~= nil and segment == WORLD_CONGRESS_STAGE_1)\r\n\
-\t\t\t\tor (WORLD_CONGRESS_STAGE_2 ~= nil and segment == WORLD_CONGRESS_STAGE_2) then return; end\r\n\
-\t\t\tUI.RequestAction(ActionTypes.ACTION_ENDTURN, { REASON = \"UserForced\" });\r\n\
-\t\t\tprint(\"BGE : tour du spectateur repasse apres la pause\");\r\n\
-\t\tend);\r\n\
-\t\tif not ok then print(\"BGE : repasser le tour : \" .. tostring(err)); end\r\n\
-\tend\r\n\
-\tEvents.GameConfigChanged.Add(BGD_SpecRepasser);\r\n\
-\tEvents.PlayerInfoChanged.Add(BGD_SpecRepasser);\r\n\
-end\r\n";
-
-/// Spectator_UI.lua de BSM relit au début du tour du spectateur le dernier joueur qu'il observait,
-/// dans la propriété de partie SPEC_LAST_ID. Spectator.lua l'écrivait à la demande de cette
-/// interface, sur la seule machine du spectateur : la propriété divergeait des autres machines.
-/// La valeur est désormais gardée dans l'interface (`BGD_SpecDernier`). En fin de fichier, le tour
-/// du spectateur est repassé à la sortie d'une pause (`SPECTATEUR_UI_PAUSE`).
-pub fn patch_spectateur_ui(src: &[u8]) -> Result<Vec<u8>, String> {
-    if has(src, "BGD_SpecDernier") {
-        return Err("déjà corrigé".into());
-    }
-    let pos = find(src, SPEC_LAST_ID);
-    if pos.is_empty() {
-        return Err("SPEC_LAST_ID introuvable".into());
-    }
-    // Octets remplacés tels quels : le fichier n'est pas forcément en UTF-8.
-    let mut out = SPECTATEUR_UI_BLOC.as_bytes().to_vec();
-    let mut debut = 0;
-    for p in pos {
-        out.extend_from_slice(&src[debut..p]);
-        out.extend_from_slice(b"BGD_SpecDernier");
-        debut = p + SPEC_LAST_ID.len();
-    }
-    out.extend_from_slice(&src[debut..]);
-    out.extend_from_slice(SPECTATEUR_UI_PAUSE.as_bytes());
-    Ok(out)
-}
-
-/// Écriture de SPEC_LAST_ID dans Data/Spectator.lua de BSM (deux fois : dans `DoObserverPlayer`,
-/// et dans `OnTurnStarted`, jamais branchée, avec un `id` non défini).
-const SPEC_LAST_ID_ECRIT: &str = "Game:SetProperty(\"SPEC_LAST_ID\",id)";
-
-/// Data/Spectator.lua de BSM est un script de gameplay : il tourne sur chaque machine. Mais
-/// `DoObserverPlayer` n'est appelé que par l'interface du spectateur (`UIDoObserverPlayer`), sur sa
-/// seule machine, et y écrivait la propriété de partie SPEC_LAST_ID : m_kProperties divergeait des
-/// autres machines (désynchro au contrôle de fin de tour, vue le 2026-11-10). On retire seulement
-/// cette écriture ; le reste du script de BSM est compilé tel quel. Spectator_UI.lua garde le dernier
-/// joueur observé de son côté (`patch_spectateur_ui`).
-pub fn patch_spectateur_data(src: &[u8]) -> Result<Vec<u8>, String> {
-    let pos = find(src, SPEC_LAST_ID_ECRIT);
-    if has(src, "BGE : SPEC_LAST_ID") {
-        return Err("déjà corrigé".into());
-    }
-    if pos.is_empty() {
-        return Err("écriture de SPEC_LAST_ID introuvable".into());
-    }
-    // Octets remplacés tels quels : le fichier n'est pas forcément en UTF-8. L'instruction devient un
-    // commentaire jusqu'à la fin de sa ligne : les numéros de ligne ne changent pas.
-    let mut out = Vec::with_capacity(src.len() + 48 * pos.len());
-    let mut debut = 0;
-    for p in pos {
-        out.extend_from_slice(&src[debut..p]);
-        out.extend_from_slice(b"-- BGE : SPEC_LAST_ID plus ecrit (desynchro) : ");
-        debut = p;
-    }
-    out.extend_from_slice(&src[debut..]);
-    Ok(out)
-}
 
 // ---------------------------------------------------------------------------------------------
 // Étape 1 : texte entier remplacé.
@@ -331,6 +234,12 @@ pub fn remplacer(chunk: &str, src: &[u8]) -> Option<Result<(Vec<u8>, String), St
                  end\r\n";
         return Some(Ok((t.as_bytes().to_vec(), "Better Builder Charges Tracking neutralisé".into())));
     }
+    // Le ReplaceUIScript du mod : le contexte reprend la chaîne du jeu (ou le fichier de BSM, importé
+    // sous le même nom), à laquelle notre bloc est ajouté.
+    if on(&RESSOURCES_EQUIPE) && is_file(chunk, "WorldViewIconsManager_STR.lua") && has(src, "m_TeamVisibleResources") {
+        let t = "-- BetterGameDLLs : Team Resource Visibility Sharing neutralisé.\r\ninclude(\"WorldViewIconsManager\");\r\n";
+        return Some(Ok((t.as_bytes().to_vec(), "Team Resource Visibility Sharing neutralisé".into())));
+    }
     None
 }
 
@@ -409,6 +318,12 @@ pub fn ajouter(chunk: &str, src: &[u8], entree_bandeau: bool) -> Option<Result<(
     }
     if on(&RAPPORTS) && is_file(chunk, "ReportsList.lua") {
         return Some(Ok((ajoute(src, LISTE), "liste des rapports de Better Report Screen".into())));
+    }
+    if on(&RESSOURCES_EQUIPE) && is_file(chunk, "WorldViewIconsManager.lua") {
+        if has(src, "src/mods/ressources_equipe.lua") {
+            return Some(Err("déjà modifié".into()));
+        }
+        return Some(Ok((ajoute(src, RESSOURCES_EQUIPE_LUA), "ressources vues par les coéquipiers".into())));
     }
     None
 }
@@ -792,6 +707,7 @@ pub unsafe fn on_gamecore_loaded(base: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bsm_texte::{SPECTATEUR_UI_BLOC, SPECTATEUR_UI_PAUSE, SPEC_LAST_ID};
 
     const GAME: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI";
 
@@ -870,6 +786,32 @@ mod tests {
         assert!(ajouter("TradeOverview.lua", b"x", false).is_none());
     }
 
+    /// Le bloc est ajouté au fichier du jeu comme à celui de BSM, après leur Initialize(), une fois.
+    #[test]
+    fn ressources_equipe() {
+        set_ressources_equipe(true);
+        const BSM: &str = r"C:\Program Files (x86)\Steam\steamapps\workshop\content\289070\1916397407\UI\WorldViewIconsManager.lua";
+        for path in [format!(r"{GAME}\Base\Assets\UI\WorldViewIconsManager.lua"), BSM.to_string()] {
+            let Some(src) = read(path.clone()) else { continue };
+            // Les fonctions globales dont le bloc se sert.
+            for f in ["GetNonEmptyAt(", "GetPlotIndex(", "GetInstanceAt(", "SetResourceIcon(", "UnloadResourceIconAt(", "ChangeToMidFog(", "ChangeToVisible(", "Rebuild("] {
+                assert!(has(&src, &format!("function {f}")), "{path} : {f}");
+            }
+            let Some(Ok((out, _))) = ajouter(&path, &src, false) else { panic!("{path} : pas de bloc") };
+            let t = String::from_utf8_lossy(&out);
+            assert!(t.ends_with(RESSOURCES_EQUIPE_LUA));
+            assert!(t.rfind("Initialize();").unwrap() < t.find("BetterGameDLLs (src/mods/ressources_equipe.lua)").unwrap());
+            assert!(matches!(ajouter(&path, &out, false), Some(Err(_))), "pas deux fois");
+        }
+        // Le fichier du mod n'est pas celui du jeu ; sans sa marque, il n'est pas neutralisé.
+        assert!(ajouter("WorldViewIconsManager_STR.lua", b"x", false).is_none());
+        assert!(remplacer("WorldViewIconsManager_STR.lua", b"x").is_none());
+        set_ressources_equipe(false);
+        assert!(ajouter("WorldViewIconsManager.lua", b"x", false).is_none());
+        assert!(remplacer("WorldViewIconsManager_STR.lua", b"m_TeamVisibleResources").is_none());
+        set_ressources_equipe(true);
+    }
+
     #[test]
     fn drapeaux_regles() {
         let out = String::from_utf8(patch_drapeaux(b"x = 1", true, false)).unwrap();
@@ -891,6 +833,7 @@ mod tests {
             (format!(r"{w}\2997927787\TPE\UI\TopPanel_TT.lua"), "infobulles de TopPanel Extension Pro neutralisé"),
             (format!(r"{w}\3063966792\NotificationPanel_QuickClear.lua"), "NotificationClear neutralisé"),
             (format!(r"{w}\2409116842\UnitFlagManager_BuilderCharges.lua"), "Better Builder Charges Tracking neutralisé"),
+            (format!(r"{w}\3139749709\STR\UI\WorldViewIconsManager_STR.lua"), "Team Resource Visibility Sharing neutralisé"),
         ];
         for (path, quoi) in cas {
             let Some(src) = read(path.clone()) else { continue };

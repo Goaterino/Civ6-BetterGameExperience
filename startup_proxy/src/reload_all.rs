@@ -16,6 +16,8 @@
 //! - a reloading client keeps the check of its loaded game (`rejoin.rs`): the host waits for it;
 //! - a player leaving ends the wait for it (`recheck`); the game only looks again when an answer
 //!   arrives.
+//! No reload of everyone starts in a turn where a player left (`note_left`, BGE-9AAB65): checks
+//! then differ on what each machine applied of the departure, and connections are still changing.
 //! A check that still finds objects on one side after the reload starts one more reload of that
 //! turn, once nobody is loading the first copy any more; otherwise, and after that second reload,
 //! the game's own reload of that player is left alone.
@@ -210,6 +212,9 @@ unsafe fn state(turn: i32, player: i32) -> i32 {
     if (0..MAX_PLAYERS).any(|p| reloading(session, p)) {
         return OTHERS_RELOADING;
     }
+    if left_in(turn) {
+        return PLAYER_LEFT;
+    }
     if turn_allows(turn) {
         CAN_START
     } else {
@@ -368,7 +373,8 @@ pub(crate) unsafe extern "C-unwind" fn lua_ready(l: *mut c_void) -> i32 {
 
 /// `Civ6Proxy_ReloadAllState(turn, player)`, for that player's request → 0 not possible now, 1 can
 /// start, 2 the player is in the reload that is running, 3 this turn's reloads did not hold, 4 other
-/// players are still loading the last copy, 5 not every player has this version of BGE.
+/// players are still loading the last copy, 5 not every player has this version of BGE, 6 a player
+/// left during this turn.
 pub(crate) unsafe extern "C-unwind" fn lua_state(l: *mut c_void) -> i32 {
     let Some(h) = crate::options::hks() else { return 0 };
     (h.push_integer)(l, args(l).map_or(NOT_POSSIBLE, |(turn, player)| state(turn, player)));
@@ -382,8 +388,12 @@ pub(crate) unsafe extern "C-unwind" fn lua_start(l: *mut c_void) -> i32 {
     1
 }
 
-/// `Civ6Proxy_ReloadAllRecheck()`: a player left.
-pub(crate) unsafe extern "C-unwind" fn lua_recheck(_l: *mut c_void) -> i32 {
+/// `Civ6Proxy_ReloadAllRecheck(turn, player)`: a player left during that turn.
+pub(crate) unsafe extern "C-unwind" fn lua_recheck(l: *mut c_void) -> i32 {
+    if let Some((turn, player)) = args(l) {
+        note_left(turn);
+        log(&format!("reload: player {player} left during turn {turn}: no reload of everyone in this turn"));
+    }
     recheck();
     0
 }

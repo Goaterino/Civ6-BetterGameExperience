@@ -383,6 +383,9 @@ unsafe fn state(turn: i32, player: i32) -> i32 {
     if (0..ra::MAX_PLAYERS).any(|p| reloading(s, p)) {
         return ra::OTHERS_RELOADING;
     }
+    if ra::left_in(turn) {
+        return ra::PLAYER_LEFT;
+    }
     if ra::turn_allows(turn) {
         ra::CAN_START
     } else {
@@ -587,8 +590,12 @@ unsafe extern "C-unwind" fn mac_start(l: *mut c_void) -> c_int {
     rendre(l, &st.to_string())
 }
 
-/// `Civ6Proxy_ReloadAllRecheck()` : un joueur est parti.
-unsafe extern "C-unwind" fn lua_recheck(_l: *mut c_void) -> c_int {
+/// `Civ6Proxy_ReloadAllRecheck(tour, joueur)` : un joueur est parti pendant ce tour.
+unsafe extern "C-unwind" fn lua_recheck(l: *mut c_void) -> c_int {
+    if let Some((turn, player)) = args(l) {
+        ra::note_left(turn);
+        log(&format!("reload: player {player} left during turn {turn}: no reload of everyone in this turn"));
+    }
     recheck();
     0
 }

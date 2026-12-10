@@ -332,6 +332,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RAPPORTS_AIDE" Language="zh_Hans_CN">
 			<Text>基于 Better Report Screen（Infixo）。重做的报告界面，含交易、单位、政策、城邦和城市标签页，并显示每项政策和每个城邦的效果，与政策卡一样经过修正。如果该模组已启用，则取代它。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_NOM" Language="zh_Hans_CN">
+			<Text>在地图上显示队友的资源</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="zh_Hans_CN">
+			<Text>基于 Team Resource Visibility Sharing（号码菌）。队友可见而你尚不可见的资源，会以褪色图标显示在地图上。仅为显示：不改变游戏中的任何内容。如果该模组已启用，则取代它。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="zh_Hans_CN">
 			<Text>记录已加载的脚本和 XML</Text>
 		</Row>

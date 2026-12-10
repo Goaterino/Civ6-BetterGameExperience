@@ -16,7 +16,8 @@ lancement du jeu, les images et sons des signaux d'équipe dans `DLC\BGEPings`.
 - **No First/Last moves** : une option de partie, cochée par défaut, qui fait commencer et finir
   chaque tour au même instant pour tous les joueurs.
 - Des mods d'interface populaires intégrés et corrigés : Better Report Screen, Extended Policy Cards,
-  TopPanel Extension Pro, NotificationClear, Better Builder Charges Tracking.
+  TopPanel Extension Pro, NotificationClear, Better Builder Charges Tracking, Team Resource
+  Visibility Sharing.
 - Fonctionne en DirectX 11 et DirectX 12, avec [Better Balanced Game](https://steamcommunity.com/sharedfiles/filedetails/?id=2865001760),
   Better Spectator Mod et MPH.
 - Disponible dans les 11 langues de Better Balanced Game : English, Français, Deutsch, Español,
@@ -33,8 +34,10 @@ disponible en [English](CHANGELOG.md), [Deutsch](changelog/de.md), [Español](ch
 ### Windows
 
 1. Fermez Civilization VI.
-2. Téléchargez `BetterGameExperience_V<version>.exe` depuis la [dernière release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest)
-   et lancez-le.
+2. Téléchargez `BetterGameExperience_V<version>_Windows.zip` depuis la [dernière release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest),
+   décompressez-le et lancez `BetterGameExperience_V<version>.exe`, le seul fichier qu'il contient.
+   Le même `BetterGameExperience_V<version>.exe` est aussi sur la page de la release, si votre
+   navigateur vous laisse le télécharger directement.
 3. Cliquez sur **Installer**. L'installeur trouve le jeu dans vos bibliothèques Steam, télécharge la
    release, et vérifie sa signature et le SHA-256 de chaque fichier avant de copier quoi que ce soit.
    Windows peut demander les droits d'administrateur si le jeu est dans `Program Files`.
@@ -95,6 +98,30 @@ Le jeu retrouve ses fichiers d'origine, et l'installeur retire ses propres fichi
 Pour un menu (état, réinstallation, canal pré-release), lancez
 `~/.local/share/BetterGameExperience/BetterGameExperience` dans un terminal.
 
+### macOS (préversion)
+
+La version macOS est encore en test. Tous les correctifs **[tous les joueurs]** sont portés : joueurs
+Mac et Windows peuvent jouer ensemble avec ces correctifs actifs. La plupart des ajouts d'interface
+restent pour l'instant réservés à Windows.
+
+1. Fermez Civilization VI.
+2. Téléchargez `BetterGameExperience_V<version>_macOS.zip` depuis la [dernière release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest)
+   et ouvrez-le : vous obtenez `BetterGameExperience.app`.
+3. L'application n'est pas notarisée par Apple : macOS refuse de l'ouvrir d'un double-clic.
+   Faites un clic droit dessus, puis **Ouvrir**, et confirmez (ou **Réglages Système >
+   Confidentialité et sécurité > Ouvrir quand même**).
+4. Cliquez sur **Installer**. L'installeur trouve le jeu dans vos bibliothèques Steam, télécharge la
+   release et vérifie sa signature et le SHA-256 de chaque fichier. Rien n'est écrit dans le jeu :
+   BGE va dans `~/Library/Application Support/BetterGameExperience`, et l'installeur règle les options
+   de lancement Steam du jeu pour que BGE se charge. Si Steam est ouvert, il propose de le redémarrer.
+
+C'est tout : lancez le jeu depuis Steam. Un onglet **BetterGameExperience** apparaît dans les Options
+du jeu.
+
+**Mises à jour.** À chaque lancement du jeu, BGE cherche une nouvelle version et l'installe.
+
+**Désinstallation.** Relancez l'installeur et cliquez sur **Désinstaller**.
+
 ## En multijoueur
 
 L'essentiel de BetterGameExperience ne concerne que votre machine : vous pouvez jouer avec des joueurs qui
@@ -154,6 +181,7 @@ Les mods d'interface intégrés reprennent le travail de leurs auteurs :
 - TopPanel Extension Pro : 号码菌 (Azukii). Remerciements : JNNR.
 - NotificationClear : 336tarot.
 - Better Builder Charges Tracking : wltk. Remerciements : DeepLogic, 小小雨10101.
+- Team Resource Visibility Sharing : 号码菌.
 
 ## Pour les développeurs
 
