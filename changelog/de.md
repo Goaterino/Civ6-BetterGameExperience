@@ -2,6 +2,75 @@
 
 [English](../CHANGELOG.md) · weitere Sprachen: siehe das [englische Protokoll](../CHANGELOG.md).
 
+## BetterGameExperience 0.16.0
+
+Im Mehrspielermodus brauchen alle menschlichen Spieler 0.16.0 für die Korrekturen **[alle
+Spieler]**: Eine Lobby, die 0.15.0 und 0.16.0 mischt, schaltet sie ab.
+
+### Installation und Updates
+- **macOS (Vorschau)**: BetterGameExperience läuft jetzt auf dem Mac, mit Apple Silicon und Intel. Die
+  Installations-App (`BetterGameExperience_V0.16.0_macOS.zip`) findet das Spiel in deinen
+  Steam-Bibliotheken, lädt die Release herunter, prüft ihre Signatur und setzt die Steam-Startoptionen
+  des Spiels (siehe README). Alle Korrekturen **[alle Spieler]** sind portiert, Mac- und
+  Windows-Spieler können also mit aktiven Korrekturen zusammen spielen. Der Reiter BetterGameExperience
+  ist in den Spieloptionen; die meisten Oberflächen-Ergänzungen gibt es vorerst nur unter Windows.
+  Beitrag von theflogat.
+- **Windows-Installer als Zip**: Der Installer erscheint jetzt als
+  `BetterGameExperience_V0.16.0_Windows.zip`, damit Browser den Download nicht mehr blockieren.
+  Entpacken und den enthaltenen Installer starten.
+
+### Mehrspieler-Korrekturen [alle Spieler]
+- **Aufgewertete Einheit in der Bauliste**: Wenn das Spiel die Einheit an der Spitze der Bauliste einer
+  Stadt durch ihre Aufwertung ersetzte, blieb die alte Einheit mit negativem Fortschritt zurück. Dieser
+  Rest wird jetzt gelöscht, und ein negativer Fortschritt in einem Spielstand wird zurückgesetzt.
+
+### Mehrspieler
+- **Verbindungsabbrüche zwischen Versionen**: Ein Spieler, dessen Verbindung abbricht, behält jetzt
+  einen menschlichen Platz (keine KI spielt seine Einheiten, der Host beendet seine Züge), auch wenn die
+  Spieler verschiedene BetterGameExperience-Versionen haben, solange alle Verbindungsabbrüche gleich
+  behandeln. Das gilt ab 0.16.0: Mit 0.15.0 oder älter brauchen weiterhin alle dieselbe Version.
+  Beitrag von OzrielTheLost.
+- **Doppelte Bewegungen nach einem Verbindungsabbruch (Multiplayer Helper)**: MPH setzte die
+  Bewegungen eines gehenden Spielers auf 0 und gab sie bei seiner Rückkehr zusätzlich zu denen einer
+  neuen Runde zurück: Wer beim Laden rausflog, kam mit einem Siedler mit 4 Bewegungen zurück. Bleibt der
+  Platz menschlich, rührt MPH diese Einheiten nicht mehr an.
+- **Verlorene Verbindung zwischen zwei Spielern**: Verloren zwei Spieler ihre direkte Verbindung,
+  während beide den Host noch erreichten, warf der Host sie hinaus. Ihre Nachrichten laufen jetzt über
+  den Host, bis der nächste Rundenstart sie wieder verbindet. Vorerst nur Windows und noch nicht in
+  einer echten Partie gesehen: Erzähl uns, was du beobachtest.
+- **Kein Neuladen für alle in einer Runde mit Abgang**: Hat ein Spieler die Partie während der Runde
+  verlassen, lädt der Host in dieser Runde nicht mehr für alle neu; nur der betroffene Spieler wird
+  repariert oder neu geladen.
+- **Hängendes Neuladen für alle**: Der Host konnte nach einem Neuladen für alle endlos warten. Beitrag
+  von yodha.
+- **Zug eines abwesenden Spielers und Weltkongress**: Der vom Weltkongress in derselben Runde wieder
+  geöffnete Zug eines Abwesenden wird erneut beendet. Beitrag von yodha.
+- **Gleichzeitiger Start**: Ein noch wartender Spieler sendet sein Bereit-Signal alle 10 s erneut, und
+  ein bereits gestarteter Host antwortet noch einmal, was auch ein verlorenes Startsignal abdeckt.
+- **Geschenke in der ersten Runde nach dem Laden**: Die Abkommenssperre verweigerte Geschenke die ganze
+  erste Runde nach einem Neuladen, weil der Rundentimer abgelaufen war, obwohl diese Runde nie von
+  selbst endet. Sie sperrt jetzt nur noch, wenn das Spiel die Runde wirklich gleich beendet.
+- **Gleiche Berechnungen in jeder Partie**: Die Einstellung, mit der jeder Prozessor gleich rechnet,
+  gilt jetzt in jeder Partie, auch wenn die Korrekturen **[alle Spieler]** aus sind. Mac-Spieler
+  schalten die Korrekturen deshalb nicht mehr ab.
+- **Schnellere Anführerwahl in der Lobby**: Die Wahl eines Anführers dauerte 540 bis 600 ms pro Klick,
+  jetzt etwa 100 ms (Windows).
+
+### Oberfläche
+- **Anführersuche**: Ein Suchfeld oben in den Anführerlisten, im Einzelspieler-Setup und in
+  Mehrspieler-Lobbys, mit oder ohne Multiplayer Helper. Groß-/Kleinschreibung und Akzente werden
+  ignoriert. Beitrag von Rettend.
+- **Startlogos überspringen**: Das Spiel geht direkt ins Hauptmenü, ohne die zwei Logo-Videos.
+  Standardmäßig an unter Windows und Linux, aus auf dem Mac; wirkt nach einem Neustart. Beitrag von
+  Rettend.
+- **Nicht handelbare Luxusgüter in Abkommen**: Im Abkommensbildschirm erscheint ein Luxusgut, das ein
+  Spieler besitzt, aber nicht handeln kann (aus einem anderen Abkommen oder von einem Stadtstaat),
+  ausgegraut in der Spalte der verfügbaren Ressourcen, und sein Tooltip nennt die Herkunft der
+  Exemplare. Standardmäßig an. Beitrag von huchenlei.
+- **Ressourcen des Teams**: Eine Ressource, die ein Teamkollege sieht, du aber noch nicht, erscheint
+  auf der Karte mit einem blassen Symbol. Übernommen aus Team Resource Visibility Sharing von 号码菌;
+  die Workshop-Mod wird abgeschaltet, solange die Einstellung an ist. Standardmäßig an.
+
 ## BetterGameExperience 0.15.0
 
 Im Mehrspielermodus brauchen alle menschlichen Spieler 0.15.0 für die Korrekturen **[alle

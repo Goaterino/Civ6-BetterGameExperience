@@ -169,8 +169,10 @@ entrées. Si la liste du jeu change de forme, elle reste telle quelle (journal :
 
 ## Passer les logos au démarrage (`sauter_logos`)
 
-Activé par défaut sous Windows, Steam Play et macOS. Pour revoir les deux logos, désactiver le réglage
-dans **Options → BetterGameExperience**, puis relancer le jeu. Le réglage général `actif=off`
+Activé par défaut sous Windows et Steam Play, désactivé par défaut sous macOS : sur Apple Silicon,
+le démarrage restait bloqué à 95 % (essai du 2026-12-09), et l'onglet y montre « désactivé » tant
+que la clé manque au fichier. Pour revoir les deux logos, désactiver le réglage dans
+**Options → BetterGameExperience**, puis relancer le jeu. Le réglage général `actif=off`
 les laisse aussi s'afficher. La cinématique d'introduction garde son réglage `PlayIntroVideo`.
 
 Le proxy détourne l'import `CreateFileA` de `bink2w64.dll` au démarrage. Seuls `logos.bk2` et
@@ -999,8 +1001,9 @@ diagnostic) :
   variable que personne n'a modifiée, que le delta d'origine n'envoie jamais, au lieu d'aller
   jusqu'au rechargement. Après trois essais de suite sur une archive, retour au delta d'origine.
   S'enchaîne au relais de `sync_notes`.
-- [maths_communes](src/maths_communes.rs), POL : l'UCRT calcule `exp`, `pow`… par la voie sans FMA3
-  sur toutes les machines ; remis à sa valeur de départ quand POL se désactive.
+- [maths_communes](src/maths_communes.rs), sans réglage, pas POL : l'UCRT calcule `exp`, `pow`… par
+  la voie sans FMA3 dans toutes les parties, quel que soit le verdict du salon (ces écarts existent
+  déjà entre PC et entre PC et Mac dans le jeu d'origine).
 - [relecture_sur_place](src/relecture_sur_place.rs), client seulement, avec un réglage
   (`relecture_fidele`, options avancées, section Performances, comme `relecture` dans le proxy de GameCore ; pas POL) :
   quand l'hôte renvoie en données de création une archive que le client a déjà, le client ne relit

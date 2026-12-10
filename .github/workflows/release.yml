@@ -95,12 +95,13 @@ jobs:
           cp proxy/target/release/BGD_GameCore_XP2.dll startup_proxy/target/release/winmm.dll windows-dist/
           # Nom versionné : un joueur voit quelle version il a téléchargée. Lancé, l'installeur retire
           # les plus anciens du même dossier et se copie sous le nom fixe BetterGameExperience.exe
-          # (updater/README.md). Livré dans un zip qui ne contient que lui : les navigateurs bloquent
-          # plus volontiers le téléchargement d'un .exe nu. release/signer.ps1 en sort l'exe, le
-          # signe et refait le zip.
+          # (updater/README.md). Livré dans un zip qui ne contient que lui (les navigateurs bloquent
+          # plus volontiers le téléchargement d'un .exe nu), et aussi seul à côté, pour qui le préfère.
+          # release/signer.ps1 sort l'exe du zip, le signe, refait le zip et remplace l'exe seul.
           mkdir installeur
           cp updater/target/release/BetterGameExperience.exe "installeur/BetterGameExperience_V$VERSION.exe"
           pwsh -NoProfile -Command "Compress-Archive -Path 'installeur/BetterGameExperience_V$VERSION.exe' -DestinationPath 'windows-dist/BetterGameExperience_V${VERSION}_Windows.zip'"
+          cp "installeur/BetterGameExperience_V$VERSION.exe" windows-dist/
 
       - uses: actions/upload-artifact@v7
         with:
