@@ -1,5 +1,6 @@
 //! A player who drops keeps a human slot, sous macOS : le pendant de drop_slot.rs (voir son
-//! en-tête). Correctif POL. Règle commune avec Windows (drop_slot_regle.rs).
+//! en-tête). Protection des départs (`pol::departs` : correctifs POL, ou même `NIVEAU_DEPARTS`
+//! chez tous les humains). Règle commune avec Windows (drop_slot_regle.rs).
 //!
 //! Retrouvé dans GameCore_XP2 arm64 (Civ6 Aspyr 1.4.6), adresses relatives à l'image :
 //! - `PlayerConnectionChange::Execute` `0x849b14`, entrée 4 (`+0x20`, celle qu'appelle la réception
@@ -90,7 +91,7 @@ unsafe extern "C" fn hook_gestionnaire(msg: *const u8) -> u64 {
     let player = std::ptr::read_unaligned(msg.add(MSG_JOUEUR).cast::<u32>());
     let (connecting, kicked) = (*msg.add(MSG_ARRIVEE) != 0, *msg.add(MSG_EXCLU) != 0);
     let b = bit(player);
-    let change = decide(pol::actifs(), connecting, kicked, AWAY.load(Ordering::Relaxed) & b != 0);
+    let change = decide(pol::departs(), connecting, kicked, AWAY.load(Ordering::Relaxed) & b != 0);
     if connecting || kicked {
         AWAY.fetch_and(!b, Ordering::Relaxed);
     }
@@ -127,6 +128,18 @@ pub fn reset() {
     LEAVING.store(false, Ordering::Relaxed);
 }
 
+/// Le slot d'un joueur parti reste humain dans cette partie : détours posés et protection des
+/// départs active, chez tous ou chez personne. La décision de Windows (drop_slot.rs, `garde`), lue
+/// par le chargeur pour MP_helper.lua de MPH (export `BgdSlotGarde` de proxy/src/macos.rs).
+pub fn garde() -> bool {
+    pose() && pol::departs()
+}
+
+/// Les deux détours sont posés : le chargeur complète alors MP_helper.lua, dont `garde` décide.
+pub fn pose() -> bool {
+    T_GESTIONNAIRE.load(Ordering::Relaxed) != 0 && T_ETAT.load(Ordering::Relaxed) != 0
+}
+
 /// L'export `DllCreateGameContext` saute au corps détourné ici.
 unsafe fn export_attendu(base: usize) -> bool {
     if X86 {
@@ -160,7 +173,7 @@ pub unsafe fn installer(base: usize) -> Result<String, String> {
     for (f, tramp, accroche) in poses {
         methode = patch::hook_with_trampoline_publie(base + f.adresse, f.prologue, accroche, tramp)?;
     }
-    Ok(format!("un joueur qui part garde un slot humain quand tous ont BGE (POL) ({methode})"))
+    Ok(format!("un joueur qui part garde un slot humain quand tous ont BGE au même niveau de protection des départs ({methode})"))
 }
 
 #[cfg(test)]

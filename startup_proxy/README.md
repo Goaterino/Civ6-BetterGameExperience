@@ -169,8 +169,10 @@ entrées. Si la liste du jeu change de forme, elle reste telle quelle (journal :
 
 ## Passer les logos au démarrage (`sauter_logos`)
 
-Activé par défaut sous Windows, Steam Play et macOS. Pour revoir les deux logos, désactiver le réglage
-dans **Options → BetterGameExperience**, puis relancer le jeu. Le réglage général `actif=off`
+Activé par défaut sous Windows et Steam Play, désactivé par défaut sous macOS : sur Apple Silicon,
+le démarrage restait bloqué à 95 % (essai du 2026-12-09), et l'onglet y montre « désactivé » tant
+que la clé manque au fichier. Pour revoir les deux logos, désactiver le réglage dans
+**Options → BetterGameExperience**, puis relancer le jeu. Le réglage général `actif=off`
 les laisse aussi s'afficher. La cinématique d'introduction garde son réglage `PlayIntroVideo`.
 
 Le proxy détourne l'import `CreateFileA` de `bink2w64.dll` au démarrage. Seuls `logos.bk2` et
