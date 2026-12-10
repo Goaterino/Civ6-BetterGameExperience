@@ -150,8 +150,11 @@ Différences avec Windows :
   ```
   "~/Library/Application Support/BetterGameExperience/BetterGameExperience.app/Contents/MacOS/BetterGameExperience" %command%
   ```
-  (chemin complet, sans `~`). Au lancement, le lanceur met à jour comme sous Windows, puis lance le
-  jeu avec `DYLD_INSERT_LIBRARIES` sur le chargeur, que les droits du jeu autorisent
+  (chemin complet, sans `~`). Steam met à la place de `%command%` le bundle `…/Civ6.app` (l'exécutable
+  déclaré pour macOS), pas un exécutable : le lanceur lance son `CFBundleExecutable`
+  (`Contents/MacOS/Civ6_Exe`). Il remet aussi l'overlay de Steam, que Steam passe dans
+  `STEAM_DYLD_INSERT_LIBRARIES`, à la suite du chargeur. Au lancement, le lanceur met à jour comme
+  sous Windows, puis lance le jeu avec `DYLD_INSERT_LIBRARIES` sur le chargeur, que les droits du jeu autorisent
   (`allow-dyld-environment-variables`), et `BGE_DYLIBS` sur le dossier des dylibs. Si les deux dylibs
   ne sont pas là (désinstallation), le jeu se lance tel quel.
 - **Steam configuré par le lanceur** : après l'installation, il écrit cette option pour Civilization VI
