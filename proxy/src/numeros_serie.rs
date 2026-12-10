@@ -1,6 +1,7 @@
 //! Numéros des objets des conteneurs à places de GameCore (unités, formations, villes, quartiers, IA
-//! de ville, opérations, arbres de comportement…). Correctif POL : il change la simulation, il n'est
-//! appliqué que si tous les joueurs ont le proxy (voir `pol`), et seulement en réseau.
+//! de ville, opérations, arbres de comportement…). Correctif POL à bit (`POL_BIT_NUMEROS_SERIE`,
+//! version.rs) : il change la simulation, il n'est appliqué que si tous les joueurs ont le proxy et ce
+//! correctif, que le proxy de GameCore pour Mac n'a pas (`pol::bit`), et seulement en réseau.
 //!
 //! Le numéro d'un objet est sa place, avec au-dessus un numéro de série : un compteur du conteneur
 //! (`+0x28`), qui avance de `0x10000` à chaque objet pris, quelle que soit la place (`180563070` pour
@@ -99,7 +100,7 @@ unsafe fn tour() -> Option<i32> {
 /// À la place de l'`add` et du `mov` : le compteur du conteneur après cette prise, rendu dans `eax`.
 unsafe extern "system" fn numero(conteneur: usize) -> u32 {
     let ancien = rd::<u32>(conteneur + POOL_SERIE);
-    let t = if pol::actifs() && pol::partie_reseau() { tour() } else { None };
+    let t = if pol::bit(crate::version::POL_BIT_NUMEROS_SERIE) && pol::partie_reseau() { tour() } else { None };
     let nouveau = suivant(ancien, t);
     if nouveau != suivant(ancien, None) {
         let n = RELEVEES.fetch_add(1, Ordering::Relaxed) + 1;

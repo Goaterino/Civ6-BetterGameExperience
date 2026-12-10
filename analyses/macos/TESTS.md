@@ -79,7 +79,10 @@ Depuis le 2026-12-10, le Mac annonce la version sans `-macos-partiel` par défau
 PC le 2026-12-09, alors avec `macos_pol=on`). `macos_pol=off` remet le suffixe. Au salon, le BGE
 Check doit montrer la même version partout et le lancement `correctifs POL activés` ; dans la
 partie, les lignes des correctifs (`citoyens : …`, `progression des unités : …`, `bsm : …` si BSM
-est là).
+est là). Les correctifs POL à bit, que le Mac n'a pas, restent coupés pour tous : chez l'hôte PC, l'annonce
+porte `POL bits verdict 0@<jeton>` une fois le Mac connecté, et son journal finit par
+`load: POL bits 0 (launch data)` au chargement puis `pol: POL bits 0 of 31` dans la partie (plus tôt,
+seul au salon, il a bien `pol: POL bits verdict 31`).
 
 Reste à confirmer, avec deux Mac puis avec un PC de la même version : partie complète avec POL actif, gros morceaux réseau, une désynchro
 provoquée (rechargement de tous, Mac client puis Mac hôte), un joueur qui part, le départ
