@@ -3,8 +3,8 @@
 //! GameCore (proxy/src/messages_retenus_mac.rs) retient ses messages d'après l'export
 //! `BgdEvenementsEnAttente` de ce chargeur, et lui annonce chaque nouvelle partie
 //! (`BgdEvenementsNouvellePartie`). Correctif POL à bit (`POL_BIT_ATTENTE_ECOUTEURS`), posé seulement
-//! avec `macos_essai=on` (`poser_essais`, macos.rs), et appliqué seulement avec son bit, en partie
-//! réseau (`BgdPartieReseau`).
+//! avec `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI` (`poser_essais`, macos.rs), et
+//! appliqué seulement avec son bit, en partie réseau (`BgdPartieReseau`).
 //!
 //! Relevé dans Civ6_Exe_Child arm64 (Civ6 Aspyr 1.4.6), adresses de l'exe (base `0x100000000`), avec
 //! leurs pendants dans l'exe Windows DX11 1.0.12.74 (base `0x140000000`) :

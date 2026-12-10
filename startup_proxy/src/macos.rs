@@ -247,6 +247,10 @@ unsafe fn installer() {
     if std::env::var_os("BGE_DIAG_FICHIERS").is_some() {
         lua::diag_fichiers(mh, slide);
     }
+    // Le réglage `macos_essai`, lu une fois pour la session (`pol::poses`).
+    if version::POL_BITS != 0 {
+        log(&format!("pol : correctifs à bit posés pour cette session : {} sur {}", pol::poses(), version::POL_BITS));
+    }
 }
 
 /// Les correctifs à bit de l'exe portés sur le Mac (`POL_BITS`, version.rs), posés comme ceux de
@@ -264,11 +268,12 @@ unsafe fn poser_essais(slide: isize) {
     if portes == 0 {
         return;
     }
-    let cfg = options::lire().unwrap_or_default();
-    if salon_texte::actif_off(&cfg) {
+    if salon_texte::actif_off(&options::lire().unwrap_or_default()) {
+        log("correctifs à bit de l'exe : actif=off, aucun posé");
         return;
     }
-    let poses = version::bits_mac_poses(pol::essai(&cfg)) & portes;
+    // Le réglage lu une fois pour la session, comme pour le proxy de GameCore (`pol::poses`).
+    let poses = pol::poses() & portes;
     if poses == 0 {
         log(&format!("correctifs à bit de l'exe : macos_essai=off, aucun posé (portés : {portes})"));
         return;

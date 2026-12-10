@@ -656,7 +656,7 @@ local function Recharge(l, peut)
 	local hote = l.machines[l.host];
 	local n = { coupures = 0 };
 	hote.env.Civ6Proxy_ReloadAllReady = function() return peut == false and 0 or 1; end
-	hote.env.Civ6Proxy_CouperPol = function() n.coupures = n.coupures + 1; return 1; end
+	hote.env.Civ6Proxy_CouperPol = function(quoi) n.coupures = n.coupures + 1; n.quoi = quoi; return 1; end
 	return n;
 end
 
@@ -678,6 +678,8 @@ local function ChargerPartie(l, m)
 		Civ6Proxy_FixerPol = function(a) m.pol = (a == 1); end,
 		Civ6Proxy_FixerDeparts = function(a) m.departs = (a == 1); end,
 		Civ6Proxy_NiveauDeparts = function() return 1; end,
+		-- The machine's own bits native (none on a Mac without bits).
+		Civ6Proxy_FixerPolBits = m.env.Civ6Proxy_FixerPolBits,
 		Civ6Proxy_Journal = function(t) m.log = (m.log or "") .. t .. "\n"; end,
 	}, { __index = _G });
 	assert(load(CHARGEMENT, "=chargement.lua", "t", env))();
@@ -2156,6 +2158,85 @@ do
 	h.polBits = 0;
 	h.luaEvents.JoiningRoom_ShowStagingRoom.Fire();
 	check(Bits(l, 0) == 0, "old host back: no bit, like the others");
+end
+
+-- POL bits 10. In game, a port with fewer bits (5) joins: once it is ready, the host lowers the bits
+-- verdict to 5, sends it and asks once for a reload of everyone that lowers the bits; POL stays on.
+-- At that reload every machine takes 5, and the host's new relay leaves the verdict as it is.
+do
+	local joueurs = { { nom = "Hôte" }, { nom = "Bob" }, { nom = "Port A", bits = 5, absent = true } };
+	local l = NewLobby(joueurs);
+	l.open();
+	l.countdown();
+	Lancer(l);
+	local n = Recharge(l);
+	local hote, port = l.machines[0], l.machines[2];
+	local jh = JetonHote(l);
+	check(VerdictBits(l) == "31@" .. jh, "bits 10: verdict 31 at launch (" .. tostring(VerdictBits(l)) .. ")");
+	joueurs[3].absent = false;
+	port.cache = false;
+	port.luaEvents.JoiningRoom_ShowStagingRoom.Fire();
+	hote.events.PlayerInfoChanged.Fire(2);
+	check(VerdictBits(l) == "31@" .. jh and n.coupures == 0, "bits 10: not ready yet: nothing");
+	joueurs[3].pret = true;
+	hote.events.PlayerInfoChanged.Fire(2);
+	check(VerdictBits(l) == "5@" .. jh, "bits 10: verdict lowered to 5 (" .. tostring(VerdictBits(l)) .. ")");
+	check(l.machines[1].values[0].BGD_VERDICT_POL_BITS == "5@" .. jh, "bits 10: lowered verdict sent to the others");
+	check(l.actif() == "1" and Pol(l, 0) == "actifs", "bits 10: POL stays on");
+	check(n.coupures == 1 and n.quoi == "bits", "bits 10: reload asked once to lower the bits (" .. n.coupures .. ", " .. tostring(n.quoi) .. ")");
+	check(hote.log:find("POL bits verdict lowered to 5@" .. jh .. " for player 2 (5)", 1, true) ~= nil, "bits 10: logged");
+	check(Bits(l, 0) == 31 and Bits(l, 2) == 5, "bits 10: until the reload, the host keeps 31 and the port has 5");
+	hote.events.PlayerInfoChanged.Fire(1);
+	check(n.coupures == 1 and VerdictBits(l) == "5@" .. jh, "bits 10: asked once, the host does not write its own 31 back");
+	for id = 0, 2 do
+		ChargerPartie(l, l.machines[id]);
+		check(Bits(l, id) == 5, "bits 10: machine " .. id .. " bits 5 after the reload (" .. Bits(l, id) .. ")");
+	end
+	-- The host's game interface is loaded again with the game: a new relay (the old one stays
+	-- registered here, which only adds its own check).
+	assert(load(PARTIE, "=partie.lua", "t", hote.env))();
+	hote.events.PlayerInfoChanged.Fire(2);
+	check(n.coupures == 1 and VerdictBits(l) == "5@" .. jh, "bits 10: nothing more after the reload");
+	check(not hote.log:find("POL bits verdict written from our own state", 1, true), "bits 10: the verdict agrees with the host after the reload");
+end
+
+-- POL bits 11. A Mac without bits joins and the host cannot reload everyone: the verdict stays at
+-- 31, logged once (its game will desync, as for a player without BGE). The same with a player of
+-- another version connected, whose reload of everyone may not keep its check (14d).
+do
+	local joueurs = { { nom = "Hôte" }, { nom = "Bob" }, { nom = "Mac", bits = false, absent = true } };
+	local l = NewLobby(joueurs);
+	l.open();
+	l.countdown();
+	Lancer(l);
+	local n = Recharge(l, false);
+	local hote = l.machines[0];
+	local jh = JetonHote(l);
+	joueurs[3].absent, joueurs[3].pret = false, true;
+	l.machines[2].cache = false;
+	l.machines[2].luaEvents.JoiningRoom_ShowStagingRoom.Fire();
+	hote.events.PlayerInfoChanged.Fire(2);
+	hote.events.PlayerInfoChanged.Fire(2);
+	check(VerdictBits(l) == "31@" .. jh and n.coupures == 0, "bits 11: verdict left at 31, no reload (" .. tostring(VerdictBits(l)) .. ")");
+	local _, lignes = hote.log:gsub("POL bits left at 31 although player 2 %(0%) lack some", "");
+	check(lignes == 1, "bits 11: logged once (" .. lignes .. ")");
+	check(l.actif() == "1", "bits 11: POL stays on");
+	local autres = { { nom = "Hôte", version = "0.2.0" }, { nom = "Bob", version = "0.2.0" },
+		{ nom = "Léo", version = "0.1.0", absent = true }, { nom = "Port A", version = "0.2.0", bits = 5, absent = true } };
+	local o = NewLobby(autres);
+	o.open();
+	o.countdown();
+	Lancer(o);
+	local m = Recharge(o);
+	for id = 2, 3 do
+		autres[id + 1].absent, autres[id + 1].pret = false, true;
+		o.machines[id].cache = false;
+		o.machines[id].luaEvents.JoiningRoom_ShowStagingRoom.Fire();
+	end
+	o.machines[0].events.PlayerInfoChanged.Fire(3);
+	check(m.coupures == 0 and VerdictBits(o) == "31@" .. JetonHote(o), "bits 11: no reload while a player of another version is connected ("
+		.. m.coupures .. ", " .. tostring(VerdictBits(o)) .. ")");
+	check(o.machines[0].log:find("POL bits left at 31 although player 3 (5) lack some", 1, true) ~= nil, "bits 11: logged with another version");
 end
 
 if failures > 0 then

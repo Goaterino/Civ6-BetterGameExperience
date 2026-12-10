@@ -499,16 +499,24 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   que ce portage a, aucun sans les correctifs POL, tenus aux mêmes moments que `BgdPolActifs`
   (salon, compte à rebours, `chargement.lua`, tous en solo et en hotseat). À l'écran de chargement,
   chaque machine reprend les bits du dernier verdict de l'hôte, plus bas ou plus haut : un joueur
-  connecté pendant le lancement peut encore les baisser chez l'hôte. Avec un Mac dans le salon, ces
-  correctifs sont coupés pour tous et les autres correctifs POL restent actifs. Une migration d'hôte
-  en partie : le nouvel hôte récrit ce verdict d'après ses propres bits chaque fois qu'il en diffère
-  (`partie.lua`) ; un Mac devenu hôte écrit 0. Un client efface les verdicts restés dans son
+  connecté pendant le lancement peut encore les baisser chez l'hôte. Avec un Mac dans le salon, ceux
+  qu'il ne pose pas sont coupés pour tous (tous sans `macos_essai=on` ni `MAC_SANS_ESSAI`) et les
+  autres correctifs POL restent actifs. Une migration d'hôte en partie : le nouvel hôte récrit ce
+  verdict d'après ses propres bits chaque fois qu'il en diffère (`partie.lua`) ; un Mac devenu hôte
+  écrit les siens. Un client efface les verdicts restés dans son
   emplacement, qu'un swap avec l'hôte y aurait laissés.
 - **En cours de partie : reconnexions.** Un joueur qui rejoint ou se reconnecte repasse par le salon
   et tire un nouveau jeton, que l'hôte, en jeu, ne verrait pas. `partie.lua`, ajouté à la fin de
   `InGame.lua` (ou de son remplaçant, celui de MPH), le relaie : quand un humain connecté annonce la
   version et le jeton de l'hôte, celui-ci ajoute son jeton au verdict, sans en changer l'état. Le
   nouveau venu conclut comme les autres.
+- **En cours de partie : un nouveau venu avec moins de bits** (`partie.lua`). Il n'applique que les
+  bits du verdict qu'il a aussi. S'il lui en manque (un Mac qui ne les pose pas tous), l'hôte, une
+  fois ce joueur prêt, baisse son verdict des bits à ceux qu'il a, le diffuse, et recharge tout le
+  monde au prochain contrôle de fin de tour par le même chemin que la coupure ci-dessous
+  (`Civ6Proxy_CouperPol("bits")`) : chaque machine prend ces bits à ce chargement, les autres
+  correctifs POL restent actifs. Sans rechargement possible (hôte sous macOS, `reload_all` coupé,
+  un joueur d'une autre version connecté), il le note seulement au journal.
 - **En cours de partie : un joueur sans BGE, ou d'une autre version** ([coupure_pol](src/coupure_pol.rs),
   `partie.lua`, `chargement.lua`). Si les correctifs POL sont actifs et qu'un humain se met prêt, ou
   demande la partie de l'hôte, sans s'être annoncé (sans le proxy, ou d'une autre version), sa
@@ -544,7 +552,9 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   `salon : versions différentes : …` (une fois par raison),
   `pol : correctifs POL actifs|désactivés (<raison>)` à chaque changement de l'état,
   `partie : verdict relayé : …`, `partie : verdict turned off: …`, `partie : players left: …`,
-  `partie : POL left on: …`, `POL off: …` (hôte), `load: POL fixes off (host verdict off)`,
+  `partie : POL left on: …`, `POL off: …` (hôte), `partie : POL bits verdict lowered to …`,
+  `partie : POL bits left at …`, `POL bits lowered: …` (hôte),
+  `load: POL fixes off (host verdict off)`,
   `load: drop protection off (host verdict off)`, `salon : annonce …, verdict …`,
   `salon : message : …`, `salon : BGE Check : demande <jeton> à <n> joueur(s)`,
   `salon : BGE Check : réponse <version> (actif|inactif)`,
@@ -1075,10 +1085,11 @@ diagnostic) :
   indices ; dans chaque liste, les écouteurs gardent l'ordre du jeu. Les `Events.X` du moteur et les
   `GameEvents` ne passent pas par là. Une table qui a une autre clé qu'un entier positif garde le
   chemin d'origine, comme tout en solo, en hotseat, en PlayByCloud et hors POL. Une machine où il ne
-  se pose pas n'annonce pas les correctifs POL (`salon::retirer_pol`). Mac (arm64) :
-  [macos_ecouteurs_lua](src/macos_ecouteurs_lua.rs), même règle
+  se pose pas n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `Lua listeners: ...`.
+  Mac (arm64) : [macos_ecouteurs_lua](src/macos_ecouteurs_lua.rs), même règle
   ([ecouteurs_lua_regle](src/ecouteurs_lua_regle.rs)), pas encore essayé avec un PC : posé seulement
-  avec `macos_essai=on`. Journal : `Lua listeners: ...`.
+  avec `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI` (journal du Mac :
+  `ordre des écouteurs Lua (macos_essai) : …`).
 - [attente_ecouteurs](src/attente_ecouteurs.rs), POL à bit, en partie réseau : les écouteurs Lua de
   `CityProductionChanged`, `ImprovementAddedToMap` et `PlayerTurnDeactivated` tournent juste après le
   message de GameCore qui a lancé leur événement. Le jeu range ces événements dans une file que le
@@ -1099,10 +1110,11 @@ diagnostic) :
   cours. Les comptes repartent de zéro au début de chaque chargement (export
   `BgdEvenementsNouvellePartie`, appelé par le proxy de GameCore à chaque `DllCreateGameContext`),
   et rien n'est retenu avant la première distribution vue. Une machine où il ne se pose pas
-  n'annonce pas les correctifs POL (`salon::retirer_pol`). Mac (arm64) :
+  n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `event wait: ...`. Mac (arm64) :
   [macos_attente_ecouteurs](src/macos_attente_ecouteurs.rs), avec `messages_retenus_mac` du proxy de
   GameCore, même règle ([attente_ecouteurs_regle](src/attente_ecouteurs_regle.rs)), pas encore essayé
-  avec un PC : posé seulement avec `macos_essai=on`. Journal : `event wait: ...`.
+  avec un PC : posé seulement avec `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI`
+  (journal du Mac : `attente des écouteurs (macos_essai) : …`).
 - [relecture_sur_place](src/relecture_sur_place.rs), client seulement, avec un réglage
   (`relecture_fidele`, options avancées, section Performances, comme `relecture` dans le proxy de GameCore ; pas POL) :
   quand l'hôte renvoie en données de création une archive que le client a déjà, le client ne relit

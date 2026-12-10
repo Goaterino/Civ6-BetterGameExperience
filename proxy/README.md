@@ -1044,7 +1044,7 @@ toutes les machines.
   `cbnz w8` devient un saut vers un relais du même rôle, avec le chargeur
   (startup_proxy/src/macos_attente_ecouteurs.rs) ; remise à zéro par le détour de
   `DllCreateGameContext` (`drop_slot_mac`). Pas encore essayé avec un PC : posé seulement avec
-  `macos_essai=on`.
+  `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI`.
 - `cargo test` : le relais, et le site dans les GameCore 1.0.12.58 et 1.0.12.74 présents.
 
 ## Correctifs POL à bit

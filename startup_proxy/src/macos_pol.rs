@@ -27,6 +27,7 @@ use super::options::{argument_n, lire, publier, rendre, LuaCFn};
 use super::version::{bits_mac_poses, NIVEAU_DEPARTS, POL_BITS};
 use std::ffi::{c_char, c_int, c_void};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::OnceLock;
 
 pub(crate) use super::salon_texte::SCRIPT_CHARGEMENT;
 use super::salon_texte::CHARGEMENT_BLOCK;
@@ -54,8 +55,9 @@ pub extern "C" fn BgdPolBits() -> u32 {
     if POL.load(Ordering::Relaxed) { BITS.load(Ordering::Relaxed) } else { 0 }
 }
 
-/// `macos_essai` : off par défaut ; seul `macos_essai=on` (dernière occurrence) pose et annonce tous
-/// les correctifs à bit portés sur le Mac, et pas seulement ceux de `MAC_SANS_ESSAI`.
+/// `macos_essai` : off par défaut ; seul `macos_essai=on` (dernière occurrence) fait poser (par les
+/// deux dylibs) et annoncer tous les correctifs à bit portés sur le Mac, et pas seulement ceux de
+/// `MAC_SANS_ESSAI`.
 pub(crate) fn essai(cfg: &str) -> bool {
     cfg.lines().filter_map(|l| l.trim().strip_prefix("macos_essai=")).last().map(str::trim) == Some("on")
 }
@@ -86,8 +88,19 @@ fn refuses() -> u32 {
 }
 
 /// Les bits des portages que ce Mac pose : tous avec `macos_essai=on`, sinon ceux de `MAC_SANS_ESSAI`.
-fn poses() -> u32 {
-    bits_mac_poses(lire().is_ok_and(|cfg| essai(&cfg)))
+/// Le réglage est lu une fois, au lancement du jeu (`installer`, macos.rs) : le chargeur, le proxy de
+/// GameCore (`BgdPolBitsPoses`) et l'annonce s'en tiennent aux mêmes bits jusqu'à la fin de la
+/// session, même si le réglage change entre-temps.
+pub(crate) fn poses() -> u32 {
+    static POSES: OnceLock<u32> = OnceLock::new();
+    *POSES.get_or_init(|| bits_mac_poses(lire().is_ok_and(|cfg| essai(&cfg))))
+}
+
+/// Lu par le proxy de GameCore avant de poser ses correctifs à bit (`poser_essais`,
+/// proxy/src/macos.rs) : ceux que ce Mac pose et annonce (`poses`).
+#[no_mangle]
+pub extern "C" fn BgdPolBitsPoses() -> u32 {
+    poses()
 }
 
 /// Les bits que ce Mac annonce et applique : ceux qu'il pose, moins ceux que le proxy de GameCore ou

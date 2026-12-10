@@ -32,9 +32,9 @@
 //!
 //! **Les bits des correctifs POL** : les correctifs POL que tous les portages n'ont pas ont un bit
 //! chacun (`POL_BITS`, version.rs). Chaque machine annonce ceux de son portage (`BGD_POL_BITS`, rien
-//! sur un Mac, qui n'a pas `Civ6Proxy_PolBits`), l'hôte ne garde que ceux de tous les humains, et
-//! chacun de ces correctifs ne s'applique qu'avec les correctifs POL et son bit (`salon.lua`). Export
-//! `BgdPolBits`, tenu par l'interface aux mêmes moments que `BgdPolActifs`.
+//! sur un Mac qui n'en pose aucun, sans `Civ6Proxy_PolBits`), l'hôte ne garde que ceux de tous les
+//! humains, et chacun de ces correctifs ne s'applique qu'avec les correctifs POL et son bit
+//! (`salon.lua`). Export `BgdPolBits`, tenu par l'interface aux mêmes moments que `BgdPolActifs`.
 //!
 //! Une machine qui n'appliquerait pas ces correctifs ne doit pas s'annoncer : `Civ6Proxy_Version()`
 //! rend alors nil et la raison (proxy de GameCore absent, désactivé, d'une autre version que ce
