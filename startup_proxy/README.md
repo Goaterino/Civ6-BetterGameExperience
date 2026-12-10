@@ -509,6 +509,13 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   `InGame.lua` (ou de son remplaçant, celui de MPH), le relaie : quand un humain connecté annonce la
   version et le jeton de l'hôte, celui-ci ajoute son jeton au verdict, sans en changer l'état. Le
   nouveau venu conclut comme les autres.
+- **En cours de partie : un nouveau venu avec moins de bits** (`partie.lua`). Il n'applique que les
+  bits du verdict qu'il a aussi. S'il lui en manque (un Mac qui ne les pose pas tous), l'hôte, une
+  fois ce joueur prêt, baisse son verdict des bits à ceux qu'il a, le diffuse, et recharge tout le
+  monde au prochain contrôle de fin de tour par le même chemin que la coupure ci-dessous
+  (`Civ6Proxy_CouperPol("bits")`) : chaque machine prend ces bits à ce chargement, les autres
+  correctifs POL restent actifs. Sans rechargement possible (hôte sous macOS, `reload_all` coupé,
+  un joueur d'une autre version connecté), il le note seulement au journal.
 - **En cours de partie : un joueur sans BGE, ou d'une autre version** ([coupure_pol](src/coupure_pol.rs),
   `partie.lua`, `chargement.lua`). Si les correctifs POL sont actifs et qu'un humain se met prêt, ou
   demande la partie de l'hôte, sans s'être annoncé (sans le proxy, ou d'une autre version), sa
@@ -544,7 +551,9 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   `salon : versions différentes : …` (une fois par raison),
   `pol : correctifs POL actifs|désactivés (<raison>)` à chaque changement de l'état,
   `partie : verdict relayé : …`, `partie : verdict turned off: …`, `partie : players left: …`,
-  `partie : POL left on: …`, `POL off: …` (hôte), `load: POL fixes off (host verdict off)`,
+  `partie : POL left on: …`, `POL off: …` (hôte), `partie : POL bits verdict lowered to …`,
+  `partie : POL bits left at …`, `POL bits lowered: …` (hôte),
+  `load: POL fixes off (host verdict off)`,
   `load: drop protection off (host verdict off)`, `salon : annonce …, verdict …`,
   `salon : message : …`, `salon : BGE Check : demande <jeton> à <n> joueur(s)`,
   `salon : BGE Check : réponse <version> (actif|inactif)`,

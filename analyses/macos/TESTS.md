@@ -102,6 +102,10 @@ relancer le jeu après l'avoir changé.
   un bit refusé là a déjà été annoncé au premier salon, et cette partie-là se désynchroniserait avec
   un PC ; les salons suivants ne l'annoncent plus ;
 - en solo, rien ne change : ces correctifs ne s'appliquent qu'en partie réseau, comme sous Windows ;
+- un Mac sans le réglage qui rejoint en cours de partie un PC hôte dont le verdict a plus de bits :
+  l'hôte journalise `partie : POL bits verdict lowered to <bits du Mac>@<jeton> for player <n> (…)`,
+  puis `POL bits lowered: this reload of everyone lowers the POL bits on every machine`, et chaque
+  machine `load: POL bits <bits du Mac> (launch data)` à ce chargement ;
 - avec un PC hôte de la même version, en réseau : l'annonce de l'hôte porte
   `POL bits verdict <bits du Mac>@<jeton>`, le PC journalise `pol: POL bits <bits du Mac> of 31`
   et le Mac `pol : bits des correctifs POL <bits du Mac> sur <bits du Mac>` ; puis une partie

@@ -25,7 +25,8 @@
 -- jeu, son salon ne répond plus. Ce bloc le remplace : chaque fois qu'un humain connecté annonce la
 -- version et le jeton de l'hôte, l'hôte ajoute son jeton au verdict de la partie, sans changer
 -- l'état des correctifs POL (on ne peut pas les activer ou les couper en pleine partie sans
--- désynchroniser). Le nouveau venu conclut alors comme tout le monde.
+-- désynchroniser). Le nouveau venu conclut alors comme tout le monde (pour les bits des correctifs
+-- POL, voir plus bas).
 -- As in the lobby, the token of a player who announces another version is added too: the drop
 -- protection can be on between versions (salon.lua), and a player who comes back must find it on.
 -- Their version still keeps POL off on their machine.
@@ -57,18 +58,47 @@
 -- configuration ("BGD_PARTIS" : "id=jeton,id=jeton"), qui passe les chargements et parvient aux
 -- joueurs arrivés après le départ. Il l'en retire quand ce joueur, ou un autre à sa place, s'annonce.
 --   Civ6Proxy_ReloadAllReady() -> 1 if this machine, as host, can reload everyone
---   Civ6Proxy_CouperPol()      -> 1 if the host reloads everyone at the next turn-end check to turn
---                                 the POL fixes off, 0 if it cannot
+--   Civ6Proxy_CouperPol(quoi)  -> 1 if the host reloads everyone at the next turn-end check to turn
+--                                 the POL fixes off ("pol") or lower their bits ("bits"), 0 if it
+--                                 cannot
+-- Bits des correctifs POL (salon.lua) : un humain qui rejoint la partie en cours n'applique que ceux
+-- du verdict de l'hôte qu'il a aussi (chargement.lua). S'il lui en manque (un Mac qui ne les pose
+-- pas tous), l'hôte, une fois ce joueur prêt (ou sa demande de la partie reçue, comme plus haut),
+-- baisse le verdict des bits à ceux qu'il a, le diffuse, et fait recharger tout le monde au prochain
+-- contrôle de fin de tour (Civ6Proxy_CouperPol("bits")) : chaque machine reprend ces bits à ce
+-- chargement, comme le nouveau venu. Les autres correctifs POL restent actifs. Sans rechargement de
+-- tout le monde possible (un Mac hôte, reload_all coupé, un humain d'une autre version connecté), il
+-- le note seulement au journal : la partie de ce joueur va se désynchroniser.
 -- ===========================================================================
 
 -- avertis : joueurs déjà signalés ; partis : jeton personnel de l'annonce au départ d'un joueur ;
--- demandes : joueurs revenus qui ont demandé la partie ; coupe : verdict coupé, rechargement attendu.
-local BGD_PARTIE = { avertis = {}, partis = {}, demandes = {}, coupe = false };
+-- demandes : joueurs revenus qui ont demandé la partie ; coupe : verdict coupé, rechargement
+-- attendu ; plafondBits : bits du verdict baissés pour un nouveau venu, rechargement attendu ;
+-- bitsDits : bits manquants déjà notés au journal, faute de rechargement possible.
+local BGD_PARTIE = { avertis = {}, partis = {}, demandes = {}, coupe = false, plafondBits = nil, bitsDits = nil };
 
 local function BGD_PartieJournal(texte)
 	if Civ6Proxy_Journal ~= nil then
 		Civ6Proxy_Journal("partie : " .. texte);
 	end
+end
+
+-- a ET b, bit à bit, pour deux entiers positifs (salon.lua, BGD_EtBits).
+local function BGD_PartieEtBits(a, b)
+	local r, poids = 0, 1;
+	while a > 0 and b > 0 do
+		if a % 2 == 1 and b % 2 == 1 then r = r + poids; end
+		a, b, poids = math.floor(a / 2), math.floor(b / 2), poids * 2;
+	end
+	return r;
+end
+
+-- Bits annoncés par un humain (salon.lua, BGD_POL_BITS "<bits>#<jeton personnel>") avec le jeton
+-- personnel de son annonce ; 0 sans annonce de bits (un Mac qui n'en pose aucun).
+local function BGD_PartieBitsDe(pc, perso)
+	local bits, bPerso = string.match(tostring((pc:GetValue("BGD_POL_BITS"))), "^(%d+)#([^@#:,]+)$");
+	if bits == nil or bPerso ~= perso then return 0; end
+	return tonumber(bits);
 end
 
 -- Règle de salon.lua (BGD_AnnonceDe) : l'annonce d'un emplacement ne compte que si elle est de
@@ -186,6 +216,8 @@ local function BGD_PartieRelais()
 	local verdictBits, bitsChange = cfg:GetValue("BGD_VERDICT_POL_BITS"), false;
 	if repris or verdictBits ~= nil then
 		local bits = (actif == "1" and Civ6Proxy_PolBitsActifs ~= nil) and Civ6Proxy_PolBitsActifs() or 0;
+		-- Baissés pour un nouveau venu (en-tête) : nos bits ne suivent qu'au rechargement.
+		if BGD_PARTIE.plafondBits ~= nil then bits = BGD_PartieEtBits(bits, BGD_PARTIE.plafondBits); end
 		local attendu = string.format("%d", bits) .. "@" .. jeton;
 		if verdictBits ~= attendu then
 			cfg:SetValue("BGD_VERDICT_POL_BITS", attendu);
@@ -197,6 +229,8 @@ local function BGD_PartieRelais()
 	-- sansBGE : un humain signalé ici est sans BGE ; autreVersion : un humain connecté annonce une
 	-- autre version de BGE dans cette partie.
 	local ajoutes, sans, sansBGE, autreVersion, departsChange = {}, {}, false, false, false;
+	-- Les bits que chaque humain prêt de cette version annonce pour cette partie (en-tête).
+	local bitsTous, annonces = nil, {};
 	local pings = GameConfiguration.GetValue("BGD_TEAM_PINGS");
 	local occurrences = BGD_PartieOccurrences();
 	for _, id in ipairs(GameConfiguration.GetMultiplayerPlayerIDs()) do
@@ -223,6 +257,11 @@ local function BGD_PartieRelais()
 			end
 			if v ~= nil and jh == jeton and v ~= version then
 				autreVersion = true;
+			end
+			if v == version and jh == jeton and ((pc:GetReady() and parti == nil) or BGD_PARTIE.demandes[id]) then
+				local siens = BGD_PartieBitsDe(pc, perso);
+				bitsTous = BGD_PartieEtBits(bitsTous or siens, siens);
+				table.insert(annonces, { id = id, bits = siens });
 			end
 			if v == version and jh == jeton then
 				BGD_PARTIE.avertis[id] = nil;
@@ -274,9 +313,37 @@ local function BGD_PartieRelais()
 	if bitsChange then
 		BGD_PartieJournal("POL bits verdict written from our own state: " .. tostring(cfg:GetValue("BGD_VERDICT_POL_BITS")));
 	end
+	-- Un humain de cette partie à qui manquent des bits du verdict (en-tête) : avec les correctifs POL
+	-- et sans coupure en cours, le verdict baisse à ceux qu'il a, et tout le monde recharge.
+	local vBits, vJeton = string.match(tostring((cfg:GetValue("BGD_VERDICT_POL_BITS"))), "^(%d+)@([^@#:]*)$");
+	vBits = (vJeton == jeton) and tonumber(vBits) or nil;
+	local bas = (bitsTous ~= nil and vBits ~= nil) and BGD_PartieEtBits(vBits, bitsTous) or nil;
+	if actif == "1" and not couper and not BGD_PARTIE.coupe and bas ~= nil and bas ~= vBits then
+		local noms = {};
+		for _, a in ipairs(annonces) do
+			if BGD_PartieEtBits(vBits, a.bits) ~= vBits then
+				table.insert(noms, "player " .. a.id .. " (" .. string.format("%d", a.bits) .. ")");
+			end
+		end
+		if not autreVersion and Civ6Proxy_CouperPol ~= nil and Civ6Proxy_ReloadAllReady ~= nil
+			and Civ6Proxy_ReloadAllReady() == 1 then
+			BGD_PARTIE.plafondBits = bas;
+			cfg:SetValue("BGD_VERDICT_POL_BITS", string.format("%d", bas) .. "@" .. jeton);
+			Network.BroadcastPlayerInfo();
+			BGD_PartieJournal("POL bits verdict lowered to " .. string.format("%d", bas) .. "@" .. jeton .. " for "
+				.. table.concat(noms, ", ") .. ", who lack some of " .. string.format("%d", vBits));
+			if Civ6Proxy_CouperPol("bits") ~= 1 then
+				BGD_PartieJournal("POL bits lowered: the reload of everyone was refused, verdict lowered without it");
+			end
+		elseif BGD_PARTIE.bitsDits ~= bas then
+			BGD_PARTIE.bitsDits = bas;
+			BGD_PartieJournal("POL bits left at " .. string.format("%d", vBits) .. " although " .. table.concat(noms, ", ")
+				.. " lack some: no reload of everyone possible, their game will desync");
+		end
+	end
 	if couper then
 		-- Après la diffusion du verdict : le rechargement le lit.
-		BGD_PARTIE.coupe = Civ6Proxy_CouperPol() == 1;
+		BGD_PARTIE.coupe = Civ6Proxy_CouperPol("pol") == 1;
 		if not BGD_PARTIE.coupe then
 			BGD_PartieJournal("POL off: the reload of everyone was refused, verdict off without it");
 		end
