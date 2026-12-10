@@ -34,13 +34,15 @@
 //!
 //! Correctif POL à bit (`POL_BIT_ECOUTEURS_LUA`, version.rs) : il change l'ordre dans lequel des
 //! scripts agissent sur la partie, donc seulement quand `salon::pol_bit` le dit en partie réseau (tous
-//! les humains ont cette version et ce correctif, que le proxy de démarrage pour Mac n'a pas). En solo, en
+//! les humains ont cette version et ce correctif ; sur Mac, macos_ecouteurs_lua.rs, avec la même règle,
+//! ecouteurs_lua_regle.rs). En solo, en
 //! hotseat et en PlayByCloud, les deux appels vont à l'original, comme hors POL. Une machine où il ne
 //! se pose pas (exe inconnu, appel non redirigé, `ecouteurs_lua=off`) garderait l'ordre du jeu
 //! pendant que les autres suivent celui-ci : elle n'annonce pas les correctifs POL
 //! (`salon::retirer_pol`). Pas de réglage joueur : seuls les builds de diagnostic (feature `diag`)
 //! lisent `ecouteurs_lua=on|off` dans `rollover_proxy.cfg`. Journal : `Lua listeners: ...`.
 
+use crate::ecouteurs_lua_regle::{self as regle, Objet, Pas};
 use crate::pe::{find_pattern, pattern, Image};
 use crate::{exe, log, motifs, win};
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
@@ -67,26 +69,6 @@ const HKS: &str = "HavokScript_FinalRelease.dll";
 const OBJLEN: &str = "hks_obj_objlen";
 const NEXT: &str = "hks_obj_next";
 
-/// Valeur Lua de HavokScript (`HksObject`) : type dans les 4 bits bas, puis la valeur.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Objet {
-    genre: u32,
-    _r: u32,
-    valeur: u64,
-}
-
-impl Objet {
-    const NIL: Objet = Objet { genre: 0, _r: 0, valeur: 0 };
-}
-
-const GENRE: u32 = 0xf;
-const NIL: u32 = 0;
-/// Un nombre : un double.
-const NOMBRE: u32 = 3;
-/// Au-delà, la table n'est pas celle d'un événement : chemin d'origine.
-const MAX_ENTREES: usize = 1 << 16;
-
 type Taille = unsafe extern "system-unwind" fn(usize, *const Objet) -> usize;
 type Suivant = unsafe extern "system-unwind" fn(usize, *const Objet, *mut Objet, *mut Objet);
 
@@ -106,89 +88,34 @@ pub fn enabled(cfg: &str) -> bool {
     cfg.lines().filter_map(|l| l.trim().strip_prefix("ecouteurs_lua=")).last().map_or(true, |v| v.trim() != "off")
 }
 
-/// L'indice d'une clé : un entier de 1 à 2^53.
-fn indice(o: &Objet) -> Option<f64> {
-    if o.genre & GENRE != NOMBRE {
-        return None;
-    }
-    let v = f64::from_bits(o.valeur);
-    (v >= 1.0 && v <= 9_007_199_254_740_992.0 && v.fract() == 0.0).then_some(v)
-}
-
-/// Une entrée de la table : (indice, clé, valeur).
-type Entree = (f64, Objet, Objet);
-
-/// Les entrées de la table, par le `next` d'origine ; None si une clé n'est pas un indice.
-unsafe fn entrees(l: usize, t: *const Objet, next: Suivant) -> Option<Vec<Entree>> {
-    let (mut k, mut v) = (Objet::NIL, Objet::NIL);
-    let mut out = Vec::new();
-    loop {
-        next(l, t, &mut k, &mut v);
-        if k.genre & GENRE == NIL {
-            return Some(out);
-        }
-        if out.len() == MAX_ENTREES {
-            return None;
-        }
-        out.push((indice(&k)?, k, v));
-    }
-}
-
-/// Le plus grand indice (0 si la table est vide) : la création range la nouvelle liste juste après.
-fn plus_grand(e: &[Entree]) -> usize {
-    e.iter().map(|x| x.0).fold(0.0, f64::max) as usize
-}
-
-/// L'entrée de plus petit indice après `seuil`.
-fn apres(e: &[Entree], seuil: f64) -> Option<&Entree> {
-    e.iter().filter(|x| x.0 > seuil).min_by(|a, b| a.0.total_cmp(&b.0))
-}
-
-/// Le `next` d'origine les donne-t-il dans l'ordre des indices ?
-fn dans_l_ordre(e: &[Entree]) -> bool {
-    e.windows(2).all(|w| w[0].0 < w[1].0)
-}
-
 fn actif() -> bool {
     crate::salon::pol_bit(crate::version::POL_BIT_ECOUTEURS_LUA) && crate::salon::partie_reseau()
 }
 
-/// Remplace `#t` quand la création range une nouvelle liste.
+/// Remplace `#t` quand la création range une nouvelle liste (`regle::taille`).
 unsafe extern "system-unwind" fn taille(l: usize, t: *const Objet) -> usize {
     let origine: Taille = std::mem::transmute::<usize, Taille>(TAILLE.load(Ordering::Relaxed));
     let n = origine(l, t);
     if actif() {
         let next: Suivant = std::mem::transmute::<usize, Suivant>(SUIVANT.load(Ordering::Relaxed));
-        if let Some(e) = entrees(l, t, next) {
-            let m = plus_grand(&e);
-            if m != n {
-                log_limited(&format!("a context's new list for an event goes to index {} after the last one, not to a hole at {} ({} lists)", m + 1, n + 1, e.len()));
-            }
-            return m;
+        let (m, ecart) = regle::taille(n, |k, v| next(l, t, k, v));
+        if let Some(listes) = ecart {
+            log_limited(&format!("a context's new list for an event goes to index {} after the last one, not to a hole at {} ({} lists)", m + 1, n + 1, listes));
         }
+        return m;
     }
     n
 }
 
-/// Remplace `next` dans le parcours des listes d'un événement.
+/// Remplace `next` dans le parcours des listes d'un événement (`regle::suivant`).
 unsafe extern "system-unwind" fn suivant(l: usize, t: *const Objet, k: *mut Objet, v: *mut Objet) {
     let origine: Suivant = std::mem::transmute::<usize, Suivant>(SUIVANT.load(Ordering::Relaxed));
     if actif() {
-        let seuil = if (*k).genre & GENRE == NIL { Some(0.0) } else { indice(&*k) };
-        if let Some(seuil) = seuil {
-            if let Some(e) = entrees(l, t, origine) {
-                if seuil == 0.0 && !dans_l_ordre(&e) {
-                    log_limited(&format!("an event's {} lists called in the order they were made, not the table's", e.len()));
-                }
-                match apres(&e, seuil) {
-                    Some(&(_, cle, valeur)) => {
-                        *k = cle;
-                        *v = valeur;
-                    }
-                    None => *k = Objet::NIL,
-                }
-                return;
+        if let Pas::Fait { desordre } = regle::suivant(k, v, |a, b| origine(l, t, a, b)) {
+            if let Some(listes) = desordre {
+                log_limited(&format!("an event's {listes} lists called in the order they were made, not the table's"));
             }
+            return;
         }
     }
     origine(l, t, k, v)
@@ -344,65 +271,6 @@ mod tests {
         assert!(enabled(""));
         assert!(!enabled("ecouteurs_lua=off\n"));
         assert!(enabled("ecouteurs_lua=off\necouteurs_lua=on\n"));
-    }
-
-    fn nombre(v: f64) -> Objet {
-        Objet { genre: NOMBRE, _r: 0, valeur: v.to_bits() }
-    }
-
-    /// Une table factice : ses entrées dans l'ordre de « la mémoire ».
-    struct Table(Vec<(Objet, Objet)>);
-
-    /// Le `next` de la table factice : l'entrée qui suit la clé, dans l'ordre de la table.
-    unsafe extern "system-unwind" fn next_factice(_: usize, t: *const Objet, k: *mut Objet, v: *mut Objet) {
-        let t = &*(t as *const Table);
-        let i = if (*k).genre & GENRE == NIL { 0 } else { t.0.iter().position(|e| e.0 == *k).unwrap() + 1 };
-        match t.0.get(i) {
-            Some(&(cle, valeur)) => {
-                *k = cle;
-                *v = valeur;
-            }
-            None => *k = Objet::NIL,
-        }
-    }
-
-    /// Les valeurs d'un parcours avec `suivant_de`, à partir de la clé nil.
-    fn parcours(t: &Table) -> Vec<u64> {
-        let p = t as *const Table as *const Objet;
-        let (mut k, mut vus) = (Objet::NIL, Vec::new());
-        unsafe {
-            loop {
-                let e = entrees(0, p, next_factice).unwrap();
-                let seuil = if k.genre & GENRE == NIL { 0.0 } else { indice(&k).unwrap() };
-                let Some(&(_, cle, valeur)) = apres(&e, seuil) else { break };
-                k = cle;
-                vus.push(valeur.valeur);
-            }
-        }
-        vus
-    }
-
-    /// Indices dans le désordre de la mémoire, avec un trou : parcourus dans l'ordre croissant ;
-    /// la création suivante va après le plus grand.
-    #[test]
-    fn lists_in_creation_order() {
-        let table = Table(vec![(nombre(3.0), nombre(30.0)), (nombre(1.0), nombre(10.0)), (nombre(5.0), nombre(50.0))]);
-        assert_eq!(parcours(&table), [10f64.to_bits(), 30f64.to_bits(), 50f64.to_bits()]);
-        let e = unsafe { entrees(0, &table as *const Table as *const Objet, next_factice) }.unwrap();
-        assert_eq!(plus_grand(&e), 5);
-        assert!(!dans_l_ordre(&e));
-        assert_eq!(plus_grand(&[]), 0);
-    }
-
-    /// Une clé qui n'est pas un entier positif : chemin d'origine.
-    #[test]
-    fn other_keys_keep_the_game_order() {
-        for cle in [nombre(1.5), nombre(0.0), nombre(-2.0), Objet { genre: 4, _r: 0, valeur: 0x1234 }] {
-            let table = Table(vec![(nombre(1.0), nombre(10.0)), (cle, nombre(20.0))]);
-            assert_eq!(unsafe { entrees(0, &table as *const Table as *const Objet, next_factice) }, None);
-        }
-        assert_eq!(indice(&nombre(2.0)), Some(2.0));
-        assert_eq!(indice(&nombre(9_007_199_254_740_994.0)), None);
     }
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";

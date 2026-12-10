@@ -77,6 +77,11 @@ mod reload;
 mod debit;
 #[path = "macos_logos.rs"]
 mod logos;
+#[path = "ecouteurs_lua_regle.rs"]
+#[allow(dead_code)]
+mod ecouteurs_lua_regle;
+#[path = "macos_ecouteurs_lua.rs"]
+mod ecouteurs_lua;
 
 use journal::log;
 
@@ -234,8 +239,43 @@ unsafe fn installer() {
     if let Err(e) = logos::installer(mh, slide) {
         log(&format!("logos : {e}"));
     }
+    poser_essais(slide);
     if std::env::var_os("BGE_DIAG_FICHIERS").is_some() {
         lua::diag_fichiers(mh, slide);
+    }
+}
+
+/// Les correctifs à bit de l'exe portés sur le Mac (`POL_BITS`, version.rs), posés seulement avec
+/// `macos_essai=on`, comme ceux de GameCore (`poser_essais` du proxy) : pas encore essayés. Un échec
+/// refuse le bit (`pol::refuser`), que ce Mac n'annonce alors pas.
+unsafe fn poser_essais(slide: isize) {
+    // Une ligne par correctif, séparées : les branches des portages se fusionnent sans conflit.
+    let essais: [(&str, u32, unsafe fn(isize) -> Result<String, String>); 1] = [
+        ("ordre des écouteurs Lua", version::POL_BIT_ECOUTEURS_LUA, ecouteurs_lua::installer),
+    ];
+    let portes = essais.iter().fold(0, |b, e| b | e.1) & version::POL_BITS;
+    if portes == 0 {
+        return;
+    }
+    let cfg = options::lire().unwrap_or_default();
+    if salon_texte::actif_off(&cfg) {
+        return;
+    }
+    if !pol::essai(&cfg) {
+        log(&format!("correctifs à bit de l'exe : macos_essai=off, aucun posé (portés : {portes})"));
+        return;
+    }
+    for (nom, bit, installer) in essais {
+        if version::POL_BITS & bit == 0 {
+            continue;
+        }
+        match installer(slide) {
+            Ok(m) => log(&format!("{nom} (macos_essai) : {m}")),
+            Err(e) => {
+                log(&format!("{nom} (macos_essai) : {e}, bit {bit} refusé"));
+                pol::refuser(bit);
+            }
+        }
     }
 }
 
