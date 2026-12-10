@@ -5,6 +5,8 @@
 --   Civ6Proxy_PolActifs()     -> 1 si les correctifs POL sont actifs sur cette machine, sinon 0
 --   Civ6Proxy_DepartsActifs() -> 1 if the drop protection is on on this machine (salon.lua)
 --   Civ6Proxy_NiveauDeparts() -> this proxy's drop protection level
+--   Civ6Proxy_PolBitsActifs() -> les bits des correctifs POL actifs sur cette machine (salon.lua),
+--                                0 sans POL ; absente sur Mac
 --   Civ6Proxy_Journal(texte)  -> écrit dans RolloverProxy.log
 --   Civ6Proxy_GardeMessages() -> reads fixed by the network message guard since the last call
 --                                (see below)
@@ -12,6 +14,8 @@
 --   Civ6Proxy_RelinkStart(partner, steamID) -> 1 if the direct link attempt started
 --   Civ6Proxy_RelinkState(partner) -> 0 in progress, 1 linked directly, 2 failed
 --   Civ6Proxy_RelayForgetPair(a, b) -> removes the pair from the local relay table (see below)
+--   Civ6Proxy_RelinkDropTest() -> diagnostic builds: closes the direct link to the `relink_drop`
+--                                player once (see below)
 --   Civ6Proxy_SyncNotes()     -> major objects repaired for a client at a turn end (host, see below)
 --
 -- Un joueur qui rejoint la partie en cours, ou s'y reconnecte, passe par le salon : il tire un
@@ -27,7 +31,8 @@
 -- writes its own: its version, the lobby token of its announcement (the one every player of this
 -- game announces), its own POL state, and the tokens of the players present. Without it, nobody
 -- joining after a migration would find its token and all would run with POL off. It also writes its
--- drop protection verdict: its level, the same token, its own drop protection state.
+-- drop protection verdict: its level, the same token, its own drop protection state. And its POL bits
+-- verdict (salon.lua): its own bits, the same token, written again whenever they differ.
 -- Si les correctifs POL sont actifs et qu'un humain se met prêt sans s'être annoncé (sans le proxy
 -- ou d'une autre version), l'hôte le dit dans le chat : sa partie va se désynchroniser. Les couper pour tous demanderait de
 -- le faire au même point de la simulation sur chaque machine, ce qui n'est pas encore fait.
@@ -87,6 +92,19 @@ local function BGD_PartieRelais()
 			return;
 		end
 	end
+	-- Bits des correctifs POL (salon.lua) : la partie tourne avec ceux que chaque machine a posés à son
+	-- chargement, d'après le même verdict ; les nôtres en sont. Notre verdict les suit : repris avec les
+	-- autres, et récrit s'il en diffère (resté dans notre emplacement d'un autre hôte). Sans la native
+	-- (un Mac), aucun bit.
+	local verdictBits, bitsChange = cfg:GetValue("BGD_VERDICT_POL_BITS"), false;
+	if repris or verdictBits ~= nil then
+		local bits = (actif == "1" and Civ6Proxy_PolBitsActifs ~= nil) and Civ6Proxy_PolBitsActifs() or 0;
+		local attendu = string.format("%d", bits) .. "@" .. jeton;
+		if verdictBits ~= attendu then
+			cfg:SetValue("BGD_VERDICT_POL_BITS", attendu);
+			bitsChange = true;
+		end
+	end
 	local jetons = {};
 	for j in string.gmatch(liste, "[^,]+") do jetons[j] = true; end
 	local ajoutes, sans = {}, {};
@@ -141,6 +159,11 @@ local function BGD_PartieRelais()
 		cfg:SetValue("BGD_VERDICT", nouveau);
 		Network.BroadcastPlayerInfo();
 		BGD_PartieJournal((repris and "verdict taken over as the new host: " or "verdict relayé : ") .. nouveau);
+	elseif bitsChange then
+		Network.BroadcastPlayerInfo();
+	end
+	if bitsChange then
+		BGD_PartieJournal("POL bits verdict written from our own state: " .. tostring(cfg:GetValue("BGD_VERDICT_POL_BITS")));
 	end
 	if #sans > 0 then
 		-- En anglais : chaque machine équipée l'affiche dans sa langue (ui_depart_chat.lua).
@@ -357,6 +380,16 @@ if Civ6Proxy_RelayedPairs ~= nil and Civ6Proxy_RelinkStart ~= nil and Civ6Proxy_
 			BGD_PartieJournal("relink: error: " .. tostring(err));
 		end
 	end);
+
+	-- A direct link lost during the game no longer drops the player: the pair goes through the host
+	-- (relink.rs, with the fixes on), and the next simultaneous turn start rebuilds it as above.
+	-- Diagnostic builds: `relink_drop=<player>` in rollover_proxy.cfg closes our direct link to that
+	-- player at our next turn, to try it without waiting for a real failure.
+	if Civ6Proxy_RelinkDropTest ~= nil then
+		Events.LocalPlayerTurnBegin.Add(function()
+			pcall(Civ6Proxy_RelinkDropTest);
+		end);
+	end
 end
 
 -- Desyncs (sync_notes.rs, reload_all.rs). At a turn-end sync check, a client whose game has objects
@@ -372,9 +405,11 @@ end
 --   Civ6Proxy_ReloadAllState(turn, player) -> for that player's request: 0 not now (no turn-end sync
 --                            running), 1 can start, 2 the player is in the running reload, 3 this
 --                            turn's reloads did not hold, 4 others still load the last copy,
---                            5 not every player has this version of BGE
+--                            5 not every player has this version of BGE, 6 a player left during
+--                            this turn
 --   Civ6Proxy_ReloadAllStart(turn, player) -> same values; 1 when started
---   Civ6Proxy_ReloadAllRecheck() -> a player left: the host stops waiting for it
+--   Civ6Proxy_ReloadAllRecheck(turn, player) -> a player left: the host stops waiting for it, and
+--                            reloads nobody in that turn
 --   Civ6Proxy_RejoinKeepCheck() -> the next load keeps its sync check
 if Civ6Proxy_SyncNotes ~= nil then
 	local RELOAD = ".bgd_reload ";
@@ -444,6 +479,10 @@ if Civ6Proxy_SyncNotes ~= nil then
 			BGD_PartieJournal("sync: player " .. playerID .. " reloads alone (not every player has this version of BGE)");
 			return;
 		end
+		if state == 6 then
+			BGD_PartieJournal("sync: player " .. playerID .. " reloads alone (a player left during turn " .. turn .. ")");
+			return;
+		end
 		if state == 4 then
 			BGD_PartieJournal("sync: player " .. playerID .. " differs after its load while others still load; it reloads alone");
 			return;
@@ -466,10 +505,10 @@ if Civ6Proxy_SyncNotes ~= nil then
 		end
 	end));
 
-	-- Host: the sync round does not wait for a player that left.
-	Events.MultiplayerPrePlayerDisconnected.Add(Safely(function()
+	-- Host: the sync round does not wait for a player that left, and nobody is reloaded in that turn.
+	Events.MultiplayerPrePlayerDisconnected.Add(Safely(function(playerID)
 		if IsHost() and Civ6Proxy_ReloadAllRecheck ~= nil then
-			Civ6Proxy_ReloadAllRecheck();
+			Civ6Proxy_ReloadAllRecheck(string.format("%.0f", Game.GetCurrentGameTurn()), string.format("%.0f", tonumber(playerID) or -1));
 		end
 	end));
 

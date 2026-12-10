@@ -20,7 +20,8 @@ second joueur humain ; **PC** = demande un PC Windows.
 
 Au chargement d'une partie, le journal doit avoir une ligne par correctif, sans erreur :
 citoyens, fin de tour, ports, production, empilement, spectateurs, congrès, départs, absents,
-échange d'unités, vision après une guerre, unités promises, partie chargée, départ simultané ;
+échange d'unités, vision après une guerre, unités promises, progression des unités, partie chargée,
+départ simultané ;
 puis `pol : correctifs POL actifs`. Côté chargeur : `absent :`, `xml :`, les scripts du
 congrès, de la partie et du départ `compilation réussie`, `debit steam : tampon de réception de
 131072 octets…`, `reload :` sans erreur. Aucun rapport de crash
@@ -28,7 +29,8 @@ congrès, de la partie et du départ `compilation réussie`, `debit steam : tamp
 
 - arm64 et x86_64 : tout doit passer. En x86_64, vérifier en plus les lignes « premier appel » du
   départ simultané : preuve que les sauts écrits sous Rosetta sont exécutés.
-- La version annoncée au salon finit par `-macos-partiel`, sans `-t0`.
+- La version annoncée au salon est celle du PC, sans `-t0` ; `-macos-partiel` seulement avec
+  `macos_pol=off`.
 
 ## 2. Correctifs, un par un (arm64 d'abord, puis x86_64)
 
@@ -46,6 +48,7 @@ congrès, de la partie et du départ `compilation réussie`, `debit steam : tamp
 | Départs (drop_slot) | un joueur quitte la partie | sa place reste humaine, l'IA ne joue pas pour lui | 2H |
 | Absents | après son départ, l'hôte finit son tour | le tour passe et ne se rouvre pas (BGE-4EB5B0) ; `Civ6Proxy_EndTurnFor` | 2H |
 | Unités promises | partie avec IA jusqu'aux premiers quartiers, sauvegarder, recharger | pas de désynchro au rechargement ; journal du correctif | S puis 2H |
+| Progression des unités | unité en tête de file rendue obsolète par une technologie (amélioration formable), puis la remettre en file | `progression des unités : … améliorée en file : … remis à 0` ; l'ancienne unité revient sans progression négative | S |
 | Partie chargée | sauvegarder, recharger, continuer quelques tours | pas de désynchro après rechargement (améliorations, écouteurs, préférences d'IA) | S puis 2H |
 | Gros morceaux réseau | deux Mac de cette version, partie en réseau | `morceaux de 16384 octets (1 joueur(s) équipé(s))`, retour à 1166 au départ d'un joueur | 2H (deux Mac) |
 | Rechargement de tous | provoquer une désynchro (deux Mac) | l'hôte recharge tout le monde, lignes `reload:` et `rejoin:`, le tour reprend après le chargement de tous | 2H (deux Mac) |
@@ -53,29 +56,49 @@ congrès, de la partie et du départ `compilation réussie`, `debit steam : tamp
 
 ## 3. Compatibilité PC / Mac — PC
 
-Tant que le Mac annonce `<version>-macos-partiel` :
+Avec `macos_pol=off` dans `rollover_proxy.cfg` (à côté de `RolloverProxy.log`), le Mac annonce
+`<version>-macos-partiel` :
 - dans le salon, le PC voit la version partielle et coupe les correctifs POL pour toute la partie ;
 - la partie se joue sans désynchro, Mac hôte puis PC hôte ;
-- ni gros morceaux réseau (16 Ko) ni rechargement de tous (reload_all) entre le PC et le Mac.
+- ni gros morceaux réseau (16 Ko) ni rechargement de tous (reload_all) entre le PC et le Mac ;
+- protection des départs active partout (même `NIVEAU_DEPARTS`) : `drop verdict 1@…:1` chez
+  l'hôte, `départs : protection des départs (niveau 1) active` côté Mac, `drops: … on` côté PC ;
+  un joueur (PC puis Mac) qui part garde sa place, l'hôte finit ses tours. Avec MPH :
+  `mph : …MP_helper.lua : mouvements des absents laissés au jeu…, compilation réussie` côté Mac,
+  et un départ journalisé `BGE - MPH : départ du joueur … slot gardé humain` sur les deux.
 
-## 4. Avant de retirer `-macos-partiel`
+## 4. PC et Mac avec les correctifs POL (`macos_pol`, on par défaut)
 
-Tout est porté (2026-11-25). Retirer le suffixe seulement après, avec deux Mac puis avec un PC
-de la même version : partie complète avec POL actif, gros morceaux réseau, une désynchro
+Correctifs POL portés (2026-12-09) : les 15 du proxy de GameCore, et les deux retouches de Better
+Spectator Mod (`Spectator.lua`, `Spectator_UI.lua`, macos_bsm.rs). Non portés, sans effet sur la
+simulation : les signaux d'équipe (`pings`, interface), le compteur des messages exécutés
+(`executions`, cache de l'hôte au contrôle de synchro), la reliaison des paires relayées (`relink`,
+réseau à trois joueurs ou plus).
+
+Depuis le 2026-12-10, le Mac annonce la version sans `-macos-partiel` par défaut (essayé avec un
+PC le 2026-12-09, alors avec `macos_pol=on`). `macos_pol=off` remet le suffixe. Au salon, le BGE
+Check doit montrer la même version partout et le lancement `correctifs POL activés` ; dans la
+partie, les lignes des correctifs (`citoyens : …`, `progression des unités : …`, `bsm : …` si BSM
+est là). Les correctifs POL à bit, que le Mac n'a pas, restent coupés pour tous : chez l'hôte PC, l'annonce
+porte `POL bits verdict 0@<jeton>` une fois le Mac connecté, et son journal finit par
+`load: POL bits 0 (launch data)` au chargement puis `pol: POL bits 0 of 31` dans la partie (plus tôt,
+seul au salon, il a bien `pol: POL bits verdict 31`).
+
+Reste à confirmer, avec deux Mac puis avec un PC de la même version : partie complète avec POL actif, gros morceaux réseau, une désynchro
 provoquée (rechargement de tous, Mac client puis Mac hôte), un joueur qui part, le départ
 simultané à deux. Points les plus fragiles : la réécriture en ligne de la réception de
 `reload` (`0x100c11038`), l'écriture des vtables de messages (`__DATA_CONST` en arm64), et les
 détours Steam si le client Steam signait ses pointeurs (arm64e). Un hôte Mac recharge tout le
 monde sans le message de chat explicatif (`sync_notes` non porté).
 
-Limite connue : `maths_communes` aligne `exp`/`pow` de l'UCRT entre PC ; le Mac calcule avec sa
-propre bibliothèque. Une partie PC + Mac avec POL actif doit donc être surveillée pour des
-désynchros sans autre cause.
+`maths_communes` (le PC calcule `exp`/`pow` sans FMA3) n'est plus un correctif POL : il s'applique
+dans toutes les parties. Le Mac calcule avec sa propre bibliothèque, comme dans le jeu d'origine,
+où PC et Mac jouent ensemble sans désynchro : ce n'est pas une raison de remettre `-macos-partiel`.
 
 ## 5. Installation et Windows
 
 - Lanceur macOS (`updater/`, bundle de la CI) : installation des dylibs et option de lancement
   Steam, puis jeu lancé par Steam. — S
-- Windows : `drop_slot`, `absent_reactivation` et `unites_promises` ont leur logique déplacée dans
+- Windows : `drop_slot`, `absent_reactivation`, `unites_promises` et `progression_unites` ont leur logique déplacée dans
   des `*_regle.rs` communs (tests Windows de la CI verts) ; une partie Windows de cette branche
   confirmerait qu'ils se comportent comme sur main. — PC

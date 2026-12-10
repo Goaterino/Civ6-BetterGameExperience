@@ -4,6 +4,67 @@ Other languages: [Français](changelog/fr.md) · [Deutsch](changelog/de.md) · [
 [Italiano](changelog/it.md) · [日本語](changelog/ja.md) · [한국어](changelog/ko.md) · [Polski](changelog/pl.md) ·
 [Português (Brasil)](changelog/pt-BR.md) · [Русский](changelog/ru.md) · [简体中文](changelog/zh-CN.md)
 
+## BetterGameExperience 0.16.0
+
+Multiplayer games need every human player on 0.16.0 for the **[all players]** fixes: a lobby that
+mixes 0.15.0 and 0.16.0 turns them off.
+
+### Installation and updates
+- **macOS (preview)**: BetterGameExperience now runs on Mac, Apple Silicon and Intel. The installer
+  app (`BetterGameExperience_V0.16.0_macOS.zip`) finds the game in your Steam libraries, downloads
+  the release, checks its signature and sets the game's Steam launch options (see the README). Every
+  **[all players]** fix is ported, so Mac and Windows players can play together with them on. The
+  BetterGameExperience tab is in the game options; most interface additions are Windows only for
+  now. Contributed by theflogat.
+- **Windows installer in a zip**: the installer is now published as
+  `BetterGameExperience_V0.16.0_Windows.zip`, so browsers no longer block the download. Unzip it and
+  run the installer inside.
+
+### Multiplayer fixes [all players]
+- **Unit upgraded in the build queue**: when the game replaced the unit at the head of a city's queue
+  with its upgrade, the old unit was left with negative progress. This leftover is now cleared, and
+  negative progress already in a save is reset.
+
+### Multiplayer
+- **Disconnections between versions**: a player who disconnects now keeps a human seat (no AI plays
+  their units, the host ends their turns) even when players have different BetterGameExperience
+  versions, as long as they all handle disconnections the same way. This works from 0.16.0 on: with
+  0.15.0 or older, everyone still needs the same version. Contributed by OzrielTheLost.
+- **Doubled moves after a disconnection (Multiplayer Helper)**: MPH set a leaving player's moves to 0
+  and added them back on return, on top of a new turn's moves: a player who dropped during loading
+  came back with a 4-move settler. When the seat stays human, MPH no longer touches these units.
+- **Lost link between two players**: when two players lost their direct connection while both still
+  reached the host, the host dropped them. Their messages now go through the host until the next turn
+  start links them again. Windows only for now, and not yet seen in a real game: tell us what you see.
+- **No reload of everyone in a departure turn**: when a player left during the turn, the host no longer
+  reloads the game for everyone in that turn; only the player concerned is repaired or reloaded.
+- **Stuck reload of everyone**: the host could wait forever after a reload of everyone. Contributed by
+  yodha.
+- **Absent player's turn and the World Congress**: an absent player's turn reopened by the World
+  Congress in the same turn is ended again. Contributed by yodha.
+- **Simultaneous start**: a player still waiting resends their ready signal every 10 s, and a host that
+  already started answers again, which also covers a lost start signal.
+- **Gifts on the first turn after a reload**: the deal guard refused gifts for the whole first turn
+  after a reload, because the turn timer was elapsed although that turn never ends on its own. It now
+  only blocks when the game is really about to end the turn.
+- **Same math in every game**: the setting that makes every processor compute the same way now applies
+  in every game, even when the **[all players]** fixes are off. Mac players no longer turn the fixes
+  off for this reason.
+- **Faster leader choice in the lobby**: picking a leader took 540 to 600 ms per click, now about
+  100 ms (Windows).
+
+### Interface
+- **Leader search**: a search field at the top of the leader lists, in solo setup and in multiplayer
+  lobbies, with or without Multiplayer Helper. It ignores case and accents. Contributed by Rettend.
+- **Skip startup logos**: the game goes straight to the main menu, without the two logo videos. On by
+  default on Windows and Linux, off on Mac; takes effect after a restart. Contributed by Rettend.
+- **Untradeable luxuries in deals**: in the deal screen, a luxury a player holds but cannot trade
+  (received from another deal or a city-state) is shown greyed in the available column, and its
+  tooltip says where the copies come from. On by default. Contributed by huchenlei.
+- **Team resources**: a resource a teammate can see but you cannot yet is shown on the map with a faded
+  icon. Built in from Team Resource Visibility Sharing by 号码菌; the Workshop mod is turned off while
+  the setting is on. On by default.
+
 ## BetterGameExperience 0.15.0
 
 Multiplayer games need every human player on 0.15.0 for the **[all players]** fixes: a lobby that

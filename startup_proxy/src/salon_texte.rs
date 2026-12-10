@@ -9,6 +9,7 @@ pub(crate) const LUA_BLOCK: &str = concat!(
     include_str!("../../textes/bgd_texte.lua"),
     include_str!("salon.lua"),
     include_str!("recherche_dirigeants.lua"),
+    include_str!("salon_rafraichissement.lua"),
 );
 pub(crate) const SCRIPT: &str = "stagingroom.lua";
 pub(crate) const XML: &str = "StagingRoom.xml";
@@ -114,6 +115,31 @@ pub(crate) fn patch_in_game_lua(src: &[u8]) -> Vec<u8> {
     out.extend_from_slice(b"\r\n");
     out.extend_from_slice(PARTIE_BLOCK.as_bytes());
     out
+}
+
+/// Ligne de `Data_DiscoverParameters` (SetupParameters.lua du jeu et de MPH) qui range les lignes de
+/// `ParameterQueries`. Ces lignes viennent du cache de `CachedQuery` : les critères et dépendances
+/// que la fonction leur ajoute ensuite (`table.insert(pq.Criteria, row)`) s'y accumulent d'un appel à
+/// l'autre, tant que la base de configuration ne change pas. Chaque rafraîchissement du salon les
+/// relit toutes : le clic sur un dirigeant s'alourdissait de plusieurs ms à chaque fois.
+const RANGEMENT_REQUETES: &[u8] = b"parameter_queries[row.ParameterQueryId] = row;";
+/// La même ligne, qui vide d'abord les listes : elles sont remplies juste après, et seule
+/// `Data_DiscoverParameters` les lit.
+const RANGEMENT_REQUETES_VIDE: &[u8] = b"row.Criteria = nil; row.Dependencies = nil; parameter_queries[row.ParameterQueryId] = row;";
+
+/// SetupParameters.lua avec la fuite des critères corrigée, ou None si la ligne n'y est pas une
+/// seule fois (autre version du fichier).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn corriger_criteres(src: &[u8]) -> Option<Vec<u8>> {
+    let mut trouves = src.windows(RANGEMENT_REQUETES.len()).enumerate().filter(|(_, w)| *w == RANGEMENT_REQUETES).map(|(i, _)| i);
+    let i = trouves.next()?;
+    if trouves.next().is_some() {
+        return None;
+    }
+    let mut out = src[..i].to_vec();
+    out.extend_from_slice(RANGEMENT_REQUETES_VIDE);
+    out.extend_from_slice(&src[i + RANGEMENT_REQUETES.len()..]);
+    Some(out)
 }
 
 /// SetupParameters.lua suivi de `option_partie.lua`.

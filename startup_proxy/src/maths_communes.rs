@@ -1,5 +1,5 @@
-//! Un seul chemin de calcul en virgule flottante pour tous les CPU tant que les correctifs POL sont
-//! actifs (`maths_communes=on`, par défaut).
+//! Un seul chemin de calcul en virgule flottante pour tous les CPU (`maths_communes=on`, par défaut),
+//! dans toutes les parties, quel que soit le verdict du salon : ce n'est pas un correctif POL.
 //!
 //! GameCore importe `exp`, `expf`, `logf`, `pow` et `powf` du `ucrtbase.dll` du système (par
 //! `api-ms-win-crt-math-l1-1-0.dll` ; jeux 1.0.12.72 et 1.0.12.74). Au démarrage, l'UCRT choisit
@@ -8,21 +8,19 @@
 //! entrées) : deux joueurs aux CPU différents peuvent obtenir des résultats différents dans la même
 //! partie.
 //!
-//! Quand les correctifs POL deviennent actifs (tous les humains du salon ont cette version, voir
-//! `salon`), le module fait passer l'UCRT sur son chemin sans FMA par `_set_FMA3_enable(0)` : chaque
-//! machine calcule alors comme un CPU sans FMA3. Quand ils deviennent inactifs, il remet la valeur
-//! choisie par l'UCRT au démarrage : avec un joueur sans BGE dans le salon, chaque machine garde le
-//! comportement du jeu d'origine, et personne ne diverge de ce joueur à cause de ce module. Le
-//! drapeau vaut pour tout le processus et il est lu à chaque appel : le changement compte dès
-//! l'appel suivant, et le verdict du salon tombe avant le chargement de la partie.
+//! Le module fait passer l'UCRT sur son chemin sans FMA par `_set_FMA3_enable(0)` : chaque machine
+//! calcule alors comme un CPU sans FMA3. Il n'attend pas le verdict du salon : ces écarts existent
+//! déjà dans le jeu d'origine, entre PC aux CPU différents comme entre PC et Mac (bibliothèque
+//! mathématique propre), sans désynchroniser les parties en pratique ; un joueur sans BGE ou sur Mac
+//! ne justifie donc pas de rendre la valeur de l'UCRT. Le drapeau vaut pour tout le processus et il
+//! est lu à chaque appel. Il est posé au premier `Civ6Proxy_FixerPol` (ouverture du salon, écran de
+//! chargement d'une partie locale), avant toute simulation, hors de DllMain.
 //!
 //! Non couvert : des joueurs avec des versions différentes de `ucrtbase.dll` (autre piste : nos
-//! propres implémentations de ces fonctions), et macOS/Linux, où BGE ne tourne pas.
+//! propres implémentations de ces fonctions).
 //!
 //! Pas de réglage joueur. Les builds de diagnostic (feature `diag`) lisent `maths_communes=on|off`
-//! dans `rollover_proxy.cfg` (`on` par défaut) : `off` laisse
-//! l'UCRT tel quel ; un changement déjà fait est quand même défait quand les correctifs POL
-//! deviennent inactifs.
+//! dans `rollover_proxy.cfg` (`on` par défaut) : `off` rend à l'UCRT sa valeur de départ.
 
 use crate::{log, win};
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -39,10 +37,9 @@ pub fn enabled(cfg: &str) -> bool {
     cfg.lines().filter_map(|l| l.trim().strip_prefix("maths_communes=")).last().map_or(true, |v| v.trim() != "off")
 }
 
-/// La valeur à poser : 0 tant que les correctifs POL sont actifs, sinon celle de l'UCRT au
-/// démarrage.
-pub fn target(pol: bool, startup: i32) -> i32 {
-    if pol {
+/// La valeur à poser : 0 (sans FMA3) si le module est actif, sinon celle de l'UCRT au démarrage.
+pub fn target(on: bool, startup: i32) -> i32 {
+    if on {
         0
     } else {
         startup
@@ -68,13 +65,14 @@ unsafe fn ucrt() -> Option<(SetFma3, GetFma3)> {
     Some((std::mem::transmute::<_, SetFma3>(set), std::mem::transmute::<_, GetFma3>(get)))
 }
 
-/// Appelé par `salon` quand l'état POL change (verdict du salon, partie locale, retour au salon).
-pub fn pol_changed(pol: bool) {
+/// Appelé par `salon` à chaque `Civ6Proxy_FixerPol` (ouverture du salon, verdict, partie locale) :
+/// pose la valeur voulue si elle n'y est pas déjà. Indépendant de l'état POL.
+pub fn appliquer() {
     let switched = STARTUP.load(Ordering::Relaxed) >= 0;
-    // Correctif POL sans réglage joueur : `maths_communes=off` n'est lu que par les builds de diagnostic.
+    // Pas de réglage joueur : `maths_communes=off` n'est lu que par les builds de diagnostic.
     let on = !cfg!(feature = "diag") || enabled(&crate::options::read_config().map(|(t, _)| t).unwrap_or_default());
-    // Rien à défaire, rien à faire.
-    if !switched && (!pol || !on) {
+    // Rien à défaire, rien à faire ; UCRT déjà introuvable.
+    if (!switched && !on) || STARTUP.load(Ordering::Relaxed) == -2 {
         return;
     }
     unsafe {
@@ -88,16 +86,12 @@ pub fn pol_changed(pol: bool) {
             STARTUP.store(get(), Ordering::Relaxed);
         }
         let startup = STARTUP.load(Ordering::Relaxed);
-        let want = if on || !pol { target(pol, startup) } else { startup };
+        let want = target(on, startup);
         let before = get();
         if before != want {
             set(want);
+            log(&format!("math: UCRT FMA3 path {before} -> {} (startup value {startup})", get()));
         }
-        log(&format!(
-            "math: POL {}: UCRT FMA3 path {before} -> {} (startup value {startup})",
-            if pol { "active" } else { "inactive" },
-            get()
-        ));
     }
 }
 
@@ -116,7 +110,8 @@ mod tests {
     #[test]
     fn targets() {
         assert_eq!(target(true, 1), 0);
-        assert_eq!(target(false, 1), 1);
+        assert_eq!(target(true, 0), 0);
+        assert_eq!(target(false, 1), 1, "off: the UCRT startup value comes back");
         assert_eq!(target(false, 0), 0);
     }
 }

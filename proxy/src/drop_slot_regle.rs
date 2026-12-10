@@ -1,7 +1,6 @@
 //! Rule of `drop_slot`, shared by Windows (drop_slot.rs) and macOS (drop_slot_mac.rs): every
-//! machine where the drop protection is on must decide alike (`on`: `pol::departs` on Windows, the
-//! POL fixes on macOS, which announces no drop protection level). See drop_slot.rs for the fix
-//! itself.
+//! machine where the drop protection is on must decide alike (`on`: `pol::departs` on both, the POL
+//! fixes or the same drop protection level for every human). See drop_slot.rs for the fix itself.
 
 /// SLOT_STATUS values the fix reads and writes (the same on Windows and macOS).
 pub const SLOT_COMPUTER: i32 = 1;
