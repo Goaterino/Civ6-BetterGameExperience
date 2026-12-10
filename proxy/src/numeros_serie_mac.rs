@@ -1,6 +1,7 @@
 //! `numeros_serie` sous macOS : le pendant de numeros_serie.rs (voir son en-tête), règle commune
 //! (numeros_serie_regle.rs). Correctif à bit (`POL_BIT_NUMEROS_SERIE`, version.rs) pas encore essayé
-//! avec un PC : posé seulement avec `macos_essai=on` (`poser_essais`, macos.rs).
+//! avec un PC : posé seulement avec `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI`
+//! (`poser_essais`, macos.rs).
 //!
 //! Retrouvé dans GameCore_XP2 arm64 (Civ6 Aspyr 1.4.6), adresses relatives à l'image : les quinze
 //! prises de place, comme sous Windows, finissent par
