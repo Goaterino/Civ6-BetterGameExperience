@@ -1,6 +1,7 @@
 //! `places_libres` sous macOS : le pendant de places_libres.rs (voir son en-tête), règle commune
 //! (places_libres_regle.rs). Correctif à bit (`POL_BIT_PLACES_LIBRES`, version.rs) pas encore essayé
-//! avec un PC : posé seulement avec `macos_essai=on` (`poser_essais`, macos.rs).
+//! avec un PC : posé seulement avec `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI`
+//! (`poser_essais`, macos.rs).
 //!
 //! Retrouvé dans GameCore_XP2 arm64 (Civ6 Aspyr 1.4.6), adresses relatives à l'image : neuf fonctions
 //! de libération (Windows en a huit : `0x8b5ea0` et `0xa654b8` sont identiques, et l'éditeur de liens

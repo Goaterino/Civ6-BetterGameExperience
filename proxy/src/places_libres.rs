@@ -1,8 +1,9 @@
 //! Places libres des conteneurs à places de GameCore (unités, formations, villes, quartiers, IA de
 //! ville, opérations, arbres de comportement…). Correctif POL à bit (`POL_BIT_PLACES_LIBRES`,
-//! version.rs) : il change la simulation, il n'est appliqué que si tous les joueurs ont le proxy et ce
-//! correctif (`pol::bit` ; le Mac ne l'a qu'en arm64, et seulement avec `macos_essai=on`,
-//! places_libres_mac.rs), et seulement en réseau. Règle commune avec le Mac : places_libres_regle.rs.
+//! version.rs) : il change la simulation, il n'est appliqué que si tous les joueurs ont le proxy et
+//! ce correctif (`pol::bit` ; le Mac ne l'a qu'en arm64, avec `macos_essai=on` ou son bit dans
+//! `MAC_SANS_ESSAI`, places_libres_mac.rs), et seulement en réseau. Règle commune avec le Mac :
+//! places_libres_regle.rs.
 //!
 //! Un conteneur range ses objets dans des morceaux de huit places {objet, suivante, précédente}
 //! (`0x18` octets) et tient la liste de ses places libres : tête `+0x2c`, queue `+0x30`, nombre
