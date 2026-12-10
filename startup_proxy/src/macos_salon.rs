@@ -10,11 +10,12 @@
 //! ni de garde des messages ni de relais réseau : ces fonctions-là ne sont pas portées, les blocs
 //! s'en passent.
 //!
-//! **Version annoncée.** Tant que tous les correctifs POL ne sont pas portés, le Mac annonce
-//! `<version>-macos-partiel` : seul dans le salon (ou avec d'autres Mac de la même version), le
-//! verdict est 1 et les correctifs portés s'appliquent ; avec un joueur Windows, les versions
-//! diffèrent, le verdict est 0 pour tous et le BGE Check le montre. Sans quoi un Mac et un PC
-//! annonceraient la même version sans appliquer les mêmes règles.
+//! **Version annoncée.** Les correctifs POL sont portés (analyses/macos/TESTS.md) : le Mac annonce la
+//! même version que le PC, et avec un PC de cette version le verdict est 1 et les correctifs POL
+//! s'appliquent partout. `macos_pol=off` dans le fichier de réglages lui fait annoncer
+//! `<version>-macos-partiel`, comme avant le portage : avec un joueur Windows, les versions
+//! diffèrent, le verdict est 0 pour tous et le BGE Check le montre ; seul dans le salon (ou avec
+//! d'autres Mac réglés de même), le verdict reste 1.
 //!
 //! **Protection des départs.** Elle a son propre niveau (`NIVEAU_DEPARTS`), que le Mac annonce comme
 //! le PC (`BGD_DEPARTS`) : avec un PC du même niveau, le verdict des départs de l'hôte est 1, et la
@@ -31,7 +32,8 @@ use std::sync::Mutex;
 
 pub(crate) use super::salon_texte::{SCRIPT, SCRIPT_PARTIE, XML};
 
-/// Suffixe de la version annoncée tant que des correctifs POL manquent au proxy de GameCore macOS.
+/// Suffixe de la version annoncée avec `macos_pol=off` : le Mac se tient à l'écart des correctifs POL
+/// dans une partie avec un PC.
 const PARTIEL: &str = "-macos-partiel";
 
 /// Bits de `RolloverProxyStatus` du proxy de GameCore (proxy/src/macos.rs).
@@ -45,16 +47,21 @@ extern "C" {
     fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
 }
 
-/// La version que cette machine annonce. `macos_pol=on` dans le fichier de réglages (essais avec un
-/// PC, analyses/macos/TESTS.md) retire le suffixe `-macos-partiel` : avec un PC de la même version,
-/// le verdict passe à 1 et les correctifs POL s'appliquent partout.
+/// La version que cette machine annonce, d'après le fichier de réglages (`version_pour`).
 pub fn annonce() -> String {
-    let partiel = if pol_essai(&lire().unwrap_or_default()) { "" } else { PARTIEL };
+    version_pour(&lire().unwrap_or_default())
+}
+
+/// La version annoncée avec ce fichier de réglages : `VERSION`, suivie de `-macos-partiel` si
+/// `macos_pol=off`, puis du suffixe du débit.
+fn version_pour(cfg: &str) -> String {
+    let partiel = if pol_mac(cfg) { "" } else { PARTIEL };
     format!("{VERSION}{partiel}{}", super::debit::announced_suffix())
 }
 
-fn pol_essai(cfg: &str) -> bool {
-    cfg.lines().filter_map(|l| l.trim().strip_prefix("macos_pol=")).last().map(str::trim) == Some("on")
+/// `macos_pol` : on par défaut ; seul `macos_pol=off` le coupe.
+fn pol_mac(cfg: &str) -> bool {
+    cfg.lines().filter_map(|l| l.trim().strip_prefix("macos_pol=")).last().map(str::trim) != Some("off")
 }
 
 /// Pourquoi cette machine n'appliquerait pas les correctifs POL, ou None. Proxy de GameCore déjà
@@ -210,18 +217,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn essai_pol() {
-        assert!(!pol_essai(""));
-        assert!(pol_essai("macos_pol=on\n"));
-        assert!(!pol_essai("macos_pol=on\nmacos_pol=off\n"));
+    fn reglage_pol() {
+        assert!(pol_mac(""), "on par défaut");
+        assert!(pol_mac("macos_pol=on\n"));
+        assert!(!pol_mac("macos_pol=off\n"));
+        assert!(!pol_mac("macos_pol=on\nmacos_pol=off\n"));
+        assert!(pol_mac("macos_pol=off\n macos_pol=on \n"));
     }
 
     #[test]
     fn version_annoncee() {
-        let v = annonce();
-        assert!(v.starts_with(VERSION) && v != VERSION, "{v}");
-        assert_eq!(version_valide(v.as_bytes()).as_deref(), Some(v.as_str()), "lisible par le BGE Check");
-        assert!(!v.contains(['@', '#', ':', ',']), "{v}");
+        let complete = version_pour("");
+        let partielle = version_pour("macos_pol=off\n");
+        assert!(complete.starts_with(VERSION) && !complete.contains(PARTIEL), "{complete}");
+        assert!(partielle.starts_with(&format!("{VERSION}{PARTIEL}")), "{partielle}");
+        for v in [complete, partielle, annonce()] {
+            assert_eq!(version_valide(v.as_bytes()).as_deref(), Some(v.as_str()), "lisible par le BGE Check");
+            assert!(!v.contains(['@', '#', ':', ',']), "{v}");
+        }
     }
 
     /// Le BGE Check s'ajoute aux salons installés (jeu de base, et MPH s'il est là).

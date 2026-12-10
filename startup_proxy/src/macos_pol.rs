@@ -8,7 +8,8 @@
 //! `chargement.lua` ajouté à la fin de `LoadScreen.lua`, qui rattrape aussi un verdict arrivé après
 //! le compte à rebours. La protection des départs a son propre niveau (`NIVEAU_DEPARTS`), annoncé
 //! par le Mac comme par le PC : entre un PC et un Mac de même niveau, elle est active partout, bien
-//! que les versions diffèrent (`-macos-partiel`) et que les correctifs POL soient coupés.
+//! que les versions diffèrent (`-macos-partiel`, `macos_pol=off`) et que les correctifs POL soient
+//! coupés.
 
 use super::journal::log;
 use super::options::{argument_n, publier, rendre, LuaCFn};

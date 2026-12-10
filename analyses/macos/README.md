@@ -226,9 +226,10 @@ Conclusions, qui remplacent celles tirées de la CI :
    - **Salon** ([startup_proxy/src/macos_salon.rs](../../startup_proxy/src/macos_salon.rs)) : les
      blocs de Windows (`salon.lua`, `partie.lua`, `chargement.lua`, le BGE Check dans
      `StagingRoom.xml`), communs ([salon_texte.rs](../../startup_proxy/src/salon_texte.rs)), avec des
-     natives à une seule chaîne et une cale Lua. Tant que tous les correctifs POL ne sont pas
-     portés, le Mac annonce `<version>-macos-partiel` : seul (ou entre Mac), verdict 1 et correctifs
-     portés actifs ; avec un PC, versions différentes, POL coupé pour tous. Vérifié dans le jeu
+     natives à une seule chaîne et une cale Lua. Le Mac annonce la même version que le PC depuis
+     le 2026-12-10 (`macos_pol`, on par défaut) ; avec `macos_pol=off`, il annonce
+     `<version>-macos-partiel` : seul (ou entre Mac), verdict 1 et correctifs portés actifs ; avec
+     un PC, versions différentes, POL coupé pour tous. Vérifié dans le jeu
      (2026-11-17, partie multijoueur seul, salon de MPH) : annonce, verdict 1, POL actifs, relais
      du verdict ajouté à `InGame.lua`. Le test a révélé une boucle du salon commune aux deux
      systèmes : sans médias des signaux, `BGD_MEDIAS` vide relu `nil` relançait la publication à
@@ -295,7 +296,8 @@ Conclusions, qui remplacent celles tirées de la CI :
      unité `+0xc` (Windows `+0x30`, `+0x10`) ; propriétaire `ville+0xe0`. Reconnaissance commune
      avec Windows ([progression_unites_regle.rs](../../proxy/src/progression_unites_regle.rs)). Pas
      encore essayé en partie.
-   - Reste : départ simultané ; puis x86_64. Quand tout est porté, le suffixe `-macos-partiel` disparaît.
+   - Correctifs POL portés le 2026-12-09 : le suffixe `-macos-partiel` n'est plus annoncé par
+     défaut depuis le 2026-12-10, seulement avec `macos_pol=off` (macos_salon.rs).
 5. Distribution : installation sous macOS, signature ad hoc des dylibs (obligatoire en arm64),
    compilation et tests sur une machine macOS de la CI, journal et réglages hors de `%LOCALAPPDATA%`.
    **Le lanceur est fait** ([updater/README.md](../../updater/README.md#macos)) : il pose les deux

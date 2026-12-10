@@ -29,7 +29,8 @@ congrès, de la partie et du départ `compilation réussie`, `debit steam : tamp
 
 - arm64 et x86_64 : tout doit passer. En x86_64, vérifier en plus les lignes « premier appel » du
   départ simultané : preuve que les sauts écrits sous Rosetta sont exécutés.
-- La version annoncée au salon finit par `-macos-partiel`, sans `-t0`.
+- La version annoncée au salon est celle du PC, sans `-t0` ; `-macos-partiel` seulement avec
+  `macos_pol=off`.
 
 ## 2. Correctifs, un par un (arm64 d'abord, puis x86_64)
 
@@ -55,7 +56,8 @@ congrès, de la partie et du départ `compilation réussie`, `debit steam : tamp
 
 ## 3. Compatibilité PC / Mac — PC
 
-Tant que le Mac annonce `<version>-macos-partiel` :
+Avec `macos_pol=off` dans `rollover_proxy.cfg` (à côté de `RolloverProxy.log`), le Mac annonce
+`<version>-macos-partiel` :
 - dans le salon, le PC voit la version partielle et coupe les correctifs POL pour toute la partie ;
 - la partie se joue sans désynchro, Mac hôte puis PC hôte ;
 - ni gros morceaux réseau (16 Ko) ni rechargement de tous (reload_all) entre le PC et le Mac ;
@@ -65,7 +67,7 @@ Tant que le Mac annonce `<version>-macos-partiel` :
   `mph : …MP_helper.lua : mouvements des absents laissés au jeu…, compilation réussie` côté Mac,
   et un départ journalisé `BGE - MPH : départ du joueur … slot gardé humain` sur les deux.
 
-## 4. Avant de retirer `-macos-partiel`
+## 4. PC et Mac avec les correctifs POL (`macos_pol`, on par défaut)
 
 Correctifs POL portés (2026-12-09) : les 15 du proxy de GameCore, et les deux retouches de Better
 Spectator Mod (`Spectator.lua`, `Spectator_UI.lua`, macos_bsm.rs). Non portés, sans effet sur la
@@ -73,13 +75,13 @@ simulation : les signaux d'équipe (`pings`, interface), le compteur des message
 (`executions`, cache de l'hôte au contrôle de synchro), la reliaison des paires relayées (`relink`,
 réseau à trois joueurs ou plus).
 
-Essai avec un PC sans retirer le suffixe du code : `macos_pol=on` dans `rollover_proxy.cfg` (à côté
-de `RolloverProxy.log`) fait annoncer la version sans `-macos-partiel`. Au salon, le BGE Check doit
-montrer la même version partout et le lancement `correctifs POL activés` ; dans la partie, les
-lignes des correctifs (`citoyens : …`, `progression des unités : …`, `bsm : …` si BSM est là).
+Depuis le 2026-12-10, le Mac annonce la version sans `-macos-partiel` par défaut (essayé avec un
+PC le 2026-12-09, alors avec `macos_pol=on`). `macos_pol=off` remet le suffixe. Au salon, le BGE
+Check doit montrer la même version partout et le lancement `correctifs POL activés` ; dans la
+partie, les lignes des correctifs (`citoyens : …`, `progression des unités : …`, `bsm : …` si BSM
+est là).
 
-Retirer le suffixe seulement après, avec deux Mac puis avec un PC
-de la même version : partie complète avec POL actif, gros morceaux réseau, une désynchro
+Reste à confirmer, avec deux Mac puis avec un PC de la même version : partie complète avec POL actif, gros morceaux réseau, une désynchro
 provoquée (rechargement de tous, Mac client puis Mac hôte), un joueur qui part, le départ
 simultané à deux. Points les plus fragiles : la réécriture en ligne de la réception de
 `reload` (`0x100c11038`), l'écriture des vtables de messages (`__DATA_CONST` en arm64), et les
@@ -88,7 +90,7 @@ monde sans le message de chat explicatif (`sync_notes` non porté).
 
 `maths_communes` (le PC calcule `exp`/`pow` sans FMA3) n'est plus un correctif POL : il s'applique
 dans toutes les parties. Le Mac calcule avec sa propre bibliothèque, comme dans le jeu d'origine,
-où PC et Mac jouent ensemble sans désynchro : ce n'est pas une raison de garder `-macos-partiel`.
+où PC et Mac jouent ensemble sans désynchro : ce n'est pas une raison de remettre `-macos-partiel`.
 
 ## 5. Installation et Windows
 

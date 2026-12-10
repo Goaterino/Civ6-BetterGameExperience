@@ -46,8 +46,8 @@ pub fn actifs() -> bool {
 /// Protection des départs (`drop_slot`, `absent_reactivation`), comme sous Windows : avec les
 /// correctifs POL, ou quand tous les humains annoncent le même `NIVEAU_DEPARTS` sans avoir la même
 /// version (export `BgdDepartsActifs` du chargeur, d'après le verdict de l'hôte, salon.lua). C'est
-/// ce qui la rend active dans une partie entre PC et Mac, où le Mac annonce une version
-/// `-macos-partiel` et où les correctifs POL sont coupés. Chargeur absent : coupée.
+/// ce qui la rend active dans une partie entre PC et Mac où le Mac annonce une version
+/// `-macos-partiel` (`macos_pol=off`) et où les correctifs POL sont coupés. Chargeur absent : coupée.
 pub fn departs() -> bool {
     let pol = actifs();
     let on = pol || {
