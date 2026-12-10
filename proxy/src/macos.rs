@@ -86,6 +86,9 @@ mod places_libres_regle;
 
 #[path = "numeros_serie_mac.rs"]
 mod numeros_serie;
+#[path = "numeros_serie_regle.rs"]
+#[allow(dead_code)]
+mod numeros_serie_regle;
 
 #[path = "messages_retenus_mac.rs"]
 mod messages_retenus;

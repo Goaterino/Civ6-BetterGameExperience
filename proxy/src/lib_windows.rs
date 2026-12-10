@@ -29,6 +29,7 @@ mod mods_ui;
 mod mph_texte;
 mod noms;
 mod numeros_serie;
+mod numeros_serie_regle;
 mod patch;
 mod pe;
 mod places_libres;

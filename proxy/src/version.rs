@@ -42,7 +42,7 @@ pub const POL_BITS: u32 = MAC_PLACES_LIBRES | MAC_NUMEROS_SERIE | MAC_ECOUTEURS_
 #[cfg(target_os = "macos")]
 const MAC_PLACES_LIBRES: u32 = if cfg!(target_arch = "aarch64") { POL_BIT_PLACES_LIBRES } else { 0 };
 #[cfg(target_os = "macos")]
-const MAC_NUMEROS_SERIE: u32 = 0;
+const MAC_NUMEROS_SERIE: u32 = if cfg!(target_arch = "aarch64") { POL_BIT_NUMEROS_SERIE } else { 0 };
 #[cfg(target_os = "macos")]
 const MAC_ECOUTEURS_LUA: u32 = 0;
 #[cfg(target_os = "macos")]
