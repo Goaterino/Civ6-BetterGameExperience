@@ -5,7 +5,7 @@
 --   Civ6Proxy_FixerDeparts(actif, raison) -> the same for the drop protection (salon.lua)
 --   Civ6Proxy_NiveauDeparts()          -> this proxy's drop protection level
 --   Civ6Proxy_PolBits()                -> les bits des correctifs POL de ce portage (salon.lua) ;
---                                         absente sur Mac
+--                                         absente sur un Mac qui n'en pose aucun
 --   Civ6Proxy_FixerPolBits(bits, raison) -> bits lus par le proxy de GameCore avec l'état POL
 --   Civ6Proxy_Journal(texte)           -> écrit dans RolloverProxy.log
 --   Civ6Proxy_PartieReseau(actif)      -> 1 pour une partie en réseau en direct (ni solo, ni hotseat,
@@ -84,7 +84,7 @@ end
 -- La règle du salon pour les bits des correctifs POL (salon.lua, BGD_PolBitsActifs), sur les données
 -- de lancement : avec les correctifs POL au lancement, les bits du verdict de l'hôte qui porte le
 -- jeton de sa propre annonce (le proxy n'en garde que ceux de son portage). nil sinon : rien à
--- changer. Une machine sans ces correctifs (un Mac) n'a pas la native.
+-- changer. Une machine sans ces correctifs (un Mac qui n'en pose aucun) n'a pas la native.
 local function BGD_PolBitsAuLancement()
 	if Civ6Proxy_FixerPolBits == nil or not BGD_PolAuLancement() then return nil; end
 	local ch = PlayerConfigurations[Network.GetGameHostPlayerID()];
