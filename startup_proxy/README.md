@@ -488,9 +488,11 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   - en réseau, rien d'autre ne le change jusqu'au prochain salon, sauf un verdict que l'hôte coupe
     en partie (voir plus bas) : `chargement.lua` le met à 0 au rechargement de tout le monde qui suit.
 - **Les bits des correctifs POL.** Les correctifs POL que tous les portages n'ont pas ont un bit
-  chacun (`POL_BIT_*` et `POL_BITS`, proxy/src/version.rs ; le Mac n'en a aucun pour l'instant).
+  chacun (`POL_BIT_*` et `POL_BITS`, proxy/src/version.rs ; le Mac a ceux de ses portages, posés
+  seulement avec `macos_essai=on` ou une fois dans `MAC_SANS_ESSAI`).
   Chaque machine écrit `BGD_POL_BITS = "<ses bits>#<son jeton personnel>"` ; une machine sans la
-  native `Civ6Proxy_PolBits` (un Mac) n'en écrit pas et efface celle d'une session précédente.
+  native `Civ6Proxy_PolBits` (un Mac qui ne pose aucun bit) n'en écrit pas et efface celle d'une
+  session précédente.
   L'hôte tient `BGD_VERDICT_POL_BITS = "<bits>@<son jeton>"` : ses bits que chaque humain connecté
   annonce aussi, avec une annonce valide de ce salon. Export `BgdPolBits` : les bits de ce verdict
   que ce portage a, aucun sans les correctifs POL, tenus aux mêmes moments que `BgdPolActifs`

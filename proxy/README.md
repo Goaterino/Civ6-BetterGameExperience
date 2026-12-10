@@ -922,7 +922,8 @@ Quand un client crée ou retire sur place un objet que l'hôte n'a pas (`creatio
 démarrage), sa liste et son compteur ne suivent plus ceux de l'hôte : ses objets suivants prennent un
 autre numéro, le contrôle les trouve d'un seul côté, et la réparation recommence à chaque tour. Deux
 modules, correctifs POL à bit (voir « Correctifs POL à bit ») : actifs seulement quand POL l'est et
-que tous les joueurs les ont (aucun sur Mac), en réseau, sans réglage :
+que tous les joueurs les ont (un Mac en arm64 avec `macos_essai=on`, ou une fois leur bit dans
+`MAC_SANS_ESSAI`), en réseau, sans réglage :
 
 - [places_libres](src/places_libres.rs) : une place rendue prend son rang dans la liste, triée par
   numéro, au lieu de passer en tête. La liste ne dépend plus de l'ordre des destructions, que la
@@ -1021,9 +1022,12 @@ Les correctifs POL que tous les portages n'ont pas ont un bit chacun (`POL_BIT_*
 [src/version.rs](src/version.rs)) et ne s'appliquent que si `pol::bit(POL_BIT_…)` est vrai : les
 correctifs POL actifs, et ce correctif chez tous les humains de la partie (export `BgdPolBits` du
 proxy de démarrage, d'après une annonce à part au salon, voir
-[startup_proxy/README.md](../startup_proxy/README.md)). Le Mac n'en a aucun pour l'instant : avec un
-Mac, ils sont coupés pour tous et les autres correctifs POL restent actifs. Un portage qui reçoit un
-de ces correctifs ajoute son bit à son `POL_BITS`. Proxy de démarrage absent ou sans cet export :
+[startup_proxy/README.md](../startup_proxy/README.md)). Le Mac a ceux de ses portages (`POL_BITS`
+pour macOS), pas encore essayés avec un PC : il ne les pose et ne les annonce qu'avec `macos_essai=on`
+([analyses/macos/TESTS.md](../analyses/macos/TESTS.md), section 4 bis), ou une fois confirmés,
+quand leur bit est dans `MAC_SANS_ESSAI` (version.rs ; `MAC_SANS_ESSAI = POL_BITS` retire
+l'interrupteur). Sans, avec un Mac, ils sont coupés pour tous et les autres correctifs POL restent
+actifs. Un portage qui reçoit un de ces correctifs ajoute son bit à son `POL_BITS`. Proxy de démarrage absent ou sans cet export :
 coupés. Journal : `pol: POL bits <bits> of <bits du portage>` à chaque changement.
 
 ## Limites du prototype
