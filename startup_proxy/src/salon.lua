@@ -12,7 +12,8 @@
 --   Civ6Proxy_FixerDeparts(actif, raison) -> the same for the drop protection (see below)
 --   Civ6Proxy_NiveauDeparts()          -> this proxy's drop protection level (version.rs)
 --   Civ6Proxy_PolBits()                -> les bits des correctifs POL de ce portage (version.rs,
---                                         POL_BITS, voir plus bas) ; absente sur Mac
+--                                         POL_BITS, voir plus bas) ; absente sur un Mac qui
+--                                         n'en pose aucun
 --   Civ6Proxy_FixerPolBits(bits, raison) -> bits lus par le proxy de GameCore avec l'état POL
 --   Civ6Proxy_VersionInstallee()       -> version de ce proxy, même s'il est désactivé (BGE Check)
 --   Civ6Proxy_ExeInconnu()             -> 1 if the game version has no address table: the fixes
@@ -46,16 +47,16 @@
 -- token>:<1|0>": 1 if every connected human announces its level with its token, whatever their
 -- version. A machine of that level turns the protection on if the host's token list (BGD_VERDICT)
 -- has its token, as for POL (BGD_DepartsActifs). With POL on, it is on.
--- Les correctifs POL que tous les portages n'ont pas (le Mac n'en a aucun pour l'instant) ont un bit
--- chacun (proxy/src/version.rs). Chaque machine écrit à côté de son annonce BGD_POL_BITS =
--- "<ses bits>#<son jeton personnel>" ; une machine sans Civ6Proxy_PolBits (un Mac) n'en écrit pas,
--- et efface celle d'une session précédente. L'hôte tient BGD_VERDICT_POL_BITS = "<bits>@<son
--- jeton>" : ses bits que chaque humain connecté annonce aussi, avec une annonce valide de ce salon.
--- Un tel correctif ne s'applique qu'avec les correctifs POL et son bit dans ce verdict
--- (BGD_PolBitsActifs) : avec un Mac dans le salon, ceux qu'il n'a pas sont coupés pour tous, les
--- autres correctifs POL restant actifs. Les verdicts ne sont qu'à l'hôte : un client efface ceux
--- restés dans son emplacement (un swap garde les valeurs de l'emplacement), qu'une migration d'hôte
--- en partie prendrait pour les siens (partie.lua).
+-- Les correctifs POL que tous les portages n'ont pas ont un bit chacun (proxy/src/version.rs ; le Mac
+-- a ceux de ses portages, à l'essai : startup_proxy/src/macos_pol.rs). Chaque machine écrit à côté de
+-- son annonce BGD_POL_BITS = "<ses bits>#<son jeton personnel>" ; une machine sans Civ6Proxy_PolBits
+-- (un Mac qui n'en pose aucun) n'en écrit pas, et efface celle d'une session précédente. L'hôte
+-- tient BGD_VERDICT_POL_BITS = "<bits>@<son jeton>" : ses bits que chaque humain connecté annonce
+-- aussi, avec une annonce valide de ce salon. Un tel correctif ne s'applique qu'avec les correctifs
+-- POL et son bit dans ce verdict (BGD_PolBitsActifs) : avec un Mac dans le salon, ceux qu'il n'a pas
+-- sont coupés pour tous, les autres correctifs POL restant actifs. Les verdicts ne sont qu'à l'hôte :
+-- un client efface ceux restés dans son emplacement (un swap garde les valeurs de l'emplacement),
+-- qu'une migration d'hôte en partie prendrait pour les siens (partie.lua).
 -- Au démarrage du compte à rebours de lancement, un message dans le chat, pour tous, commençant
 -- par « BGD - » :
 -- - l'hôte : en rouge les joueurs sans le proxy ou d'une autre version, sinon en vert la
@@ -102,7 +103,8 @@ local BGD = {
 	version = nil,     -- notre version, nil si cette machine n'appliquerait pas les correctifs POL
 	raison = nil,      -- pourquoi, dans ce cas
 	niveau = nil,      -- our drop protection level ("1"...), nil without a version
-	bits = nil,        -- les bits des correctifs POL de ce portage, nil sans version ou sans eux (Mac)
+	bits = nil,        -- les bits des correctifs POL de ce portage, nil sans version ou sans eux
+	                   -- (un Mac qui n'en pose aucun)
 	jeton = nil,       -- hôte : son jeton de cette ouverture du salon
 	perso = nil,       -- notre jeton de cette ouverture du salon, avec notre identité
 	persoJeton = nil,  -- sa partie tirée au hasard
@@ -361,7 +363,8 @@ local function BGD_FixerPolBits(bits, raison)
 end
 
 -- Hôte : nos bits que chaque autre humain connecté annonce aussi, avec une annonce valide de ce salon
--- et le même jeton personnel. Un humain qui n'annonce pas de bits (un Mac) n'en a aucun.
+-- et le même jeton personnel. Un humain qui n'annonce pas de bits (un Mac qui n'en pose aucun) n'en a
+-- aucun.
 local function BGD_PolBitsPourTous()
 	local bits = BGD.bits or 0;
 	local occurrences = BGD_Occurrences();
@@ -438,7 +441,8 @@ local function BGD_Publier()
 		cfg:SetValue(BGD_CLE_DEPARTS, departs);
 		change = true;
 	end
-	-- Les bits des correctifs POL de notre portage avec notre jeton de ce salon ; "" sans eux (un Mac).
+	-- Les bits des correctifs POL de notre portage avec notre jeton de ce salon ; "" sans eux
+	-- (un Mac qui n'en pose aucun).
 	-- Même garde que BGD_MEDIAS : une chaîne vide relue donne nil.
 	local bits = (BGD.bits ~= nil) and (string.format("%d", BGD.bits) .. "#" .. BGD.perso) or "";
 	if (cfg:GetValue(BGD_CLE_POL_BITS) or "") ~= bits then

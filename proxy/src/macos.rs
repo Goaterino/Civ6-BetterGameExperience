@@ -253,13 +253,17 @@ unsafe fn poser_correctifs() {
     poser_essais(base);
 }
 
-/// `macos_essai=on` dans le fichier de réglages (dernière occurrence) : tous les correctifs à bit
-/// portés sont posés (`poser_essais`), et pas seulement ceux de `MAC_SANS_ESSAI`. Off par défaut.
-fn essai() -> bool {
-    let Some(cfg) = journal::data_dir().and_then(|d| std::fs::read_to_string(d.join("rollover_proxy.cfg")).ok()) else {
-        return false;
-    };
-    cfg.lines().filter_map(|l| l.trim().strip_prefix("macos_essai=")).last().is_some_and(|v| v.trim() == "on")
+/// Les bits des correctifs portés que le chargeur pose et annonce pour cette session (export
+/// `BgdPolBitsPoses`, startup_proxy/src/macos_pol.rs : tous avec `macos_essai=on`, sinon ceux de
+/// `MAC_SANS_ESSAI`). Le chargeur lit le réglage une fois, au lancement du jeu : ce proxy, chargé plus
+/// tard, pose les mêmes. Chargeur absent ou sans cet export : aucun.
+fn bits_du_chargeur() -> u32 {
+    let f = unsafe { dlsym(RTLD_DEFAULT, c"BgdPolBitsPoses".as_ptr()) };
+    if f.is_null() {
+        return 0;
+    }
+    let f: extern "C" fn() -> u32 = unsafe { std::mem::transmute(f) };
+    f() & version::POL_BITS
 }
 
 /// Bits des correctifs à bit portés que `poser_essais` n'a pas pu poser.
@@ -272,16 +276,19 @@ pub extern "C" fn BgdPolBitsRefuses() -> u32 {
     REFUSES.load(Ordering::Relaxed)
 }
 
-/// Pose les correctifs à bit portés sur le Mac (`POL_BITS`, version.rs) : ceux que `bits_mac_poses`
-/// garde, tous avec `macos_essai=on`, sinon ceux qu'un essai avec un PC a confirmés
+/// Pose les correctifs à bit portés sur le Mac (`POL_BITS`, version.rs) que le chargeur annonce
+/// (`bits_du_chargeur`) : tous avec `macos_essai=on`, sinon ceux qu'un essai avec un PC a confirmés
 /// (`MAC_SANS_ESSAI`). Chacun ne s'applique qu'avec les correctifs POL et son bit
 /// (`pol::bit`). Un correctif qui ne se pose pas ne retire pas `ST_POL` : son bit est refusé
-/// (`BgdPolBitsRefuses`), le Mac ne l'annonce plus, et l'hôte le coupe pour tous.
+/// (`BgdPolBitsRefuses`), le Mac ne l'annonce plus aux salons suivants, et l'hôte le coupe pour tous.
+/// Ce proxy n'étant chargé qu'au lancement de la première partie, le premier salon de la session a
+/// déjà annoncé ce bit : dans cette partie, le Mac s'en passe et les PC l'appliquent, comme pour un
+/// `ST_POL` manqué.
 unsafe fn poser_essais(base: usize) {
     if version::POL_BITS == 0 {
         return;
     }
-    let poses = version::bits_mac_poses(essai());
+    let poses = bits_du_chargeur();
     if poses == 0 {
         log(&format!("correctifs à bit : macos_essai=off, aucun posé (portés : {})", version::POL_BITS));
         return;
@@ -317,6 +324,8 @@ unsafe fn poser_essais(base: usize) {
 
 const RTLD_NOW: c_int = 0x2;
 const RTLD_LOCAL: c_int = 0x4;
+/// Recherche dans toutes les images chargées (le chargeur compris).
+const RTLD_DEFAULT: *mut c_void = -2isize as *mut c_void;
 
 fn derniere_erreur() -> String {
     let e = unsafe { dlerror() };
