@@ -36,6 +36,8 @@ disponible en [English](CHANGELOG.md), [Deutsch](changelog/de.md), [Español](ch
 1. Fermez Civilization VI.
 2. Téléchargez `BetterGameExperience_V<version>_Windows.zip` depuis la [dernière release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest),
    décompressez-le et lancez `BetterGameExperience_V<version>.exe`, le seul fichier qu'il contient.
+   Le même `BetterGameExperience_V<version>.exe` est aussi sur la page de la release, si votre
+   navigateur vous laisse le télécharger directement.
 3. Cliquez sur **Installer**. L'installeur trouve le jeu dans vos bibliothèques Steam, télécharge la
    release, et vérifie sa signature et le SHA-256 de chaque fichier avant de copier quoi que ce soit.
    Windows peut demander les droits d'administrateur si le jeu est dans `Program Files`.

@@ -12,6 +12,7 @@ fichiers compilés par le workflow, sans les recompiler.
 | `BGD_GameCore_XP2.dll` | proxy de GameCore (`proxy/`), à poser dans `DLC/Expansion2/Binaries/Win64`, à côté de l'original |
 | `winmm.dll` | proxy de démarrage (`startup_proxy/`), à poser dans `Base/Binaries/Win64Steam`, à côté de l'exe |
 | `BetterGameExperience_V<version>_Windows.zip` | l'installeur `BetterGameExperience_V<version>.exe` ([updater/](../updater/README.md)), seul dans un zip : les navigateurs bloquent plus volontiers le téléchargement d'un `.exe` nu. Hors manifeste : c'est lui qui le lit |
+| `BetterGameExperience_V<version>.exe` | le même installeur, seul, pour qui préfère le télécharger directement. Hors manifeste |
 | `manifest.json` | version, version du salon (`proxy/src/version.rs`), commit, et pour chaque fichier : dossier de destination, taille, SHA-256 |
 | `manifest.json.sig` | signature ed25519 du manifeste, en base64 |
 | `BetterGameExperience-linux-x86_64` | l'installeur Linux (même crate, [updater/](../updater/README.md#linux-proton)), hors manifeste |
@@ -108,7 +109,8 @@ depuis le PC, qui :
 2. signe `BGD_GameCore_XP2.dll`, `winmm.dll` et `BetterGameExperience_V<version>.exe`, sorti de
    `BetterGameExperience_V<version>_Windows.zip` (signtool, SHA-256, horodatage
    `http://time.certum.pl` : la signature reste valide après l'expiration du certificat), puis refait
-   le zip avec l'exe signé seul ;
+   le zip avec l'exe signé seul et remplace l'exe livré à côté par cette copie signée (après avoir
+   vérifié qu'il était identique à celui du zip) ;
 3. recalcule le manifeste (`manifest.py rehash` : taille et SHA-256 changent, version et commit
    non), le re-signe en ed25519 et le vérifie ;
 4. renvoie les fichiers dans le brouillon et retire « (à signer) » du titre.
