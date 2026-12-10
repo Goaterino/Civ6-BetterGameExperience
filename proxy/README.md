@@ -922,7 +922,8 @@ Quand un client crée ou retire sur place un objet que l'hôte n'a pas (`creatio
 démarrage), sa liste et son compteur ne suivent plus ceux de l'hôte : ses objets suivants prennent un
 autre numéro, le contrôle les trouve d'un seul côté, et la réparation recommence à chaque tour. Deux
 modules, correctifs POL à bit (voir « Correctifs POL à bit ») : actifs seulement quand POL l'est et
-que tous les joueurs les ont (aucun sur Mac), en réseau, sans réglage :
+que tous les joueurs les ont (un Mac en arm64 avec `macos_essai=on`, ou une fois leur bit dans
+`MAC_SANS_ESSAI`), en réseau, sans réglage :
 
 - [places_libres](src/places_libres.rs) : une place rendue prend son rang dans la liste, triée par
   numéro, au lieu de passer en tête. La liste ne dépend plus de l'ordre des destructions, que la
