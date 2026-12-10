@@ -47,7 +47,8 @@ pub const POL_BITS: u32 = MAC_PLACES_LIBRES | MAC_NUMEROS_SERIE | MAC_ECOUTEURS_
 pub const MAC_SANS_ESSAI: u32 = 0;
 
 /// Les bits des portages que ce Mac pose et annonce : tous avec `macos_essai=on`, sinon ceux de
-/// `MAC_SANS_ESSAI`. Lu par les deux dylibs (proxy/src/macos.rs, startup_proxy/src/macos_pol.rs).
+/// `MAC_SANS_ESSAI`. Calculé une fois, au lancement du jeu, par le chargeur (`poses`,
+/// startup_proxy/src/macos_pol.rs), qui le passe au proxy de GameCore (`BgdPolBitsPoses`).
 #[cfg(target_os = "macos")]
 pub const fn bits_mac_poses(essai: bool) -> u32 {
     if essai {
