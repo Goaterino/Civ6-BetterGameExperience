@@ -294,7 +294,7 @@
 			<Text>Missing objects repaired without a reload</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="en_US">
-			<Text>When the host has objects (units, formations, cities, districts, trade routes, modifiers, AI operations, behavior trees and contracts) that your game lacks, or the other way round, your game creates or removes them instead of reloading the whole game. If it can't do it safely, the game reloads as usual. Gathering Storm only. Only active when the host has a BGE version that supports it. A repair only holds when every human player has this version; otherwise the same objects keep coming back until the game reloads.</Text>
+			<Text>When the host has objects (units, formations, cities, districts, trade routes, modifiers, AI operations, behavior trees and contracts) that your game lacks, or the other way round, your game creates or removes them instead of reloading the whole game. If it can't do it safely, the game reloads as usual. Gathering Storm only. Only active when the host has a BGE version that supports it. A repair only holds when every human player has this version on Windows; otherwise the same objects keep coming back until the game reloads.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_CONTROLE_COMPACT_NOM" Language="en_US">
 			<Text>Compact end-of-turn sync check</Text>

@@ -32,8 +32,9 @@
 //! avant son tour n'est pas appelée, à un moment propre à chaque machine, comme avant. Un appel coûte
 //! n² lectures pour n listes, peu de chose pour les quelques dizaines de contextes d'une partie.
 //!
-//! Correctif POL : il change l'ordre dans lequel des scripts agissent sur la partie, donc seulement
-//! quand `salon::pol_actifs()` en partie réseau (tous les humains ont cette version). En solo, en
+//! Correctif POL à bit (`POL_BIT_ECOUTEURS_LUA`, version.rs) : il change l'ordre dans lequel des
+//! scripts agissent sur la partie, donc seulement quand `salon::pol_bit` le dit en partie réseau (tous
+//! les humains ont cette version et ce correctif, que le proxy de démarrage pour Mac n'a pas). En solo, en
 //! hotseat et en PlayByCloud, les deux appels vont à l'original, comme hors POL. Une machine où il ne
 //! se pose pas (exe inconnu, appel non redirigé, `ecouteurs_lua=off`) garderait l'ordre du jeu
 //! pendant que les autres suivent celui-ci : elle n'annonce pas les correctifs POL
@@ -149,7 +150,7 @@ fn dans_l_ordre(e: &[Entree]) -> bool {
 }
 
 fn actif() -> bool {
-    crate::salon::pol_actifs() && crate::salon::partie_reseau()
+    crate::salon::pol_bit(crate::version::POL_BIT_ECOUTEURS_LUA) && crate::salon::partie_reseau()
 }
 
 /// Remplace `#t` quand la création range une nouvelle liste.

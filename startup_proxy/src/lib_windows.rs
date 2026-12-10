@@ -96,6 +96,13 @@ pub extern "system" fn BgdDepartsActifs() -> u32 {
     salon::departs_actifs() as u32
 }
 
+/// Export lu par le proxy de GameCore avant chaque correctif POL à bit (`POL_BIT_*`, version.rs) : les
+/// bits actifs, aucun sans les correctifs POL (voir `salon`).
+#[no_mangle]
+pub extern "system" fn BgdPolBits() -> u32 {
+    salon::pol_bits()
+}
+
 /// Export lu par le proxy de GameCore : 1 si la partie chargée est une partie en réseau en direct
 /// (ni solo, ni hotseat, ni PlayByCloud), posé à chaque écran de chargement (voir `salon`).
 #[no_mangle]

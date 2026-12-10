@@ -7,6 +7,8 @@
 --   Civ6Proxy_NiveauDeparts() -> this proxy's drop protection level
 --   Civ6Proxy_NiveauSynchro() -> this proxy's sync level (synchro_commune.rs), nil without one
 --   Civ6Proxy_FixerSynchro(joueur) -> the host if it has our sync level, -1 otherwise (see below)
+--   Civ6Proxy_PolBitsActifs() -> les bits des correctifs POL actifs sur cette machine (salon.lua),
+--                                0 sans POL ; absente sur Mac
 --   Civ6Proxy_Journal(texte)  -> écrit dans RolloverProxy.log
 --   Civ6Proxy_GardeMessages() -> reads fixed by the network message guard since the last call
 --                                (see below)
@@ -31,12 +33,13 @@
 -- writes its own: its version, the lobby token of its announcement (the one every player of this
 -- game announces), its own POL state, and the tokens of the players present. Without it, nobody
 -- joining after a migration would find its token and all would run with POL off. It also writes its
--- drop protection verdict: its level, the same token, its own drop protection state.
+-- drop protection verdict: its level, the same token, its own drop protection state. And its POL bits
+-- verdict (salon.lua): its own bits, the same token, written again whenever they differ.
 -- Si les correctifs POL sont actifs et qu'un humain se met prêt sans s'être annoncé (sans le proxy
 -- ou d'une autre version), sa partie se désynchroniserait à chaque tour. Pour un humain sans BGE,
 -- l'hôte coupe alors les correctifs POL pour tous, au même point de la simulation sur chaque
--- machine : il met le verdict à 0, et celui de la protection des départs (une machine sans BGE ne
--- l'a pas), le diffuse, et fait recharger tout le monde au prochain contrôle de fin de tour
+-- machine : il met le verdict à 0, et ceux de la protection des départs (une machine sans BGE ne
+-- l'a pas) et celui des bits des correctifs POL, le diffuse, et fait recharger tout le monde au prochain contrôle de fin de tour
 -- (Civ6Proxy_CouperPol, coupure_pol.rs). Chaque machine équipée coupe les siens à ce chargement
 -- (chargement.lua). Il le dit dans le chat. Sans rechargement de tout le monde possible, il prévient
 -- seulement : sa partie va se désynchroniser.
@@ -176,6 +179,19 @@ local function BGD_PartieRelais()
 			BGD_PartieJournal("drop verdict " .. tostring(verdictDeparts) .. " differs from the local state, verdict left as it is");
 		end
 	end
+	-- Bits des correctifs POL (salon.lua) : la partie tourne avec ceux que chaque machine a posés à son
+	-- chargement, d'après le même verdict ; les nôtres en sont. Notre verdict les suit : repris avec les
+	-- autres, et récrit s'il en diffère (resté dans notre emplacement d'un autre hôte). Sans la native
+	-- (un Mac), aucun bit.
+	local verdictBits, bitsChange = cfg:GetValue("BGD_VERDICT_POL_BITS"), false;
+	if repris or verdictBits ~= nil then
+		local bits = (actif == "1" and Civ6Proxy_PolBitsActifs ~= nil) and Civ6Proxy_PolBitsActifs() or 0;
+		local attendu = string.format("%d", bits) .. "@" .. jeton;
+		if verdictBits ~= attendu then
+			cfg:SetValue("BGD_VERDICT_POL_BITS", attendu);
+			bitsChange = true;
+		end
+	end
 	local jetons = {};
 	for j in string.gmatch(liste, "[^,]+") do jetons[j] = true; end
 	-- sansBGE : un humain signalé ici est sans BGE ; autreVersion : un humain connecté annonce une
@@ -243,9 +259,20 @@ local function BGD_PartieRelais()
 				cfg:SetValue("BGD_VERDICT_DEPARTS", niveau .. "@" .. dJeton .. ":0");
 				BGD_PartieJournal("drop verdict turned off: " .. niveau .. "@" .. dJeton .. ":0");
 			end
+			-- Les bits des correctifs POL suivent les correctifs POL : aucun sans eux.
+			local bits, bJeton = string.match(tostring((cfg:GetValue("BGD_VERDICT_POL_BITS"))), "^(%d+)@([^@#:]*)$");
+			if bits ~= nil and tonumber(bits) ~= 0 then
+				cfg:SetValue("BGD_VERDICT_POL_BITS", "0@" .. bJeton);
+				BGD_PartieJournal("POL bits verdict turned off: 0@" .. bJeton);
+			end
 		end
 		Network.BroadcastPlayerInfo();
 		BGD_PartieJournal((couper and "verdict turned off: " or repris and "verdict taken over as the new host: " or "verdict relayé : ") .. nouveau);
+	elseif bitsChange then
+		Network.BroadcastPlayerInfo();
+	end
+	if bitsChange then
+		BGD_PartieJournal("POL bits verdict written from our own state: " .. tostring(cfg:GetValue("BGD_VERDICT_POL_BITS")));
 	end
 	if couper then
 		-- Après la diffusion du verdict : le rechargement le lit.

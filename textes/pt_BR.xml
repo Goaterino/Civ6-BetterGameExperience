@@ -294,7 +294,7 @@
 			<Text>Objetos ausentes reparados sem recarregar</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="pt_BR">
-			<Text>Quando o anfitrião tem objetos (unidades, formações, cidades, distritos, rotas comerciais, modificadores, operações, árvores de comportamento e contratos da IA) que o seu jogo não tem, ou o contrário, o seu jogo os cria ou remove em vez de recarregar a partida inteira. Se não puder fazer isso com segurança, a partida recarrega como de costume. Somente Gathering Storm. Só fica ativo se o anfitrião tiver uma versão do BGE compatível. Um reparo só se mantém se todos os jogadores humanos tiverem esta versão; caso contrário, os mesmos objetos voltam até a partida recarregar.</Text>
+			<Text>Quando o anfitrião tem objetos (unidades, formações, cidades, distritos, rotas comerciais, modificadores, operações, árvores de comportamento e contratos da IA) que o seu jogo não tem, ou o contrário, o seu jogo os cria ou remove em vez de recarregar a partida inteira. Se não puder fazer isso com segurança, a partida recarrega como de costume. Somente Gathering Storm. Só fica ativo se o anfitrião tiver uma versão do BGE compatível. Um reparo só se mantém se todos os jogadores humanos tiverem esta versão no Windows; caso contrário, os mesmos objetos voltam até a partida recarregar.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_CONTROLE_COMPACT_NOM" Language="pt_BR">
 			<Text>Verificação de sincronização compacta no fim do turno</Text>

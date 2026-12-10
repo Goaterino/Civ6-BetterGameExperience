@@ -46,8 +46,10 @@
 //! parfois elle-même des événements en file, derrière une animation d'unité ou une fenêtre qui retient
 //! la file des événements : la retenue dure alors jusqu'à la fin de l'animation, ou `DELAI_MS`.
 //!
-//! Correctif POL : il change le moment où des scripts de gameplay agissent sur la partie, donc
-//! seulement quand `salon::pol_actifs()` en partie réseau (ni solo, ni hotseat, ni PlayByCloud). Une
+//! Correctif POL à bit (`POL_BIT_ATTENTE_ECOUTEURS`, version.rs) : il change le moment où des scripts
+//! de gameplay agissent sur la partie, donc seulement quand `salon::pol_bit` le dit en partie réseau
+//! (ni solo, ni hotseat, ni PlayByCloud ; tous les humains ont ce correctif, que les proxys pour Mac
+//! n'ont pas). Une
 //! machine où il ne se pose pas (exe inconnu, appel non redirigé, `attente_ecouteurs=off`) laisserait
 //! ces écouteurs au moment d'origine pendant que les autres attendent : elle n'annonce pas les
 //! correctifs POL (`salon::retirer_pol` ; côté GameCore, `messages_retenus` retire `ST_POL`). Pas de
@@ -234,7 +236,7 @@ fn noter(issue: &Issue) {
 }
 
 fn actif() -> bool {
-    crate::salon::pol_actifs() && crate::salon::partie_reseau()
+    crate::salon::pol_bit(crate::version::POL_BIT_ATTENTE_ECOUTEURS) && crate::salon::partie_reseau()
 }
 
 /// Export lu par le proxy de GameCore (`messages_retenus`) avant chaque message : 1 s'il doit

@@ -921,7 +921,8 @@ libres ni le compteur ne sont dans l'instantané de synchronisation, seulement d
 Quand un client crée ou retire sur place un objet que l'hôte n'a pas (`creation_sur_place`, proxy de
 démarrage), sa liste et son compteur ne suivent plus ceux de l'hôte : ses objets suivants prennent un
 autre numéro, le contrôle les trouve d'un seul côté, et la réparation recommence à chaque tour. Deux
-modules, actifs seulement quand POL l'est, en réseau, sans réglage :
+modules, correctifs POL à bit (voir « Correctifs POL à bit ») : actifs seulement quand POL l'est et
+que tous les joueurs les ont (aucun sur Mac), en réseau, sans réglage :
 
 - [places_libres](src/places_libres.rs) : une place rendue prend son rang dans la liste, triée par
   numéro, au lieu de passer en tête. La liste ne dépend plus de l'ordre des destructions, que la
@@ -1016,7 +1017,7 @@ démarrage).
 
 ## Messages retenus tant que des écouteurs Lua attendent
 
-[messages_retenus](src/messages_retenus.rs), correctif POL en partie réseau, sans réglage : GameCore
+[messages_retenus](src/messages_retenus.rs), correctif POL à bit en partie réseau, sans réglage : GameCore
 arrête de vider sa file de messages tant qu'un événement suivi par
 [attente_ecouteurs](../startup_proxy/README.md) (proxy de démarrage) attend ses écouteurs Lua. La tâche
 de GameCore se termine, l'application appelle les écouteurs, et la tâche suivante reprend au message
@@ -1036,8 +1037,21 @@ toutes les machines.
 - Sans le site posé (GameCore inattendu, mémoire refusée), ou avec un proxy de démarrage sans
   l'export : rien n'est posé et `ST_POL` est retiré, la machine n'annonce pas les correctifs POL.
   Posé après les modules qui lèvent `ST_POL`.
-- Windows seulement.
+- Windows seulement : le choix de retenir suit `attente_ecouteurs` et son bit
+  (`POL_BIT_ATTENTE_ECOUTEURS`), coupé pour tous avec un Mac dans la partie (voir « Correctifs POL à
+  bit »).
 - `cargo test` : le relais, et le site dans les GameCore 1.0.12.58 et 1.0.12.74 présents.
+
+## Correctifs POL à bit
+
+Les correctifs POL que tous les portages n'ont pas ont un bit chacun (`POL_BIT_*`,
+[src/version.rs](src/version.rs)) et ne s'appliquent que si `pol::bit(POL_BIT_…)` est vrai : les
+correctifs POL actifs, et ce correctif chez tous les humains de la partie (export `BgdPolBits` du
+proxy de démarrage, d'après une annonce à part au salon, voir
+[startup_proxy/README.md](../startup_proxy/README.md)). Le Mac n'en a aucun pour l'instant : avec un
+Mac, ils sont coupés pour tous et les autres correctifs POL restent actifs. Un portage qui reçoit un
+de ces correctifs ajoute son bit à son `POL_BITS`. Proxy de démarrage absent ou sans cet export :
+coupés. Journal : `pol: POL bits <bits> of <bits du portage>` à chaque changement.
 
 ## Limites du prototype
 

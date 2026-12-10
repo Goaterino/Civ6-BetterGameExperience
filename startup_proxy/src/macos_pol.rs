@@ -130,11 +130,13 @@ mod tests {
             let nom = nom.trim_end_matches('\0');
             assert!(CHARGEMENT_BLOCK.contains(nom) || CALE_DEPARTS.contains(&format!("{nom}()")), "{nom} posée mais pas utilisée");
         }
-        // Chaque native qu'attend chargement.lua est posée ou rendue par la cale.
+        // Chaque native qu'attend chargement.lua est posée ou rendue par la cale, sauf celles des bits
+        // des correctifs POL, que le Mac n'a pas : leur absence les laisse coupés.
+        let sans = ["Civ6Proxy_PolBits", "Civ6Proxy_FixerPolBits"];
         for (i, _) in CHARGEMENT_BLOCK.match_indices("Civ6Proxy_") {
             let nom: String = CHARGEMENT_BLOCK[i..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
             let posee = NATIVES.iter().any(|(_, n)| n.trim_end_matches('\0') == nom);
-            assert!(posee || CALE_DEPARTS.contains(&format!("{nom} = function")), "{nom} attendue mais ni posée ni rendue");
+            assert!(posee || sans.contains(&nom.as_str()) || CALE_DEPARTS.contains(&format!("{nom} = function")), "{nom} attendue mais ni posée ni rendue");
         }
         assert_eq!(super::super::options_texte::script_name(r"C:\Emu\AppAssets\Base\Assets\UI\LoadScreen.lua"), SCRIPT_CHARGEMENT);
     }

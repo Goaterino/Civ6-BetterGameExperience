@@ -488,6 +488,20 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
     la fin de `LoadScreen.lua`, le met à 1 : une seule machine, rien à désynchroniser ;
   - en réseau, rien d'autre ne le change jusqu'au prochain salon, sauf un verdict que l'hôte coupe
     en partie (voir plus bas) : `chargement.lua` le met à 0 au rechargement de tout le monde qui suit.
+- **Les bits des correctifs POL.** Les correctifs POL que tous les portages n'ont pas ont un bit
+  chacun (`POL_BIT_*` et `POL_BITS`, proxy/src/version.rs ; le Mac n'en a aucun pour l'instant).
+  Chaque machine écrit `BGD_POL_BITS = "<ses bits>#<son jeton personnel>"` ; une machine sans la
+  native `Civ6Proxy_PolBits` (un Mac) n'en écrit pas et efface celle d'une session précédente.
+  L'hôte tient `BGD_VERDICT_POL_BITS = "<bits>@<son jeton>"` : ses bits que chaque humain connecté
+  annonce aussi, avec une annonce valide de ce salon. Export `BgdPolBits` : les bits de ce verdict
+  que ce portage a, aucun sans les correctifs POL, tenus aux mêmes moments que `BgdPolActifs`
+  (salon, compte à rebours, `chargement.lua`, tous en solo et en hotseat). À l'écran de chargement,
+  chaque machine reprend les bits du dernier verdict de l'hôte, plus bas ou plus haut : un joueur
+  connecté pendant le lancement peut encore les baisser chez l'hôte. Avec un Mac dans le salon, ces
+  correctifs sont coupés pour tous et les autres correctifs POL restent actifs. Une migration d'hôte
+  en partie : le nouvel hôte récrit ce verdict d'après ses propres bits chaque fois qu'il en diffère
+  (`partie.lua`) ; un Mac devenu hôte écrit 0. Un client efface les verdicts restés dans son
+  emplacement, qu'un swap avec l'hôte y aurait laissés.
 - **En cours de partie : reconnexions.** Un joueur qui rejoint ou se reconnecte repasse par le salon
   et tire un nouveau jeton, que l'hôte, en jeu, ne verrait pas. `partie.lua`, ajouté à la fin de
   `InGame.lua` (ou de son remplaçant, celui de MPH), le relaie : quand un humain connecté annonce la
@@ -1048,7 +1062,7 @@ diagnostic) :
 - [maths_communes](src/maths_communes.rs), sans réglage, pas POL : l'UCRT calcule `exp`, `pow`… par
   la voie sans FMA3 dans toutes les parties, quel que soit le verdict du salon (ces écarts existent
   déjà entre PC et entre PC et Mac dans le jeu d'origine).
-- [ecouteurs_lua](src/ecouteurs_lua.rs), POL, en partie réseau : les listes d'écouteurs d'un événement
+- [ecouteurs_lua](src/ecouteurs_lua.rs), POL à bit (pas de Mac dans la partie), en partie réseau : les listes d'écouteurs d'un événement
   `LuaEvents` (`LuaEvents.X`, et ceux faits par `LuaEvent()`) sont appelées dans l'ordre où elles ont
   été créées. Chaque contexte Lua a sa liste dans une table de l'événement aux valeurs faibles ; le
   jeu range une nouvelle liste à `#t + 1`, qui peut tomber dans le trou laissé par la liste d'un
@@ -1060,7 +1074,7 @@ diagnostic) :
   `GameEvents` ne passent pas par là. Une table qui a une autre clé qu'un entier positif garde le
   chemin d'origine, comme tout en solo, en hotseat, en PlayByCloud et hors POL. Une machine où il ne
   se pose pas n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `Lua listeners: ...`.
-- [attente_ecouteurs](src/attente_ecouteurs.rs), POL, en partie réseau : les écouteurs Lua de
+- [attente_ecouteurs](src/attente_ecouteurs.rs), POL à bit (pas de Mac dans la partie), en partie réseau : les écouteurs Lua de
   `CityProductionChanged`, `ImprovementAddedToMap` et `PlayerTurnDeactivated` tournent juste après le
   message de GameCore qui a lancé leur événement. Le jeu range ces événements dans une file que le
   fil de l'application ne vide que si aucune tâche de GameCore n'est en cours ; selon la vitesse de
