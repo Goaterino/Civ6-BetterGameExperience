@@ -45,7 +45,10 @@
 //!   nombre d'entrées : l'empreinte en trop reste dans la liste après le passage des vrais
 //!   contrôles, jusqu'au premier contrôle de la partie suivante, qui vide la liste. Au pire, ce
 //!   premier contrôle est identique à celui relevé deux fois (même partie rechargée, même tour,
-//!   même joueur) : il est rendu « traité » sans être comparé. Un seul contrôle sauté.
+//!   même joueur) : il est rendu « traité » sans être comparé. Un seul contrôle sauté. Un contrôle
+//!   reçu pendant ce relevé peut aussi agrandir la file, et son ancien tableau être libéré : le
+//!   relevé copie la file d'un seul appel qui ne fait pas de faute sur une mémoire rendue
+//!   (`ReadProcessMemory` sur le processus), et ne relève rien s'il échoue.
 //!
 //! Sites, sans table d'adresses, vérifiés à l'installation et par les tests sur les exe :
 //! - le départ de la partie : la fonction qui écrit « Network manager leaving game. » dans le
@@ -64,8 +67,14 @@
 use crate::exe::rd;
 use crate::pe::{find_pattern, pattern, Image};
 use crate::{log, patch, win};
+use std::ffi::c_void;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn ReadProcessMemory(process: *mut c_void, base: *const c_void, buffer: *mut c_void, size: usize, read: *mut usize) -> i32;
+}
 
 /// Début de la fonction de départ : `push rbp ; push r15 ; mov eax,20e8h ; call __chkstk ;
 /// sub rsp,rax ; mov [rsp+2110h],rbx`. Les 14 premiers octets sont recopiés dans le trampoline.
@@ -149,6 +158,15 @@ fn enabled(cfg: &str) -> bool {
     cfg.lines().filter_map(|l| l.trim().strip_prefix("controles_perimes=")).last().map(str::trim) != Some("off")
 }
 
+/// Copie de `n` octets en `adresse`, sans faute de page sur une mémoire rendue entre-temps ; `None` si
+/// elle n'est pas lisible en entier (voir « Le fil du départ »).
+unsafe fn copier(adresse: usize, n: usize) -> Option<Vec<u8>> {
+    let mut v = vec![0u8; n];
+    let mut lus = 0usize;
+    let ok = ReadProcessMemory(win::GetCurrentProcess(), adresse as *const c_void, v.as_mut_ptr().cast(), n, &mut lus);
+    (ok != 0 && lus == n).then_some(v)
+}
+
 /// Les contrôles dans la file du gestionnaire, maintenant.
 unsafe fn file_actuelle() -> Vec<Empreinte> {
     let global = GLOBAL.load(Ordering::Relaxed);
@@ -163,12 +181,11 @@ unsafe fn file_actuelle() -> Vec<Empreinte> {
     if donnees == 0 || nombre == 0 || nombre > FILE_MAX {
         return Vec::new();
     }
-    (0..nombre as usize)
-        .map(|k| {
-            let entree = donnees + k * ENTREE;
-            empreinte(|at, n| std::slice::from_raw_parts((entree + at) as *const u8, n).to_vec())
-        })
-        .collect()
+    let Some(file) = copier(donnees, nombre as usize * ENTREE) else {
+        log("stale sync checks: the queue changed while it was read, nothing recorded");
+        return Vec::new();
+    };
+    file.chunks_exact(ENTREE).map(|entree| empreinte(|at, n| entree[at..at + n].to_vec())).collect()
 }
 
 type Depart = unsafe extern "system" fn(usize, usize, usize, usize) -> usize;
@@ -345,6 +362,13 @@ pub unsafe fn install() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copie_sans_faute() {
+        let b: Vec<u8> = (0..=255).collect();
+        assert_eq!(unsafe { copier(b.as_ptr() as usize, b.len()) }, Some(b.clone()));
+        assert_eq!(unsafe { copier(0x10, 8) }, None, "page nulle : pas de faute, rien de copié");
+    }
 
     #[test]
     fn setting() {
