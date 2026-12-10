@@ -79,10 +79,31 @@ Depuis le 2026-12-10, le Mac annonce la version sans `-macos-partiel` par défau
 PC le 2026-12-09, alors avec `macos_pol=on`). `macos_pol=off` remet le suffixe. Au salon, le BGE
 Check doit montrer la même version partout et le lancement `correctifs POL activés` ; dans la
 partie, les lignes des correctifs (`citoyens : …`, `progression des unités : …`, `bsm : …` si BSM
-est là). Les correctifs POL à bit, que le Mac n'a pas, restent coupés pour tous : chez l'hôte PC, l'annonce
+est là). Les correctifs POL à bit restent coupés pour tous tant que le Mac n'a pas
+`macos_essai=on` (section 4 bis) : chez l'hôte PC, l'annonce
 porte `POL bits verdict 0@<jeton>` une fois le Mac connecté, et son journal finit par
 `load: POL bits 0 (launch data)` au chargement puis `pol: POL bits 0 of 31` dans la partie (plus tôt,
 seul au salon, il a bien `pol: POL bits verdict 31`).
+
+## 4 bis. Correctifs à bit portés, pas encore essayés (`macos_essai`, off par défaut)
+
+Les correctifs à bit (`POL_BIT_*`, version.rs) portés sur le Mac sont ceux de `POL_BITS` pour
+macOS (une ligne `MAC_…` par correctif dans version.rs). Aucun n'a encore tourné sur un Mac : sans
+réglage, le proxy de GameCore ne les pose pas (`correctifs à bit : macos_essai=off, aucun posé`) et
+le Mac n'en annonce aucun, comme avant leur portage. Pour les essayer, mettre `macos_essai=on` dans
+`rollover_proxy.cfg`, sur le Mac seulement :
+
+- au lancement, le journal du Mac doit avoir une ligne `<correctif> (macos_essai) : …` par
+  correctif porté, sans `bit N refusé` (sinon le Mac n'annonce pas ce bit, et le correctif reste
+  coupé pour tous) ;
+- en solo, le correctif s'applique (ses lignes dans le journal, comme sous Windows) ;
+- avec un PC hôte de la même version, en réseau : l'annonce de l'hôte porte
+  `POL bits verdict <bits du Mac>@<jeton>`, le PC journalise `pol: POL bits <bits du Mac> of 31`
+  et le Mac `pol : bits des correctifs POL <bits du Mac> sur <bits du Mac>` ; puis une partie
+  complète sans désynchro, et la même chose avec le Mac hôte.
+
+Un correctif essayé ainsi peut passer dans la liste ordinaire (`poser_correctifs` de
+proxy/src/macos.rs, et `bits_mac` de startup_proxy/src/macos_pol.rs sans le réglage).
 
 Reste à confirmer, avec deux Mac puis avec un PC de la même version : partie complète avec POL actif, gros morceaux réseau, une désynchro
 provoquée (rechargement de tous, Mac client puis Mac hôte), un joueur qui part, le départ

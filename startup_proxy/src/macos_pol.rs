@@ -10,12 +10,20 @@
 //! par le Mac comme par le PC : entre un PC et un Mac de même niveau, elle est active partout, bien
 //! que les versions diffèrent (`-macos-partiel`, `macos_pol=off`) et que les correctifs POL soient
 //! coupés.
+//!
+//! **Correctifs à bit** (`POL_BIT_*`, version.rs). Ceux que le Mac a portés (`POL_BITS`) n'ont pas
+//! encore été essayés avec un PC : ils sont coupés sauf avec `macos_essai=on` dans le fichier de
+//! réglages. Sans ce réglage, le Mac ne pose pas les natives des bits, n'en annonce donc aucun, et
+//! l'hôte coupe ces correctifs pour tous (`salon.lua`), comme avant leur portage ; le proxy de
+//! GameCore ne les pose pas non plus. Avec, le Mac annonce ceux de ses portages que le proxy de
+//! GameCore n'a pas refusés (`bits_mac`), et l'export `BgdPolBits` (lu par `pol::bit` du proxy de
+//! GameCore) suit le verdict de l'hôte, aux mêmes moments que `BgdPolActifs`.
 
 use super::journal::log;
-use super::options::{argument_n, publier, rendre, LuaCFn};
-use super::version::NIVEAU_DEPARTS;
-use std::ffi::{c_int, c_void};
-use std::sync::atomic::{AtomicBool, Ordering};
+use super::options::{argument_n, lire, publier, rendre, LuaCFn};
+use super::version::{NIVEAU_DEPARTS, POL_BITS};
+use std::ffi::{c_char, c_int, c_void};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 pub(crate) use super::salon_texte::SCRIPT_CHARGEMENT;
 use super::salon_texte::CHARGEMENT_BLOCK;
@@ -25,11 +33,59 @@ static POL: AtomicBool = AtomicBool::new(false);
 /// Désactivée tant que l'interface n'a rien dit.
 static DEPARTS: AtomicBool = AtomicBool::new(false);
 
+/// Bits des correctifs POL du verdict de l'hôte pour la partie en cours, limités à ceux que ce Mac
+/// pose (`bits_mac`). Aucun tant que l'interface n'a rien dit.
+static BITS: AtomicU32 = AtomicU32::new(0);
+
 /// Lu par le proxy de GameCore avant chaque correctif POL : 1 s'ils sont actifs pour la partie en
 /// cours.
 #[no_mangle]
 pub extern "C" fn BgdPolActifs() -> u32 {
     POL.load(Ordering::Relaxed) as u32
+}
+
+/// Lu par le proxy de GameCore avant chaque correctif à bit (`pol::bit`) : les bits actifs pour la
+/// partie en cours, aucun sans les correctifs POL.
+#[no_mangle]
+pub extern "C" fn BgdPolBits() -> u32 {
+    if POL.load(Ordering::Relaxed) { BITS.load(Ordering::Relaxed) } else { 0 }
+}
+
+/// `macos_essai` : off par défaut ; seul `macos_essai=on` (dernière occurrence) pose et annonce les
+/// correctifs à bit portés sur le Mac.
+pub(crate) fn essai(cfg: &str) -> bool {
+    cfg.lines().filter_map(|l| l.trim().strip_prefix("macos_essai=")).last().map(str::trim) == Some("on")
+}
+
+extern "C" {
+    fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
+}
+
+/// Bits que le proxy de GameCore, s'il est chargé, n'a pas pu poser (export `BgdPolBitsRefuses`,
+/// proxy/src/macos.rs). Pas encore chargé : aucun (il les posera au lancement).
+fn refuses() -> u32 {
+    let h = super::salon::PROXY.load(Ordering::Relaxed) as *mut c_void;
+    if h.is_null() {
+        return 0;
+    }
+    unsafe {
+        let p = dlsym(h, c"BgdPolBitsRefuses".as_ptr());
+        if p.is_null() { 0 } else { std::mem::transmute::<*mut c_void, extern "C" fn() -> u32>(p)() }
+    }
+}
+
+/// Les bits que ce Mac annonce et applique : sans `macos_essai=on`, aucun ; avec, ceux de ses
+/// portages, moins ceux que le proxy de GameCore a refusés.
+pub(crate) fn bits_mac() -> u32 {
+    if !lire().is_ok_and(|cfg| essai(&cfg)) {
+        return 0;
+    }
+    POL_BITS & !refuses()
+}
+
+/// Bits passés par l'interface ("31", "31.0" : un nombre Lua), limités à ceux de `masque`.
+fn bits_du_texte(texte: &str, masque: u32) -> u32 {
+    texte.trim().parse::<f64>().ok().filter(|b| b.is_finite() && *b >= 0.0 && *b <= f64::from(u32::MAX)).map_or(0, |b| b as u32) & masque
 }
 
 /// Lu par le proxy de GameCore avant `drop_slot` et `absent_reactivation` : 1 si la protection des
@@ -70,6 +126,52 @@ pub(crate) unsafe extern "C-unwind" fn fixer_departs(l: *mut c_void) -> c_int {
     0
 }
 
+/// `Civ6Proxy_FixerPolBits(bits, raison)` : les bits du verdict de l'hôte, limités à ceux que ce Mac
+/// pose (`bits_mac`). Journalisé quand ils changent.
+pub(crate) unsafe extern "C-unwind" fn fixer_pol_bits(l: *mut c_void) -> c_int {
+    let bits = bits_du_texte(&argument_n(l, 1), bits_mac());
+    if BITS.swap(bits, Ordering::Relaxed) != bits {
+        let raison = argument_n(l, 2);
+        log(&format!("pol : bits des correctifs POL {bits} sur {POL_BITS} ({raison})"));
+    }
+    0
+}
+
+/// `Civ6Proxy_MacPolBits()` → les bits que ce Mac annonce (`bits_mac`), en texte.
+pub(crate) unsafe extern "C-unwind" fn pol_bits(l: *mut c_void) -> c_int {
+    rendre(l, &bits_mac().to_string())
+}
+
+/// `Civ6Proxy_MacPolBitsActifs()` → les bits actifs sur cette machine (`BgdPolBits`), en texte.
+pub(crate) unsafe extern "C-unwind" fn pol_bits_actifs(l: *mut c_void) -> c_int {
+    rendre(l, &BgdPolBits().to_string())
+}
+
+/// Natives des bits du salon et du chargement, posées avec `macos_essai=on` seulement (`publier_bits`).
+pub(crate) const NATIVES_BITS: [(LuaCFn, &str); 2] =
+    [(pol_bits, "Civ6Proxy_MacPolBits\0"), (fixer_pol_bits, "Civ6Proxy_FixerPolBits\0")];
+/// Native des bits de la partie, posée de même.
+pub(crate) const NATIVES_BITS_PARTIE: [(LuaCFn, &str); 1] = [(pol_bits_actifs, "Civ6Proxy_MacPolBitsActifs\0")];
+
+/// Pose `natives` avec `macos_essai=on`. Sans elles, les blocs n'annoncent ni n'appliquent aucun bit.
+pub(crate) unsafe fn publier_bits(l: *mut c_void, natives: &[(LuaCFn, &str)]) {
+    if lire().is_ok_and(|cfg| essai(&cfg)) && !publier(l, natives) {
+        log("pol : natives des bits non posées, correctifs à bit coupés");
+    }
+}
+
+/// Cale des natives des bits : les fonctions à nombre qu'attendent les blocs. Sans les natives
+/// (`macos_essai` off), elle ne rend rien.
+pub(crate) const CALE_BITS: &str = r#"
+-- macOS : natives à une seule chaîne (startup_proxy/src/macos_pol.rs), posées avec macos_essai=on.
+if Civ6Proxy_MacPolBits ~= nil then
+	Civ6Proxy_PolBits = function() return tonumber(Civ6Proxy_MacPolBits()) or 0; end
+end
+if Civ6Proxy_MacPolBitsActifs ~= nil then
+	Civ6Proxy_PolBitsActifs = function() return tonumber(Civ6Proxy_MacPolBitsActifs()) or 0; end
+end
+"#;
+
 /// `Civ6Proxy_MacNiveauDeparts()` → `NIVEAU_DEPARTS`, en texte.
 pub(crate) unsafe extern "C-unwind" fn niveau_departs(l: *mut c_void) -> c_int {
     rendre(l, &NIVEAU_DEPARTS.to_string())
@@ -108,8 +210,10 @@ pub unsafe fn chargement_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
         log("chargement : natives non posées, correctifs POL coupés");
         return out;
     }
+    publier_bits(l, &NATIVES_BITS);
     out.extend_from_slice(b"\r\n");
     out.extend_from_slice(CALE_DEPARTS.as_bytes());
+    out.extend_from_slice(CALE_BITS.as_bytes());
     out.extend_from_slice(CHARGEMENT_BLOCK.as_bytes());
     out
 }
@@ -119,6 +223,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn reglage_essai() {
+        assert!(!essai(""), "off par défaut");
+        assert!(!essai("macos_essai=off\n") && !essai("macos_essai=oui\n"));
+        assert!(essai("macos_essai=on\n") && essai(" macos_essai= on \n"));
+        assert!(!essai("macos_essai=on\nmacos_essai=off\n"), "dernière occurrence");
+    }
+
+    #[test]
+    fn bits() {
+        assert_eq!(BgdPolBits(), 0, "aucun tant que l'interface n'a rien dit");
+        assert_eq!(bits_du_texte("31", 31), 31);
+        assert_eq!(bits_du_texte("31.0", 3), 3);
+        assert_eq!(bits_du_texte(" 5 ", 31), 5);
+        for t in ["", "x", "-1", "inf", "1e20"] {
+            assert_eq!(bits_du_texte(t, 31), 0, "{t}");
+        }
+        assert_eq!(POL_BITS & !31, 0, "bits connus de version.rs");
+    }
+
+    #[test]
     fn booleen() {
         assert!(vaut_un("1") && vaut_un("1.0") && vaut_un(" 1 "));
         assert!(!vaut_un("0") && !vaut_un("") && !vaut_un("oui"));
@@ -126,17 +250,18 @@ mod tests {
 
     #[test]
     fn natives_utilisees() {
-        for (_, nom) in NATIVES {
+        for (_, nom) in NATIVES.iter().chain(&NATIVES_BITS) {
             let nom = nom.trim_end_matches('\0');
-            assert!(CHARGEMENT_BLOCK.contains(nom) || CALE_DEPARTS.contains(&format!("{nom}()")), "{nom} posée mais pas utilisée");
+            let par_cale = CALE_DEPARTS.contains(&format!("{nom}()")) || CALE_BITS.contains(&format!("{nom}()"));
+            assert!(CHARGEMENT_BLOCK.contains(nom) || par_cale, "{nom} posée mais pas utilisée");
         }
-        // Chaque native qu'attend chargement.lua est posée ou rendue par la cale, sauf celles des bits
-        // des correctifs POL, que le Mac n'a pas : leur absence les laisse coupés.
-        let sans = ["Civ6Proxy_PolBits", "Civ6Proxy_FixerPolBits"];
+        // Chaque native qu'attend chargement.lua est posée (celles des bits avec macos_essai=on) ou
+        // rendue par une cale.
         for (i, _) in CHARGEMENT_BLOCK.match_indices("Civ6Proxy_") {
             let nom: String = CHARGEMENT_BLOCK[i..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
-            let posee = NATIVES.iter().any(|(_, n)| n.trim_end_matches('\0') == nom);
-            assert!(posee || sans.contains(&nom.as_str()) || CALE_DEPARTS.contains(&format!("{nom} = function")), "{nom} attendue mais ni posée ni rendue");
+            let posee = NATIVES.iter().chain(&NATIVES_BITS).any(|(_, n)| n.trim_end_matches('\0') == nom);
+            let par_cale = CALE_DEPARTS.contains(&format!("{nom} = function")) || CALE_BITS.contains(&format!("{nom} = function"));
+            assert!(posee || par_cale, "{nom} attendue mais ni posée ni rendue");
         }
         assert_eq!(super::super::options_texte::script_name(r"C:\Emu\AppAssets\Base\Assets\UI\LoadScreen.lua"), SCRIPT_CHARGEMENT);
     }

@@ -77,6 +77,24 @@ mod progression_unites_regle;
 mod partie_chargee;
 #[path = "spectateurs_calcul.rs"]
 mod spectateurs_calcul;
+// Correctifs à bit (version.rs) : `poser_essais`.
+#[path = "places_libres_mac.rs"]
+mod places_libres;
+#[path = "places_libres_regle.rs"]
+#[allow(dead_code)]
+mod places_libres_regle;
+
+#[path = "numeros_serie_mac.rs"]
+mod numeros_serie;
+#[path = "numeros_serie_regle.rs"]
+#[allow(dead_code)]
+mod numeros_serie_regle;
+
+#[path = "messages_retenus_mac.rs"]
+mod messages_retenus;
+
+#[path = "analyse_villes_mac.rs"]
+mod analyse_villes;
 
 use journal::log;
 
@@ -234,6 +252,62 @@ unsafe fn poser_correctifs() {
     }
     if tous {
         STATUS.fetch_or(ST_POL, Ordering::Relaxed);
+    }
+    poser_essais(base);
+}
+
+/// `macos_essai=on` dans le fichier de réglages (dernière occurrence) : les correctifs à bit portés
+/// sont posés (`poser_essais`). Off par défaut.
+fn essai() -> bool {
+    let Some(cfg) = journal::data_dir().and_then(|d| std::fs::read_to_string(d.join("rollover_proxy.cfg")).ok()) else {
+        return false;
+    };
+    cfg.lines().filter_map(|l| l.trim().strip_prefix("macos_essai=")).last().is_some_and(|v| v.trim() == "on")
+}
+
+/// Bits des correctifs à bit portés que `poser_essais` n'a pas pu poser.
+static REFUSES: AtomicU32 = AtomicU32::new(0);
+
+/// Lu par le chargeur (startup_proxy/src/macos_pol.rs) : les bits des correctifs portés (`POL_BITS`)
+/// que ce proxy n'a pas posés. Le Mac ne les annonce pas.
+#[no_mangle]
+pub extern "C" fn BgdPolBitsRefuses() -> u32 {
+    REFUSES.load(Ordering::Relaxed)
+}
+
+/// Pose les correctifs à bit portés sur le Mac (`POL_BITS`, version.rs), pas encore essayés avec un
+/// PC : seulement avec `macos_essai=on`. Chacun ne s'applique qu'avec les correctifs POL et son bit
+/// (`pol::bit`). Un correctif qui ne se pose pas ne retire pas `ST_POL` : son bit est refusé
+/// (`BgdPolBitsRefuses`), le Mac ne l'annonce plus, et l'hôte le coupe pour tous.
+unsafe fn poser_essais(base: usize) {
+    if version::POL_BITS == 0 {
+        return;
+    }
+    if !essai() {
+        log(&format!("correctifs à bit : macos_essai=off, aucun posé (portés : {})", version::POL_BITS));
+        return;
+    }
+    // Une ligne par correctif, séparées : les branches des portages se fusionnent sans conflit.
+    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 4] = [
+        ("places libres", version::POL_BIT_PLACES_LIBRES, places_libres::installer),
+
+        ("numéros de série", version::POL_BIT_NUMEROS_SERIE, numeros_serie::installer),
+
+        ("messages retenus", version::POL_BIT_ATTENTE_ECOUTEURS, messages_retenus::installer),
+
+        ("analyse des villes", version::POL_BIT_ANALYSE_VILLES, analyse_villes::installer),
+    ];
+    for (nom, bit, installer) in essais {
+        if version::POL_BITS & bit == 0 {
+            continue;
+        }
+        match installer(base) {
+            Ok(m) => log(&format!("{nom} (macos_essai) : {m}")),
+            Err(e) => {
+                log(&format!("{nom} (macos_essai) : {e}, bit {bit} refusé"));
+                REFUSES.fetch_or(bit, Ordering::Relaxed);
+            }
+        }
     }
 }
 
