@@ -44,6 +44,7 @@ mod maths_communes;
 mod ecouteurs_lua;
 mod ecouteurs_lua_regle;
 mod attente_ecouteurs;
+mod attente_ecouteurs_regle;
 mod medias;
 mod rejoin;
 mod flush;

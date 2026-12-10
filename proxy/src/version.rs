@@ -47,7 +47,7 @@ const MAC_NUMEROS_SERIE: u32 = if cfg!(target_arch = "aarch64") { POL_BIT_NUMERO
 #[cfg(target_os = "macos")]
 const MAC_ECOUTEURS_LUA: u32 = if cfg!(target_arch = "aarch64") { POL_BIT_ECOUTEURS_LUA } else { 0 };
 #[cfg(target_os = "macos")]
-const MAC_ATTENTE_ECOUTEURS: u32 = 0;
+const MAC_ATTENTE_ECOUTEURS: u32 = if cfg!(target_arch = "aarch64") { POL_BIT_ATTENTE_ECOUTEURS } else { 0 };
 #[cfg(target_os = "macos")]
 const MAC_ANALYSE_VILLES: u32 = 0;
 

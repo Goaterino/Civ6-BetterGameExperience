@@ -1037,9 +1037,13 @@ toutes les machines.
 - Sans le site posé (GameCore inattendu, mémoire refusée), ou avec un proxy de démarrage sans
   l'export : rien n'est posé et `ST_POL` est retiré, la machine n'annonce pas les correctifs POL.
   Posé après les modules qui lèvent `ST_POL`.
-- Windows seulement : le choix de retenir suit `attente_ecouteurs` et son bit
-  (`POL_BIT_ATTENTE_ECOUTEURS`), coupé pour tous avec un Mac dans la partie (voir « Correctifs POL à
-  bit »).
+- Le choix de retenir suit `attente_ecouteurs` et son bit (`POL_BIT_ATTENTE_ECOUTEURS`, voir
+  « Correctifs POL à bit »).
+- Mac (arm64) : [messages_retenus_mac](src/messages_retenus_mac.rs), la même boucle, dont le
+  `cbnz w8` devient un saut vers un relais du même rôle, avec le chargeur
+  (startup_proxy/src/macos_attente_ecouteurs.rs) ; remise à zéro par le détour de
+  `DllCreateGameContext` (`drop_slot_mac`). Pas encore essayé avec un PC : posé seulement avec
+  `macos_essai=on`.
 - `cargo test` : le relais, et le site dans les GameCore 1.0.12.58 et 1.0.12.74 présents.
 
 ## Correctifs POL à bit

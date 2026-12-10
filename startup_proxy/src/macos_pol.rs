@@ -18,8 +18,8 @@
 //! GameCore ne les pose pas non plus. Avec, le Mac annonce ceux de ses portages que le proxy de
 //! GameCore n'a pas refusés (`bits_mac`), et l'export `BgdPolBits` (lu par `pol::bit` du proxy de
 //! GameCore) suit le verdict de l'hôte, aux mêmes moments que `BgdPolActifs`. Les correctifs à bit de
-//! l'exe (`ecouteurs_lua`) sont posés par ce chargeur (`poser_essais`, macos.rs) : ceux qu'il n'a pas
-//! pu poser sont refusés de même (`refuser`).
+//! l'exe (`ecouteurs_lua`, `attente_ecouteurs`) sont posés par ce chargeur (`poser_essais`,
+//! macos.rs) : ceux qu'il n'a pas pu poser sont refusés de même (`refuser`).
 
 use super::journal::log;
 use super::options::{argument_n, lire, publier, rendre, LuaCFn};
