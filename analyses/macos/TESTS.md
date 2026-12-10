@@ -110,8 +110,20 @@ l'ordre de leur création, …`. En réseau avec son bit, après qu'un écran a 
 dans l'ordre de leur création …`, comme `Lua listeners: …` sur le PC. Rien de tel en solo. Le cas qui
 désynchronisait : des mods dont deux écrans agissent sur la partie au même `LuaEvents`.
 
-Un correctif essayé ainsi peut passer dans la liste ordinaire (`poser_correctifs` de
-proxy/src/macos.rs, et `bits_mac` de startup_proxy/src/macos_pol.rs sans le réglage).
+Attente des écouteurs (`attente_ecouteurs`, arm64 seulement, en deux moitiés : le chargeur pour
+l'exe, le proxy de GameCore pour la file des messages) : au lancement, `attente des écouteurs
+(macos_essai) : événements suivis comptés, …` et `messages retenus (macos_essai) : la file des
+messages attend les écouteurs Lua …`. En réseau avec son bit, pendant les tours des IA, le journal du
+Mac a de temps en temps `attente des écouteurs : N retenues, … ms en moyenne, … ms au plus, …`, comme
+`event wait: N holds, …` sur le PC (quelques dizaines de ms en moyenne). Rien de tel en solo. Le cas
+qui désynchronisait : des mods dont les scripts tirent au hasard à `CityProductionChanged`,
+`ImprovementAddedToMap` ou `PlayerTurnDeactivated`. Des tours d'IA un peu plus longs sont attendus ;
+des `événements non distribués par le jeu après 2000 ms` répétés ne le sont pas.
+
+Un correctif confirmé ainsi se pose sans le réglage une fois son bit dans `MAC_SANS_ESSAI`
+(proxy/src/version.rs, une ligne) : le Mac le pose et l'annonce par défaut, et son journal ne dit
+plus `(macos_essai)`. `MAC_SANS_ESSAI = POL_BITS` fait de même pour tous les portages et retire
+l'interrupteur.
 
 Reste à confirmer, avec deux Mac puis avec un PC de la même version : partie complète avec POL actif, gros morceaux réseau, une désynchro
 provoquée (rechargement de tous, Mac client puis Mac hôte), un joueur qui part, le départ

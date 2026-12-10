@@ -84,7 +84,8 @@ pub fn departs() -> bool {
 /// Le correctif POL du bit `bit` (`POL_BIT_*`, version.rs), porté sur le Mac mais pas encore essayé
 /// avec un PC, est-il actif ? Comme sous Windows (`pol::bit`) : avec les correctifs POL, et seulement
 /// si tous les humains de la partie ont ce correctif (export `BgdPolBits` du chargeur, qui n'en
-/// garde aucun sans `macos_essai=on`). Chargeur absent ou sans cet export : coupé.
+/// garde que ceux que ce Mac pose : `macos_essai=on`, ou `MAC_SANS_ESSAI`). Chargeur absent ou sans cet
+/// export : coupé.
 #[allow(dead_code)] // tant qu'aucun correctif à bit n'est porté
 pub fn bit(bit: u32) -> bool {
     let mut p = BITS.load(Ordering::Relaxed);

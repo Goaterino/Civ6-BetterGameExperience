@@ -1,7 +1,8 @@
 //! GameCore retient ses messages tant que les écouteurs Lua de certains événements n'ont pas tourné,
 //! tant que les correctifs POL sont actifs en partie réseau (`attente_ecouteurs=on`, par défaut).
-//! Windows seulement. Exe 1.0.12.74, DX11 et DX12 : sites trouvés par motif (test
-//! `sites_in_installed_exes`) ; les adresses citées ici sont celles de l'exe DX11.
+//! Exe Windows 1.0.12.74, DX11 et DX12 : sites trouvés par motif (test `sites_in_installed_exes`) ;
+//! les adresses citées ici sont celles de l'exe DX11. Sur Mac : macos_attente_ecouteurs.rs, avec la
+//! même règle (attente_ecouteurs_regle.rs, les comptes et la réponse à GameCore).
 //!
 //! GameCore annonce un événement (`CityProductionChanged`…) par un message que reçoit une fonction de
 //! l'exe propre à l'événement (le « puits », `141950` pour la production). Le puits recopie le message,
@@ -48,14 +49,14 @@
 //!
 //! Correctif POL à bit (`POL_BIT_ATTENTE_ECOUTEURS`, version.rs) : il change le moment où des scripts
 //! de gameplay agissent sur la partie, donc seulement quand `salon::pol_bit` le dit en partie réseau
-//! (ni solo, ni hotseat, ni PlayByCloud ; tous les humains ont ce correctif, que les proxys pour Mac
-//! n'ont pas). Une
-//! machine où il ne se pose pas (exe inconnu, appel non redirigé, `attente_ecouteurs=off`) laisserait
-//! ces écouteurs au moment d'origine pendant que les autres attendent : elle n'annonce pas les
+//! (ni solo, ni hotseat, ni PlayByCloud ; tous les humains ont ce correctif). Une machine où il ne
+//! se pose pas (exe inconnu, appel non redirigé, `attente_ecouteurs=off`) laisserait ces écouteurs
+//! au moment d'origine pendant que les autres attendent : elle n'annonce pas les
 //! correctifs POL (`salon::retirer_pol` ; côté GameCore, `messages_retenus` retire `ST_POL`). Pas de
 //! réglage joueur : seuls les builds de diagnostic (feature `diag`) lisent `attente_ecouteurs=on|off`
 //! dans `rollover_proxy.cfg`. Journal : `event wait: ...`.
 
+use crate::attente_ecouteurs_regle::{Attente, Bilan, Issue, Note, DELAI_MS, N};
 use crate::pe::Image;
 use crate::{exe, log, motifs, win};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
@@ -63,10 +64,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 /// Les événements suivis, par leur nom dans l'exe (la clé du puits en dérive).
-pub const EVENEMENTS: [&str; 3] = ["CITY_PRODUCTION_CHANGED", "IMPROVEMENT_ADDED_TO_MAP", "PLAYER_TURN_DEACTIVATED"];
-const N: usize = EVENEMENTS.len();
-/// Au-delà sans distribution, l'application ne vide plus la file : la partie repart.
-const DELAI_MS: u64 = 2000;
+pub const EVENEMENTS: [&str; N] = ["CITY_PRODUCTION_CHANGED", "IMPROVEMENT_ADDED_TO_MAP", "PLAYER_TURN_DEACTIVATED"];
 /// Le type des messages d'événement de GameCore, vérifié par chaque puits.
 const MESSAGE: [u8; 6] = [0x81, 0x3a, 0x3d, 0xc3, 0x47, 0x64];
 const KERNEL32: &str = "KERNEL32.dll";
@@ -95,114 +93,13 @@ pub fn enabled(cfg: &str) -> bool {
     cfg.lines().filter_map(|l| l.trim().strip_prefix("attente_ecouteurs=")).last().map_or(true, |v| v.trim() != "off")
 }
 
-/// Les comptes des événements : rangés dans la file par le fil de la partie, distribués par celui
-/// de l'application.
-struct Comptes {
-    ranges: [u64; N],
-    distribues: [u64; N],
-    /// Pas de retenue : aucune distribution vue, ou délai dépassé depuis la dernière.
-    pause: bool,
-    /// Début de la retenue en cours, et dernière distribution pendant celle-ci.
-    debut: Option<Instant>,
-    progres: Option<Instant>,
-}
-
-impl Comptes {
-    /// Au lancement et au début de chaque chargement : rien de rangé, aucune distribution vue.
-    const NEUFS: Comptes = Comptes { ranges: [0; N], distribues: [0; N], pause: true, debut: None, progres: None };
-}
-
-/// La réponse à GameCore avant un message.
-#[derive(Debug, PartialEq)]
-enum Issue {
-    /// Rien n'attend.
-    Libre,
-    /// Des événements attendent leurs écouteurs : le message attend.
-    Retenue,
-    /// Les derniers événements sont distribués : fin d'une retenue de cette durée.
-    Fin(Duration),
-    /// Délai dépassé : les messages repartent, plus de retenue jusqu'à la prochaine distribution.
-    Delai,
-}
-
-struct Attente {
-    comptes: Mutex<Comptes>,
-    delai: Duration,
-}
-
-impl Attente {
-    const fn new(delai: Duration) -> Self {
-        Attente { comptes: Mutex::new(Comptes::NEUFS), delai }
-    }
-
-    fn comptes(&self) -> std::sync::MutexGuard<'_, Comptes> {
-        self.comptes.lock().unwrap_or_else(|p| p.into_inner())
-    }
-
-    /// Début d'un chargement : ce qu'une partie précédente a laissé en file n'est plus attendu,
-    /// et rien n'est retenu avant la première distribution de celle-ci.
-    fn remettre(&self) {
-        *self.comptes() = Comptes::NEUFS;
-    }
-
-    /// Fil de la partie : l'événement `e` est rangé.
-    fn range(&self, e: usize) {
-        self.comptes().ranges[e] += 1;
-    }
-
-    /// Fil de l'application : l'événement `e` est distribué (ses écouteurs ont tourné).
-    fn distribue(&self, e: usize, maintenant: Instant) {
-        let mut c = self.comptes();
-        // Un appel direct du relais ne vient pas de la file : le compte ne dépasse pas ce qui a été rangé.
-        if c.distribues[e] < c.ranges[e] {
-            c.distribues[e] += 1;
-        }
-        c.pause = false;
-        if c.debut.is_some() {
-            c.progres = Some(maintenant);
-        }
-    }
-
-    /// GameCore, avant chaque message : faut-il le retenir ? `actif` : correctifs POL en partie réseau.
-    fn retenir(&self, actif: bool, maintenant: Instant) -> Issue {
-        let mut c = self.comptes();
-        if !actif {
-            // Rien de ce qui a été rangé jusqu'ici ne sera attendu.
-            c.distribues = c.ranges;
-        }
-        let attend = !c.pause && (0..N).any(|e| c.ranges[e] > c.distribues[e]);
-        if !attend {
-            c.progres = None;
-            return c.debut.take().map_or(Issue::Libre, |d| Issue::Fin(maintenant.saturating_duration_since(d)));
-        }
-        let debut = *c.debut.get_or_insert(maintenant);
-        let progres = *c.progres.get_or_insert(debut);
-        if maintenant.saturating_duration_since(progres) >= self.delai {
-            c.distribues = c.ranges;
-            c.pause = true;
-            c.debut = None;
-            c.progres = None;
-            return Issue::Delai;
-        }
-        Issue::Retenue
-    }
-}
-
 static ATTENTE: Attente = Attente::new(Duration::from_millis(DELAI_MS));
 static INSTALLE: AtomicBool = AtomicBool::new(false);
 /// Cibles d'origine des appels redirigés.
 static SORTIES: [AtomicUsize; N] = [const { AtomicUsize::new(0) }; N];
 static DISTRIBUTIONS: [AtomicUsize; N] = [const { AtomicUsize::new(0) }; N];
 
-/// Bilan des retenues, journalisé de temps en temps.
-struct Bilan {
-    retenues: u64,
-    total: Duration,
-    max: Duration,
-    delais: u64,
-}
-static BILAN: Mutex<Bilan> = Mutex::new(Bilan { retenues: 0, total: Duration::ZERO, max: Duration::ZERO, delais: 0 });
-const BILAN_TOUS: u64 = 200;
+static BILAN: Mutex<Bilan> = Mutex::new(Bilan::NEUF);
 static LOGS: AtomicU32 = AtomicU32::new(0);
 const MAX_LOGS: u32 = 40;
 
@@ -213,25 +110,15 @@ fn log_limited(msg: &str) {
 }
 
 fn noter(issue: &Issue) {
-    let mut b = BILAN.lock().unwrap_or_else(|p| p.into_inner());
-    match issue {
-        Issue::Libre | Issue::Retenue => {}
-        Issue::Fin(d) => {
-            b.retenues += 1;
-            b.total += *d;
-            b.max = b.max.max(*d);
-            if b.retenues == 1 || b.retenues % BILAN_TOUS == 0 {
-                let moyenne = b.total.as_secs_f64() * 1000.0 / b.retenues as f64;
-                let msg = format!("{} holds, {:.1} ms on average, {:.0} ms at most, {} timeouts", b.retenues, moyenne, b.max.as_secs_f64() * 1000.0, b.delais);
-                drop(b);
-                log_limited(&msg);
-            }
+    let note = BILAN.lock().unwrap_or_else(|p| p.into_inner()).noter(issue);
+    match note {
+        Some(Note::Bilan { retenues, moyenne_ms, max_ms, delais }) => {
+            log_limited(&format!("{retenues} holds, {moyenne_ms:.1} ms on average, {max_ms:.0} ms at most, {delais} timeouts"))
         }
-        Issue::Delai => {
-            b.delais += 1;
-            drop(b);
-            log_limited(&format!("events not run by the game after {DELAI_MS} ms, GameCore goes on without waiting until the next one"));
+        Some(Note::Delai) => {
+            log_limited(&format!("events not run by the game after {DELAI_MS} ms, GameCore goes on without waiting until the next one"))
         }
+        None => {}
     }
 }
 
@@ -567,86 +454,6 @@ mod tests {
         assert_eq!(cle("CITY_PRODUCTION_CHANGED"), 0x2842_ce14);
         assert_eq!(cle("IMPROVEMENT_ADDED_TO_MAP"), 0xe5b2_0b82);
         assert_eq!(cle("PLAYER_TURN_DEACTIVATED"), 0x6c4d_c5c4);
-    }
-
-    /// Rien n'est retenu avant la première distribution ; ensuite, les messages attendent qu'un
-    /// événement rangé soit distribué.
-    #[test]
-    fn messages_wait_for_the_listeners() {
-        let a = Attente::new(Duration::from_secs(2));
-        let t0 = Instant::now();
-        a.range(0);
-        assert_eq!(a.retenir(true, t0), Issue::Libre, "aucune distribution vue");
-        a.distribue(0, t0);
-        a.range(1);
-        assert_eq!(a.retenir(true, t0), Issue::Retenue);
-        assert_eq!(a.retenir(true, t0 + Duration::from_millis(30)), Issue::Retenue);
-        a.distribue(1, t0 + Duration::from_millis(40));
-        assert_eq!(a.retenir(true, t0 + Duration::from_millis(50)), Issue::Fin(Duration::from_millis(50)));
-        assert_eq!(a.retenir(true, t0 + Duration::from_millis(60)), Issue::Libre);
-    }
-
-    /// Correctifs inactifs : rien n'est retenu, et ce qui a été rangé entre-temps n'est pas attendu
-    /// ensuite.
-    #[test]
-    fn nothing_held_while_inactive() {
-        let a = Attente::new(Duration::from_secs(2));
-        let t0 = Instant::now();
-        a.distribue(2, t0);
-        a.range(2);
-        assert_eq!(a.retenir(false, t0), Issue::Libre);
-        assert_eq!(a.retenir(true, t0), Issue::Libre);
-    }
-
-    /// Délai sans distribution : ce qui reste en file n'est plus attendu, et plus rien jusqu'à la
-    /// prochaine distribution. Une distribution pendant la retenue repousse le délai.
-    #[test]
-    fn timeout_catches_up_and_pauses() {
-        let a = Attente::new(Duration::from_millis(100));
-        let t0 = Instant::now();
-        a.distribue(2, t0);
-        a.range(2);
-        a.range(2);
-        assert_eq!(a.retenir(true, t0), Issue::Retenue);
-        a.distribue(2, t0 + Duration::from_millis(80));
-        assert_eq!(a.retenir(true, t0 + Duration::from_millis(150)), Issue::Retenue, "progrès à 80 ms");
-        assert_eq!(a.retenir(true, t0 + Duration::from_millis(180)), Issue::Delai);
-        a.range(2);
-        assert_eq!(a.retenir(true, t0 + Duration::from_millis(190)), Issue::Libre, "en pause");
-        a.distribue(2, t0 + Duration::from_millis(200));
-        let c = a.comptes();
-        assert_eq!(c.distribues, c.ranges);
-        assert!(!c.pause);
-    }
-
-    /// Un appel direct du relais (hors file) ne compte pas d'avance pour un événement à venir.
-    #[test]
-    fn direct_calls_do_not_run_ahead() {
-        let a = Attente::new(Duration::from_secs(2));
-        let t0 = Instant::now();
-        a.distribue(0, t0);
-        a.distribue(0, t0);
-        a.range(0);
-        assert_eq!(a.retenir(true, t0), Issue::Retenue, "l'appel direct d'avant n'a pas compté");
-    }
-
-    /// Une partie quittée avec des événements en file, puis un nouveau chargement : la partie
-    /// suivante ne les attend pas, et rien n'est retenu avant sa première distribution.
-    #[test]
-    fn each_load_starts_afresh() {
-        let a = Attente::new(Duration::from_secs(2));
-        let t0 = Instant::now();
-        a.distribue(1, t0);
-        a.range(1);
-        a.range(2);
-        assert_eq!(a.retenir(true, t0), Issue::Retenue);
-        a.remettre();
-        assert_eq!(a.retenir(true, t0), Issue::Libre, "rien de la partie quittée");
-        a.range(0);
-        assert_eq!(a.retenir(true, t0), Issue::Libre, "aucune distribution vue dans cette partie");
-        a.distribue(0, t0);
-        a.range(0);
-        assert_eq!(a.retenir(true, t0), Issue::Retenue);
     }
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";

@@ -489,9 +489,11 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   - en réseau, rien d'autre ne le change jusqu'au prochain salon, sauf un verdict que l'hôte coupe
     en partie (voir plus bas) : `chargement.lua` le met à 0 au rechargement de tout le monde qui suit.
 - **Les bits des correctifs POL.** Les correctifs POL que tous les portages n'ont pas ont un bit
-  chacun (`POL_BIT_*` et `POL_BITS`, proxy/src/version.rs ; le Mac n'en a aucun pour l'instant).
+  chacun (`POL_BIT_*` et `POL_BITS`, proxy/src/version.rs ; le Mac a ceux de ses portages, posés
+  seulement avec `macos_essai=on` ou une fois dans `MAC_SANS_ESSAI`).
   Chaque machine écrit `BGD_POL_BITS = "<ses bits>#<son jeton personnel>"` ; une machine sans la
-  native `Civ6Proxy_PolBits` (un Mac) n'en écrit pas et efface celle d'une session précédente.
+  native `Civ6Proxy_PolBits` (un Mac qui ne pose aucun bit) n'en écrit pas et efface celle d'une
+  session précédente.
   L'hôte tient `BGD_VERDICT_POL_BITS = "<bits>@<son jeton>"` : ses bits que chaque humain connecté
   annonce aussi, avec une annonce valide de ce salon. Export `BgdPolBits` : les bits de ce verdict
   que ce portage a, aucun sans les correctifs POL, tenus aux mêmes moments que `BgdPolActifs`
@@ -1062,7 +1064,7 @@ diagnostic) :
 - [maths_communes](src/maths_communes.rs), sans réglage, pas POL : l'UCRT calcule `exp`, `pow`… par
   la voie sans FMA3 dans toutes les parties, quel que soit le verdict du salon (ces écarts existent
   déjà entre PC et entre PC et Mac dans le jeu d'origine).
-- [ecouteurs_lua](src/ecouteurs_lua.rs), POL à bit (pas de Mac dans la partie), en partie réseau : les listes d'écouteurs d'un événement
+- [ecouteurs_lua](src/ecouteurs_lua.rs), POL à bit, en partie réseau : les listes d'écouteurs d'un événement
   `LuaEvents` (`LuaEvents.X`, et ceux faits par `LuaEvent()`) sont appelées dans l'ordre où elles ont
   été créées. Chaque contexte Lua a sa liste dans une table de l'événement aux valeurs faibles ; le
   jeu range une nouvelle liste à `#t + 1`, qui peut tomber dans le trou laissé par la liste d'un
@@ -1073,8 +1075,11 @@ diagnostic) :
   indices ; dans chaque liste, les écouteurs gardent l'ordre du jeu. Les `Events.X` du moteur et les
   `GameEvents` ne passent pas par là. Une table qui a une autre clé qu'un entier positif garde le
   chemin d'origine, comme tout en solo, en hotseat, en PlayByCloud et hors POL. Une machine où il ne
-  se pose pas n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `Lua listeners: ...`.
-- [attente_ecouteurs](src/attente_ecouteurs.rs), POL à bit (pas de Mac dans la partie), en partie réseau : les écouteurs Lua de
+  se pose pas n'annonce pas les correctifs POL (`salon::retirer_pol`). Mac (arm64) :
+  [macos_ecouteurs_lua](src/macos_ecouteurs_lua.rs), même règle
+  ([ecouteurs_lua_regle](src/ecouteurs_lua_regle.rs)), pas encore essayé avec un PC : posé seulement
+  avec `macos_essai=on`. Journal : `Lua listeners: ...`.
+- [attente_ecouteurs](src/attente_ecouteurs.rs), POL à bit, en partie réseau : les écouteurs Lua de
   `CityProductionChanged`, `ImprovementAddedToMap` et `PlayerTurnDeactivated` tournent juste après le
   message de GameCore qui a lancé leur événement. Le jeu range ces événements dans une file que le
   fil de l'application ne vide que si aucune tâche de GameCore n'est en cours ; selon la vitesse de
@@ -1093,8 +1098,11 @@ diagnostic) :
   retard n'est pas résorbé ; un appel direct du relais d'un événement peut aussi finir une retenue en
   cours. Les comptes repartent de zéro au début de chaque chargement (export
   `BgdEvenementsNouvellePartie`, appelé par le proxy de GameCore à chaque `DllCreateGameContext`),
-  et rien n'est retenu avant la première distribution vue. Une machine où il ne se pose pas n'annonce pas les correctifs POL
-  (`salon::retirer_pol`). Windows seulement. Journal : `event wait: ...`.
+  et rien n'est retenu avant la première distribution vue. Une machine où il ne se pose pas
+  n'annonce pas les correctifs POL (`salon::retirer_pol`). Mac (arm64) :
+  [macos_attente_ecouteurs](src/macos_attente_ecouteurs.rs), avec `messages_retenus_mac` du proxy de
+  GameCore, même règle ([attente_ecouteurs_regle](src/attente_ecouteurs_regle.rs)), pas encore essayé
+  avec un PC : posé seulement avec `macos_essai=on`. Journal : `event wait: ...`.
 - [relecture_sur_place](src/relecture_sur_place.rs), client seulement, avec un réglage
   (`relecture_fidele`, options avancées, section Performances, comme `relecture` dans le proxy de GameCore ; pas POL) :
   quand l'hôte renvoie en données de création une archive que le client a déjà, le client ne relit

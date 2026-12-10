@@ -82,6 +82,10 @@ mod logos;
 mod ecouteurs_lua_regle;
 #[path = "macos_ecouteurs_lua.rs"]
 mod ecouteurs_lua;
+#[path = "attente_ecouteurs_regle.rs"]
+mod attente_ecouteurs_regle;
+#[path = "macos_attente_ecouteurs.rs"]
+mod attente_ecouteurs;
 
 use journal::log;
 
@@ -245,13 +249,16 @@ unsafe fn installer() {
     }
 }
 
-/// Les correctifs à bit de l'exe portés sur le Mac (`POL_BITS`, version.rs), posés seulement avec
-/// `macos_essai=on`, comme ceux de GameCore (`poser_essais` du proxy) : pas encore essayés. Un échec
-/// refuse le bit (`pol::refuser`), que ce Mac n'annonce alors pas.
+/// Les correctifs à bit de l'exe portés sur le Mac (`POL_BITS`, version.rs), posés comme ceux de
+/// GameCore (`poser_essais` du proxy) : tous avec `macos_essai=on`, sinon ceux qu'un essai avec un PC
+/// a confirmés (`MAC_SANS_ESSAI`, `bits_mac_poses`). Un échec refuse le bit (`pol::refuser`), que ce
+/// Mac n'annonce alors pas.
 unsafe fn poser_essais(slide: isize) {
     // Une ligne par correctif, séparées : les branches des portages se fusionnent sans conflit.
-    let essais: [(&str, u32, unsafe fn(isize) -> Result<String, String>); 1] = [
+    let essais: [(&str, u32, unsafe fn(isize) -> Result<String, String>); 2] = [
         ("ordre des écouteurs Lua", version::POL_BIT_ECOUTEURS_LUA, ecouteurs_lua::installer),
+
+        ("attente des écouteurs", version::POL_BIT_ATTENTE_ECOUTEURS, attente_ecouteurs::installer),
     ];
     let portes = essais.iter().fold(0, |b, e| b | e.1) & version::POL_BITS;
     if portes == 0 {
@@ -261,18 +268,24 @@ unsafe fn poser_essais(slide: isize) {
     if salon_texte::actif_off(&cfg) {
         return;
     }
-    if !pol::essai(&cfg) {
+    let poses = version::bits_mac_poses(pol::essai(&cfg)) & portes;
+    if poses == 0 {
         log(&format!("correctifs à bit de l'exe : macos_essai=off, aucun posé (portés : {portes})"));
         return;
     }
+    if poses != portes {
+        log(&format!("correctifs à bit de l'exe : macos_essai=off, seuls ceux de MAC_SANS_ESSAI posés ({poses} sur {portes})"));
+    }
     for (nom, bit, installer) in essais {
-        if version::POL_BITS & bit == 0 {
+        if poses & bit == 0 {
             continue;
         }
+        // Un correctif confirmé (`MAC_SANS_ESSAI`) ne se dit plus à l'essai.
+        let nom = if version::MAC_SANS_ESSAI & bit != 0 { nom.to_string() } else { format!("{nom} (macos_essai)") };
         match installer(slide) {
-            Ok(m) => log(&format!("{nom} (macos_essai) : {m}")),
+            Ok(m) => log(&format!("{nom} : {m}")),
             Err(e) => {
-                log(&format!("{nom} (macos_essai) : {e}, bit {bit} refusé"));
+                log(&format!("{nom} : {e}, bit {bit} refusé"));
                 pol::refuser(bit);
             }
         }
