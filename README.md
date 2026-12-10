@@ -91,9 +91,8 @@ For a menu (status, reinstall, pre-release channel), run
 
 ### macOS (preview)
 
-The macOS version is still being tested. As long as some fixes are missing on Mac, it announces a
-different version in the lobby: in a game with Windows players, the **[all players]** fixes are off
-for everyone.
+The macOS version is still being tested. Every **[all players]** fix is ported, so Mac and Windows
+players can play together with them on. Most interface additions are Windows only for now.
 
 1. Close Civilization VI.
 2. Download `BetterGameExperience_V<version>_macOS.zip` from the [latest release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest)
