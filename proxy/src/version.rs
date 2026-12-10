@@ -30,12 +30,31 @@ pub const POL_BIT_ANALYSE_VILLES: u32 = 1 << 4; // proxy/src/analyse_villes.rs
 
 /// Les bits de ce portage. Windows a tous ces correctifs. Le Mac a ceux de ses portages (`*_mac.rs`),
 /// pas encore essayés avec un PC : il ne les pose et ne les annonce qu'avec `macos_essai=on` dans le
-/// fichier de réglages (startup_proxy/src/macos_pol.rs, analyses/macos/TESTS.md), aucun sinon.
+/// fichier de réglages (startup_proxy/src/macos_pol.rs, analyses/macos/TESTS.md), aucun sinon, sauf
+/// ceux de `MAC_SANS_ESSAI`.
 #[cfg(not(target_os = "macos"))]
 pub const POL_BITS: u32 =
     POL_BIT_PLACES_LIBRES | POL_BIT_NUMEROS_SERIE | POL_BIT_ECOUTEURS_LUA | POL_BIT_ATTENTE_ECOUTEURS | POL_BIT_ANALYSE_VILLES;
 #[cfg(target_os = "macos")]
 pub const POL_BITS: u32 = MAC_PLACES_LIBRES | MAC_NUMEROS_SERIE | MAC_ECOUTEURS_LUA | MAC_ATTENTE_ECOUTEURS | MAC_ANALYSE_VILLES;
+
+/// L'interrupteur des portages Mac : les bits des correctifs confirmés avec un PC, que le Mac pose et
+/// annonce sans `macos_essai=on`. Aucun pour l'instant. Un correctif vérifié (analyses/macos/TESTS.md,
+/// section 4 bis) y met son bit (`POL_BIT_…`) ; `POL_BITS` y met tous les portages, et
+/// `macos_essai` ne sert plus.
+#[cfg(target_os = "macos")]
+pub const MAC_SANS_ESSAI: u32 = 0;
+
+/// Les bits des portages que ce Mac pose et annonce : tous avec `macos_essai=on`, sinon ceux de
+/// `MAC_SANS_ESSAI`. Lu par les deux dylibs (proxy/src/macos.rs, startup_proxy/src/macos_pol.rs).
+#[cfg(target_os = "macos")]
+pub const fn bits_mac_poses(essai: bool) -> u32 {
+    if essai {
+        POL_BITS
+    } else {
+        POL_BITS & MAC_SANS_ESSAI
+    }
+}
 
 // Un portage Mac met le bit de son correctif sur sa ligne, pour l'architecture qu'il couvre (une
 // ligne chacun : les branches des portages se fusionnent sans conflit).
