@@ -1,6 +1,7 @@
 //! Places libres des conteneurs à places de GameCore (unités, formations, villes, quartiers, IA de
-//! ville, opérations, arbres de comportement…). Correctif POL : il change la simulation, il n'est
-//! appliqué que si tous les joueurs ont le proxy (voir `pol`), et seulement en réseau.
+//! ville, opérations, arbres de comportement…). Correctif POL à bit (`POL_BIT_PLACES_LIBRES`,
+//! version.rs) : il change la simulation, il n'est appliqué que si tous les joueurs ont le proxy et ce
+//! correctif, que le proxy de GameCore pour Mac n'a pas (`pol::bit`), et seulement en réseau.
 //!
 //! Un conteneur range ses objets dans des morceaux de huit places {objet, suivante, précédente}
 //! (`0x18` octets) et tient la liste de ses places libres : tête `+0x2c`, queue `+0x30`, nombre
@@ -121,7 +122,7 @@ unsafe fn rendre_trie(conteneur: usize, numero: u32) -> bool {
 /// À la place des 21 octets : la place `p`, de numéro `numero`, redevient libre.
 unsafe extern "system" fn rendre(conteneur: usize, p: usize, numero: u32) {
     let tete = rd::<u32>(conteneur + POOL_HEAD);
-    if pol::actifs() && pol::partie_reseau() {
+    if pol::bit(crate::version::POL_BIT_PLACES_LIBRES) && pol::partie_reseau() {
         if rendre_trie(conteneur, numero) {
             if tete != FIN_LISTE && numero > tete {
                 let n = RANGEES.fetch_add(1, Ordering::Relaxed) + 1;
