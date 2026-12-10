@@ -1,7 +1,8 @@
 //! Numéros des objets des conteneurs à places de GameCore (unités, formations, villes, quartiers, IA
 //! de ville, opérations, arbres de comportement…). Correctif POL à bit (`POL_BIT_NUMEROS_SERIE`,
 //! version.rs) : il change la simulation, il n'est appliqué que si tous les joueurs ont le proxy et ce
-//! correctif, que le proxy de GameCore pour Mac n'a pas (`pol::bit`), et seulement en réseau.
+//! correctif (`pol::bit` ; le Mac ne l'a qu'en arm64, et seulement avec `macos_essai=on`,
+//! numeros_serie_mac.rs), et seulement en réseau. Règle commune avec le Mac : numeros_serie_regle.rs.
 //!
 //! Le numéro d'un objet est sa place, avec au-dessus un numéro de série : un compteur du conteneur
 //! (`+0x28`), qui avance de `0x10000` à chaque objet pris, quelle que soit la place (`180563070` pour
@@ -13,18 +14,18 @@
 //! synchronisation, seulement dans la sauvegarde.
 //!
 //! Avec les correctifs POL, en réseau, la série d'un nouvel objet est au moins une base tirée du tour
-//! de jeu, [`PAR_TOUR`] séries par tour : la série suivante, ou la base du tour si elle est plus
+//! de jeu, `PAR_TOUR` séries par tour : la série suivante, ou la base du tour si elle est plus
 //! grande. Deux machines dont les compteurs ont divergé retrouvent la même série au premier objet
 //! d'un tour dont la base dépasse les deux compteurs : le tour suivant, si aucune n'a pris plus de
-//! [`PAR_TOUR`] objets dans ce conteneur en un tour, sinon quelques tours plus tard. Les numéros
+//! `PAR_TOUR` objets dans ce conteneur en un tour, sinon quelques tours plus tard. Les numéros
 //! restent croissants dans le temps, comme dans le jeu d'origine. La base s'arrête au tour
-//! [`DERNIER_TOUR`], sous `0x4000` : un numéro garde son bit de signe à zéro bien au-delà, comme dans
+//! `DERNIER_TOUR`, sous `0x4000` : un numéro garde son bit de signe à zéro bien au-delà, comme dans
 //! le jeu d'origine. Après ce tour, la série suit le compteur. Sans les correctifs POL, rien ne change.
 //!
 //! Les quinze prises de place (une par type de conteneur) finissent par les mêmes octets (conteneur
 //! `rbx`, place `edi`), relevés sur 1.0.12.72 et 1.0.12.74 et cherchés dans `.text`. Les dix premiers
 //! (`add [rbx+28h],10000h ; mov eax,[rbx+28h]`) deviennent l'appel d'un relais qui passe `rbx` à
-//! [`numero`] et rend le compteur dans `eax`, puis un `nop` ; le `or eax,edi` qui suit reste. Vient
+//! `numero` et rend le compteur dans `eax`, puis un `nop` ; le `or eax,edi` qui suit reste. Vient
 //! ensuite l'épilogue (`add rsp`, `pop`, `ret`) : ni `rcx`, ni `rdx`, ni `r8` à `r11` ne servent
 //! après, ni les drapeaux de l'`add` (le `or` refait les siens).
 //!
@@ -38,9 +39,10 @@
 //! Au lancement d'une partie sauvegardée, ses objets passent par ces prises, au tour chargé, sur toutes
 //! les machines à la fois. Un rechargement ou un retour dans la partie les lit sans elles.
 
+use crate::numeros_serie_regle::{self as regle, PAR_TOUR};
 use crate::{log, pe, pol, win};
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 /// `add dword [rbx+28h],10000h ; mov eax,[rbx+28h] ; or eax,edi`.
@@ -50,38 +52,14 @@ const REMPLACES: usize = 10;
 /// Une par type de conteneur.
 const SITES: usize = 15;
 
-const POOL_SERIE: usize = 0x28;
-/// Séries réservées à chaque tour.
-pub const PAR_TOUR: u32 = 16;
-/// Dernier tour qui a une base : la plus haute reste sous `0x4000`.
-pub const DERNIER_TOUR: i32 = (0x4000 / PAR_TOUR) as i32 - 1;
-
 /// Sites remplacés, pour remettre leurs octets d'origine au déchargement.
 static POSES: Mutex<Vec<usize>> = Mutex::new(Vec::new());
 /// Lecture du tour : globale du jeu, place du tour dans le jeu.
 static JEU: AtomicUsize = AtomicUsize::new(0);
 static CHAMP: AtomicUsize = AtomicUsize::new(0);
-/// Séries relevées à la base du tour depuis le début de la partie.
-static RELEVEES: AtomicU32 = AtomicU32::new(0);
-const MAX_LOGS: u32 = 5;
 
 unsafe fn rd<T: Copy>(at: usize) -> T {
     std::ptr::read_unaligned(at as *const T)
-}
-
-unsafe fn wr<T: Copy>(at: usize, v: T) {
-    std::ptr::write_unaligned(at as *mut T, v)
-}
-
-/// Le compteur après une prise de place : une série de plus, et avec la règle (`tour` donné) au moins
-/// la base de ce tour.
-pub fn suivant(ancien: u32, tour: Option<i32>) -> u32 {
-    let serie = ((ancien >> 16) + 1) & 0xffff;
-    let serie = match tour {
-        Some(t) if (0..=DERNIER_TOUR).contains(&t) => serie.max(t as u32 * PAR_TOUR),
-        _ => serie,
-    };
-    (serie << 16) | (ancien & 0xffff)
 }
 
 /// Le tour du jeu ; rien tant que le jeu n'existe pas.
@@ -97,24 +75,11 @@ unsafe fn tour() -> Option<i32> {
     Some(rd::<i32>(jeu + CHAMP.load(Ordering::Relaxed)))
 }
 
-/// À la place de l'`add` et du `mov` : le compteur du conteneur après cette prise, rendu dans `eax`.
+/// À la place de l'`add` et du `mov` : le compteur du conteneur après cette prise, rendu dans `eax`
+/// (numeros_serie_regle.rs).
 unsafe extern "system" fn numero(conteneur: usize) -> u32 {
-    let ancien = rd::<u32>(conteneur + POOL_SERIE);
     let t = if pol::bit(crate::version::POL_BIT_NUMEROS_SERIE) && pol::partie_reseau() { tour() } else { None };
-    let nouveau = suivant(ancien, t);
-    if nouveau != suivant(ancien, None) {
-        let n = RELEVEES.fetch_add(1, Ordering::Relaxed) + 1;
-        if n <= MAX_LOGS {
-            log(&format!(
-                "numéros : série {:#x} relevée à {:#x}, base du tour {} ({n})",
-                ((ancien >> 16) + 1) & 0xffff,
-                nouveau >> 16,
-                t.unwrap_or(-1)
-            ));
-        }
-    }
-    wr::<u32>(conteneur + POOL_SERIE, nouveau);
-    nouveau
+    regle::numero(conteneur, t, log)
 }
 
 /// Relais : aligne la pile, passe `rbx` à `numero` et revient au site, le compteur dans `eax`.
@@ -239,50 +204,12 @@ pub unsafe fn on_proxy_unload() {
 
 /// Nouvelle partie : les journaux recommencent.
 pub fn reset() {
-    RELEVEES.store(0, Ordering::Relaxed);
+    regle::reset();
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Sans la règle : une série de plus, comme le jeu. Avec : au moins la base du tour.
-    #[test]
-    fn next_serial() {
-        assert_eq!(suivant(0x0007_0000, None), 0x0008_0000);
-        assert_eq!(suivant(0xFFFF_0000, None), 0);
-        assert_eq!(suivant(0x0007_0000, Some(10)), 160 << 16);
-        assert_eq!(suivant((200 << 16) | 5, Some(10)), (201 << 16) | 5);
-        // Au-delà du dernier tour, ou sans tour lisible : comme le jeu.
-        assert_eq!(suivant(0x0007_0000, Some(DERNIER_TOUR + 1)), 0x0008_0000);
-        assert_eq!(suivant(0x0007_0000, Some(-1)), 0x0008_0000);
-        assert_eq!(suivant(0, Some(DERNIER_TOUR)), (DERNIER_TOUR as u32 * PAR_TOUR) << 16);
-        assert!(suivant(0, Some(DERNIER_TOUR)) < 0x4000_0000);
-    }
-
-    /// Le cas du rechargement : au tour 147, le client prend deux objets de plus que l'hôte dans un
-    /// conteneur (détruits ensuite par la réparation). Au premier objet du tour 148, les deux prennent
-    /// la même série, et la gardent ensemble.
-    #[test]
-    fn counters_meet_again_at_the_next_turn() {
-        let (mut hote, mut client) = (0u32, 0u32);
-        for _ in 0..3 {
-            hote = suivant(hote, Some(147));
-            client = suivant(client, Some(147));
-        }
-        client = suivant(suivant(client, Some(147)), Some(147));
-        assert_ne!(hote, client);
-        hote = suivant(hote, Some(148));
-        client = suivant(client, Some(148));
-        assert_eq!(hote, client);
-        for _ in 0..5 {
-            hote = suivant(hote, Some(148));
-            client = suivant(client, Some(148));
-        }
-        assert_eq!(hote, client);
-        // Croissants dans le temps.
-        assert!(suivant(hote, Some(149)) > hote);
-    }
 
     /// Le relais appelle `numero` par `[rip+6]` (l'adresse suit le `ret`) ; le site garde le `or`.
     #[test]
