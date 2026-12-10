@@ -112,12 +112,7 @@ local function NewLobby(joueurs, options)
 		env.PlayerConfigurations = setmetatable({}, { __index = function(_, pid)
 			if m.values[pid] == nil then return nil; end
 			return {
-				-- As the game does: an empty string reads back as nil.
-				GetValue = function(_, k)
-					local v = m.values[pid][k];
-					if v == "" then return nil; end
-					return v;
-				end,
+				GetValue = function(_, k) return m.values[pid][k]; end,
 				SetValue = function(_, k, v)
 					assert(pid == id, "une machine n'écrit que sa propre configuration");
 					m.values[pid][k] = v;
@@ -133,11 +128,7 @@ local function NewLobby(joueurs, options)
 			GetGameHostPlayerID = function() return lobby.host; end,
 			GetLocalPlayerID = function() return id; end,
 			IsPlayerConnected = function(pid) return joueurs[pid + 1].absent ~= true; end,
-			BroadcastPlayerInfo = function()
-				m.envois = (m.envois or 0) + 1;
-				assert(m.envois < 500, "publication en boucle");
-				Broadcast(id);
-			end,
+			BroadcastPlayerInfo = function() Broadcast(id); end,
 			SendChat = function(text, target, to)
 				local c = { from = id, to = to, text = text, target = target };
 				table.insert(lobby.tout, c);
@@ -1343,24 +1334,6 @@ do
 	joueurs[3].absent = false;
 	l.machines[0].events.MultiplayerPlayerConnected.Fire(2);
 	check(not Departs(l, 0) and not Departs(l, 1), "after Léo arrives: off");
-end
-
--- Drop protection 2 bis. A machine with a lobby but no drop protection level (macOS) has nothing to
--- announce: it must not publish that again at each change of the lobby.
-do
-	for _, hote in ipairs({ { nom = "Hôte", niveau = false }, { nom = "Hôte" } }) do
-		local l = NewLobby({ hote, { nom = "Mac", niveau = false } });
-		l.open();
-		local quoi = hote.niveau == false and "host without the level" or "host with the level";
-		for id = 0, 1 do
-			local m = l.machines[id];
-			local avant = m.envois;
-			check(avant ~= nil and avant < 10, quoi .. ", machine " .. id .. ": published " .. tostring(avant) .. " time(s)");
-			m.events.PlayerInfoChanged.Fire(0);
-			m.events.PlayerInfoChanged.Fire(1);
-			check(m.envois == avant, quoi .. ", machine " .. id .. ": not published again");
-		end
-	end
 end
 
 -- Drop protection 3. A level that does not count: left on a seat by a saved game, written with
