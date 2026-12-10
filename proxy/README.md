@@ -756,7 +756,9 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   (correctifs POL, et ce correctif chez tous les humains : voir « Correctifs POL à bit »), et
   `BgdPartieReseau`. Sans eux, les relais appellent les mêmes fonctions que le jeu, dans le même
   ordre, le saut de la fiche fait les deux mêmes écritures, et les relevés sont effacés à chaque début
-  de tour. Le portage macOS ne l'a pas : avec un Mac dans la partie, il est coupé pour tous.
+  de tour. Mac (arm64) : [analyse_villes_mac](src/analyse_villes_mac.rs), même règle, pas encore
+  essayé avec un PC : posé seulement avec `macos_essai=on`, ou une fois son bit dans
+  `MAC_SANS_ESSAI` ; sans, avec un Mac dans la partie, il est coupé pour tous.
 - **Limites connues, par lecture.** L'évaluation de l'effet des quartiers parcourt les villes que le
   joueur a quand la tâche l'évalue : une ville prise pendant que les tâches de son joueur tournent peut
   compter sur une machine et pas sur l'autre. Un client qui rejoint en cours de tour n'a pas de relevé

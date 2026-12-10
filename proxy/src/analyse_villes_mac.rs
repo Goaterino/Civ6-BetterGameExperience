@@ -1,7 +1,7 @@
 //! L'analyse des villes sous macOS : le pendant d'analyse_villes.rs (voir son en-tête pour le défaut et
 //! le correctif), avec la même règle (analyse_villes_regle.rs). Correctif POL à bit
-//! (`POL_BIT_ANALYSE_VILLES`), posé seulement avec `macos_essai=on` (`poser_essais`, macos.rs), et
-//! appliqué seulement avec son bit, en partie réseau.
+//! (`POL_BIT_ANALYSE_VILLES`), posé seulement avec `macos_essai=on`, ou une fois son bit dans
+//! `MAC_SANS_ESSAI` (`poser_essais`, macos.rs), et appliqué seulement avec son bit, en partie réseau.
 //!
 //! Retrouvé dans GameCore_XP2 arm64 (Civ6 Aspyr 1.4.6), adresses relatives à l'image, avec leurs
 //! pendants Windows 1.0.12.74 :
@@ -12,7 +12,7 @@
 //!   (`0x339f48`), puis la tâche finie en `+0x30`. La tâche est en `+0x498` de l'IA de ville : le
 //!   lancement (`0x342e08`) la passe au système des tâches avec le nom « City Analysis », et teste la
 //!   tâche commencée en `+0x1b8` ;
-//! - note des charges `0x6a3dc0` (`180481460`) : les villes du joueur (`+0x6d8`, liste en `+0xd8`), l'IA
+//! - note des charges `0x6a3dc0` (`180481450`) : les villes du joueur (`+0x6d8`, liste en `+0xd8`), l'IA
 //!   de la ville (`+0x1958`), l'aménagement visé (`+0x258`), meilleure case `0x348398` (`1803e5010`),
 //!   score de la case `0x348598` (`1803e78c0`, qui écrit le score en `[x8]`), maximum par `csel` ;
 //! - sept contrôles de réservation de l'analyse, le même code que Windows : joueur de la ville
@@ -46,8 +46,10 @@
 //! - les deux écritures de la fiche : un `b` vers un saut qui les refait, écrit `+0x51` à zéro si le
 //!   drapeau le dit, et revient après elles par `x8`, que l'instruction suivante recharge.
 //!
-//! Tout le code ajouté est dans une page à moins de 120 Mo des sites, et ne passe que par `x8` (la
-//! fiche) ou `x16` (entrées de fonction et appels, où l'ABI le laisse libre). La remise à zéro d'une
+//! Tout le code ajouté est dans une page à moins de 120 Mo du milieu des sites (chaque branche vers
+//! elle est vérifiée à portée, ±128 Mo, avant la première écriture), et ne passe que par `x8` (la
+//! fiche), `x16` (entrées de fonction et appels) et `x2` (le saut d'un contrôle, juste avant un
+//! appel), que l'ABI laisse libres à ces endroits. La remise à zéro d'une
 //! nouvelle partie passe par le détour de `DllCreateGameContext` (drop_slot_mac.rs) : sans lui, rien
 //! n'est posé. Une écriture qui échoue en laisse d'autres posées : le bit est alors refusé, et sans
 //! lui les relais font ce que fait le jeu (mêmes fonctions, mêmes arguments, même ordre).

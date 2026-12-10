@@ -179,7 +179,15 @@ pub unsafe fn installer(base: usize) -> Result<String, String> {
     ];
     let mut methode = "";
     for (f, tramp, accroche) in poses {
-        methode = patch::hook_with_trampoline_publie(base + f.adresse, f.prologue, accroche, tramp)?;
+        match patch::hook_with_trampoline_publie(base + f.adresse, f.prologue, accroche, tramp) {
+            Ok(m) => methode = m,
+            Err(e) => {
+                // Trampoline publié mais entrée non détournée : `pose` et `nouvelle_partie_suivie`
+                // ne doivent pas le compter.
+                tramp.store(0, Ordering::Release);
+                return Err(e);
+            }
+        }
     }
     Ok(format!("un joueur qui part garde un slot humain quand tous ont BGE au même niveau de protection des départs ({methode})"))
 }
