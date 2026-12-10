@@ -12,9 +12,10 @@
 //!
 //! **Version annoncée.** Les correctifs POL sont portés (analyses/macos/TESTS.md) : le Mac annonce la
 //! même version que le PC, et avec un PC de cette version le verdict est 1 et les correctifs POL
-//! s'appliquent partout, sauf ceux à bit (`POL_BIT_*`, version.rs) que le Mac n'a pas : il ne pose
-//! pas `Civ6Proxy_PolBits`, n'annonce donc aucun bit (`BGD_POL_BITS`), et l'hôte les coupe pour tous
-//! (`salon.lua`). `macos_pol=off` dans le fichier de réglages lui fait annoncer
+//! s'appliquent partout, sauf ceux à bit (`POL_BIT_*`, version.rs) : sans `macos_essai=on`, le Mac
+//! ne pose pas `Civ6Proxy_MacPolBits`, n'annonce donc aucun bit (`BGD_POL_BITS`), et l'hôte les coupe
+//! pour tous (`salon.lua`) ; avec, il annonce ceux qu'il a portés (macos_pol.rs). `macos_pol=off`
+//! dans le fichier de réglages lui fait annoncer
 //! `<version>-macos-partiel`, comme avant le portage : avec un joueur Windows, les versions
 //! diffèrent, le verdict est 0 pour tous et le BGE Check le montre ; seul dans le salon (ou avec
 //! d'autres Mac réglés de même), le verdict reste 1.
@@ -200,7 +201,8 @@ pub unsafe fn staging_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
         log("salon : natives non posées, pas d'annonce");
         return src.to_vec();
     }
-    avec_cale(src, patch_staging_lua(src), &format!("{CALE_SALON}{}", super::pol::CALE_DEPARTS))
+    super::pol::publier_bits(l, &super::pol::NATIVES_BITS);
+    avec_cale(src, patch_staging_lua(src), &format!("{CALE_SALON}{}{}", super::pol::CALE_DEPARTS, super::pol::CALE_BITS))
 }
 
 /// InGame.lua avec le relais du verdict, si les natives sont posées.
@@ -210,7 +212,12 @@ pub unsafe fn partie_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
         log("partie : natives non posées, pas de relais du verdict");
         return src.to_vec();
     }
-    avec_cale(src, patch_in_game_lua(src), &format!("{CALE_PARTIE}{}{}{}", super::pol::CALE_DEPARTS, super::absent::CALE_PARTIE, super::reload::CALE_PARTIE))
+    super::pol::publier_bits(l, &super::pol::NATIVES_BITS_PARTIE);
+    avec_cale(
+        src,
+        patch_in_game_lua(src),
+        &format!("{CALE_PARTIE}{}{}{}{}", super::pol::CALE_DEPARTS, super::pol::CALE_BITS, super::absent::CALE_PARTIE, super::reload::CALE_PARTIE),
+    )
 }
 
 #[cfg(test)]
@@ -263,7 +270,9 @@ mod tests {
         let (cale, bloc) = (t.find("Civ6Proxy_MacVersion").unwrap(), t.find("(function()").unwrap());
         assert!(t.starts_with("Initialize();") && cale < bloc, "cale entre le script et le bloc");
         // Chaque native qu'attend un bloc est posée, ou rendue par la cale, ou absente à dessein.
-        let posees: Vec<&str> = NATIVES_SALON.iter().chain(&NATIVES_PARTIE).map(|(_, n)| n.trim_end_matches('\0')).collect();
+        // Celles des bits sont posées avec macos_essai=on (macos_pol.rs).
+        let bits = super::super::pol::NATIVES_BITS.iter().chain(&super::super::pol::NATIVES_BITS_PARTIE);
+        let posees: Vec<&str> = NATIVES_SALON.iter().chain(&NATIVES_PARTIE).chain(bits).map(|(_, n)| n.trim_end_matches('\0')).collect();
         // Fonctions du chargeur Windows pas encore portées : le Lua teste leur présence avant de les
         // appeler (`ReloadAllState` après `ReloadAllReady`). La machine s'annonce `-macos-partiel`
         // tant que `reload_all` et `rejoin` manquent.
@@ -279,15 +288,13 @@ mod tests {
             // Niveau de synchro (synchro_commune.rs) : pas porté. Un Mac n'en annonce pas : la création sur
             // place et la loyauté comparée sont inactives chez lui, et pour ses clients quand il est l'hôte.
             "Civ6Proxy_FixerSynchro", "Civ6Proxy_NiveauSynchro",
-            // Bits des correctifs POL (salon.lua) : le Mac n'a aucun de ces correctifs, et ne pas poser
-            // ces natives est ce qui lui fait n'en annoncer aucun. Un portage de l'un d'eux les pose.
-            "Civ6Proxy_PolBits", "Civ6Proxy_FixerPolBits", "Civ6Proxy_PolBitsActifs",
         ];
         for bloc in [LUA_BLOCK, PARTIE_BLOCK] {
             for (i, _) in bloc.match_indices("Civ6Proxy_") {
                 let nom: String = bloc[i..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
                 let par_cale = nom == "Civ6Proxy_Version" || nom == "Civ6Proxy_PolActifs" || super::super::absent::CALE_PARTIE.contains(&format!("{nom} = function"))
                     || super::super::pol::CALE_DEPARTS.contains(&format!("{nom} = function"))
+                    || super::super::pol::CALE_BITS.contains(&format!("{nom} = function"))
                     || super::super::reload::CALE_PARTIE.contains(&format!("{nom} = function"));
                 assert!(posees.contains(&nom.as_str()) || par_cale || sans.contains(&nom.as_str()), "{nom} attendue mais ni posée ni rendue");
             }
