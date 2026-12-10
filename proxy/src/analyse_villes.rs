@@ -1,6 +1,7 @@
 //! Analyse des villes par l'IA : les notes des bâtiments ne dépendent plus de l'ordre où les fils de
-//! travail avancent. Correctif POL : il change la simulation, il n'est appliqué que si tous les joueurs
-//! ont le proxy (voir `pol`), et seulement en réseau. Adresses du GameCore 1.0.12.72 (les mêmes en
+//! travail avancent. Correctif POL à bit (`POL_BIT_ANALYSE_VILLES`, version.rs) : il change la
+//! simulation, il n'est appliqué que si tous les joueurs ont le proxy et ce correctif (`pol::bit`), et
+//! seulement en réseau. Adresses du GameCore 1.0.12.72 (les mêmes en
 //! 1.0.12.58) ; les sites sont cherchés par leurs octets.
 //!
 //! À chaque tour, pour chaque joueur, le gestionnaire des IA de ville (`AI::CityBuild`) lance une
@@ -108,8 +109,8 @@
 //! POL sont actifs (l'écriture de `+0x51` sur les autres chemins, et sa lecture par la case à une
 //! caractéristique, vérifiées) ; l'identifiant de la ville en `+0xa8`, que l'écriture d'une
 //! réservation compare à la ville d'une case. Sans tous ses sites, la machine n'annonce pas les
-//! correctifs POL. Windows seulement : le portage macOS ne l'a pas, et y annonce une version
-//! partielle (pas de correctifs POL dans une partie mixte).
+//! correctifs POL. Windows seulement : le portage macOS ne l'a pas, n'annonce donc pas son bit au
+//! salon (`BGD_POL_BITS`), et avec un Mac dans la partie il est coupé pour tous.
 
 use crate::{log, pe, pol, win};
 use std::cell::{Cell, RefCell};
@@ -495,7 +496,7 @@ unsafe fn rd<T: Copy>(at: usize) -> T {
 }
 
 fn actif() -> bool {
-    pol::actifs() && pol::partie_reseau()
+    pol::bit(crate::version::POL_BIT_ANALYSE_VILLES) && pol::partie_reseau()
 }
 
 /// Joueur (comme le lit la meilleure case) et identifiant de la ville de l'IA de ville `ia`.

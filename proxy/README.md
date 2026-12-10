@@ -697,7 +697,7 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   détour et `ST_POL` est retiré. Adresses identiques en 1.0.12.58 et 1.0.12.74.
 - **Tests.** `cargo test`, `check_hooks.py`.
 
-## Analyse des villes par l'IA : notes des bâtiments (correctif POL)
+## Analyse des villes par l'IA : notes des bâtiments (correctif POL à bit)
 
 [src/analyse_villes.rs](src/analyse_villes.rs).
 
@@ -752,10 +752,11 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   qui lance les tâches ne suffisait pas : ce passage attend les tâches hors tour des IA de recherche,
   de culture et de diplomatie, il dépend donc de la machine, et les réservations changent entre deux
   passages.
-- **Correctif POL, réseau seulement, sans réglage.** Même règle que les précédents (`BgdPolActifs`),
-  et `BgdPartieReseau`. Sans eux, les relais appellent les mêmes fonctions que le jeu, dans le même
+- **Correctif POL à bit, réseau seulement, sans réglage.** `pol::bit(POL_BIT_ANALYSE_VILLES)`
+  (correctifs POL, et ce correctif chez tous les humains : voir « Correctifs POL à bit »), et
+  `BgdPartieReseau`. Sans eux, les relais appellent les mêmes fonctions que le jeu, dans le même
   ordre, le saut de la fiche fait les deux mêmes écritures, et les relevés sont effacés à chaque début
-  de tour. Windows seulement : le portage macOS ne l'a pas, et y annonce une version partielle.
+  de tour. Le portage macOS ne l'a pas : avec un Mac dans la partie, il est coupé pour tous.
 - **Limites connues, par lecture.** L'évaluation de l'effet des quartiers parcourt les villes que le
   joueur a quand la tâche l'évalue : une ville prise pendant que les tâches de son joueur tournent peut
   compter sur une machine et pas sur l'autre. Un client qui rejoint en cours de tour n'a pas de relevé
