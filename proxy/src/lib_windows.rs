@@ -2,6 +2,7 @@
 
 mod absent_reactivation;
 mod analyse_villes;
+mod analyse_villes_regle;
 mod avancement;
 mod carte;
 mod citoyens;

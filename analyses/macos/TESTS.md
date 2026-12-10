@@ -102,6 +102,16 @@ le Mac n'en annonce aucun, comme avant leur portage. Pour les essayer, mettre `m
   et le Mac `pol : bits des correctifs POL <bits du Mac> sur <bits du Mac>` ; puis une partie
   complète sans désynchro, et la même chose avec le Mac hôte.
 
+Analyse des villes (`analyse_villes`, arm64 seulement) : au lancement, `analyse des villes
+(macos_essai) : boucle de la note des charges, 7 contrôles de réservation, quatre détours, fiche
+d'une autre ville ; …`. En réseau avec son bit, le journal du Mac doit avoir `analyse des villes :
+début de tour 1 : N villes relevées, …` au premier début de tour, puis `analyse des villes : 1 tâches
+ont lu un relevé ; …`, comme `city analysis: …` sur le PC. Le cas qui désynchronisait sous Windows :
+un bâtiment à `EFFECT_ADJUST_UNIT_BUILD_CHARGES` (les pyramides) ou à
+`EFFECT_ADJUST_VALID_FEATURES_DISTRICTS` (le canal de Panama d'un mod), dans une partie longue avec
+plusieurs villes par joueur : la colonne de ce bâtiment ne doit plus revenir à chaque tour dans les
+réparations de la synchro.
+
 Un correctif essayé ainsi peut passer dans la liste ordinaire (`poser_correctifs` de
 proxy/src/macos.rs, et `bits_mac` de startup_proxy/src/macos_pol.rs sans le réglage).
 
