@@ -14,6 +14,27 @@ pub const VERSION: &str = "0.16.0";
 /// changement de ce que font ces modules, comme `VERSION` pour les correctifs POL.
 pub const NIVEAU_DEPARTS: u32 = 1;
 
+/// Correctifs POL que tous les portages n'ont pas : un bit chacun. Chaque machine annonce dans le
+/// salon les bits de son portage (`POL_BITS`), l'hôte ne garde que ceux que tous les humains
+/// annoncent (startup_proxy/src/salon.lua), et un tel correctif ne s'applique qu'avec les correctifs
+/// POL et son bit (`pol::bit` dans le proxy de GameCore, `salon::pol_bit` dans le proxy de
+/// démarrage). Les correctifs POL exigent la même `VERSION` partout : les bits ne se comparent
+/// qu'entre portages de la même version, qui les lisent tous dans ce fichier. Un nouveau correctif de
+/// ce genre prend le bit suivant ; un portage qui en reçoit un l'ajoute à son `POL_BITS`.
+pub const POL_BIT_PLACES_LIBRES: u32 = 1 << 0; // proxy/src/places_libres.rs
+pub const POL_BIT_NUMEROS_SERIE: u32 = 1 << 1; // proxy/src/numeros_serie.rs
+pub const POL_BIT_ECOUTEURS_LUA: u32 = 1 << 2; // startup_proxy/src/ecouteurs_lua.rs
+/// startup_proxy/src/attente_ecouteurs.rs, et proxy/src/messages_retenus.rs qui suit son choix.
+pub const POL_BIT_ATTENTE_ECOUTEURS: u32 = 1 << 3;
+pub const POL_BIT_ANALYSE_VILLES: u32 = 1 << 4; // proxy/src/analyse_villes.rs
+
+/// Les bits de ce portage. Windows a tous ces correctifs ; le Mac aucun pour l'instant.
+#[cfg(not(target_os = "macos"))]
+pub const POL_BITS: u32 =
+    POL_BIT_PLACES_LIBRES | POL_BIT_NUMEROS_SERIE | POL_BIT_ECOUTEURS_LUA | POL_BIT_ATTENTE_ECOUTEURS | POL_BIT_ANALYSE_VILLES;
+#[cfg(target_os = "macos")]
+pub const POL_BITS: u32 = 0;
+
 /// Préfixe de la marque `BgdVersion=<VERSION>` gravée dans le proxy de GameCore (export `BgdVersion`,
 /// proxy/src/lib_windows.rs). Les deux DLL compilent ce fichier : le proxy de démarrage compare leur
 /// `VERSION` avant de s'annoncer dans le salon, par l'export si ce proxy est chargé, sinon en

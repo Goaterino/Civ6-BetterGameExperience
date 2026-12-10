@@ -485,6 +485,20 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   - au chargement d'une partie qui n'est pas en réseau (solo, hotseat), `chargement.lua`, ajouté à
     la fin de `LoadScreen.lua`, le met à 1 : une seule machine, rien à désynchroniser ;
   - en réseau, rien d'autre ne le change jusqu'au prochain salon.
+- **Les bits des correctifs POL.** Les correctifs POL que tous les portages n'ont pas ont un bit
+  chacun (`POL_BIT_*` et `POL_BITS`, proxy/src/version.rs ; le Mac n'en a aucun pour l'instant).
+  Chaque machine écrit `BGD_POL_BITS = "<ses bits>#<son jeton personnel>"` ; une machine sans la
+  native `Civ6Proxy_PolBits` (un Mac) n'en écrit pas et efface celle d'une session précédente.
+  L'hôte tient `BGD_VERDICT_POL_BITS = "<bits>@<son jeton>"` : ses bits que chaque humain connecté
+  annonce aussi, avec une annonce valide de ce salon. Export `BgdPolBits` : les bits de ce verdict
+  que ce portage a, aucun sans les correctifs POL, tenus aux mêmes moments que `BgdPolActifs`
+  (salon, compte à rebours, `chargement.lua`, tous en solo et en hotseat). À l'écran de chargement,
+  chaque machine reprend les bits du dernier verdict de l'hôte, plus bas ou plus haut : un joueur
+  connecté pendant le lancement peut encore les baisser chez l'hôte. Avec un Mac dans le salon, ces
+  correctifs sont coupés pour tous et les autres correctifs POL restent actifs. Une migration d'hôte
+  en partie : le nouvel hôte récrit ce verdict d'après ses propres bits chaque fois qu'il en diffère
+  (`partie.lua`) ; un Mac devenu hôte écrit 0. Un client efface les verdicts restés dans son
+  emplacement, qu'un swap avec l'hôte y aurait laissés.
 - **En cours de partie : reconnexions.** Un joueur qui rejoint ou se reconnecte repasse par le salon
   et tire un nouveau jeton, que l'hôte, en jeu, ne verrait pas. `partie.lua`, ajouté à la fin de
   `InGame.lua` (ou de son remplaçant, celui de MPH), le relaie : quand un humain connecté annonce la

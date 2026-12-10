@@ -12,7 +12,9 @@
 //!
 //! **Version annoncée.** Les correctifs POL sont portés (analyses/macos/TESTS.md) : le Mac annonce la
 //! même version que le PC, et avec un PC de cette version le verdict est 1 et les correctifs POL
-//! s'appliquent partout. `macos_pol=off` dans le fichier de réglages lui fait annoncer
+//! s'appliquent partout, sauf ceux à bit (`POL_BIT_*`, version.rs) que le Mac n'a pas : il ne pose
+//! pas `Civ6Proxy_PolBits`, n'annonce donc aucun bit (`BGD_POL_BITS`), et l'hôte les coupe pour tous
+//! (`salon.lua`). `macos_pol=off` dans le fichier de réglages lui fait annoncer
 //! `<version>-macos-partiel`, comme avant le portage : avec un joueur Windows, les versions
 //! diffèrent, le verdict est 0 pour tous et le BGE Check le montre ; seul dans le salon (ou avec
 //! d'autres Mac réglés de même), le verdict reste 1.
@@ -270,6 +272,9 @@ mod tests {
             "Civ6Proxy_RelinkState", "Civ6Proxy_RelayForgetPair", "Civ6Proxy_RelinkDropTest", "Civ6Proxy_ExeInconnu", "Civ6Proxy_RemapOublier",
             "Civ6Proxy_DoubleLoadRefused", "Civ6Proxy_GardeWipes", "Civ6Proxy_LaunchGuarded",
             "Civ6Proxy_ResyncVolume",
+            // Bits des correctifs POL (salon.lua) : le Mac n'a aucun de ces correctifs, et ne pas poser
+            // ces natives est ce qui lui fait n'en annoncer aucun. Un portage de l'un d'eux les pose.
+            "Civ6Proxy_PolBits", "Civ6Proxy_FixerPolBits", "Civ6Proxy_PolBitsActifs",
         ];
         for bloc in [LUA_BLOCK, PARTIE_BLOCK] {
             for (i, _) in bloc.match_indices("Civ6Proxy_") {

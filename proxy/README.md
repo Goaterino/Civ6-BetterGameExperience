@@ -990,6 +990,17 @@ démarrage).
   (exports `BgdMessagesGameCore` et `BgdSuiviMessages`). Le déchargement du proxy coupe le cache
   avant de remettre les deux appels.
 
+## Correctifs POL à bit
+
+Les correctifs POL que tous les portages n'ont pas ont un bit chacun (`POL_BIT_*`,
+[src/version.rs](src/version.rs)) et ne s'appliquent que si `pol::bit(POL_BIT_…)` est vrai : les
+correctifs POL actifs, et ce correctif chez tous les humains de la partie (export `BgdPolBits` du
+proxy de démarrage, d'après une annonce à part au salon, voir
+[startup_proxy/README.md](../startup_proxy/README.md)). Le Mac n'en a aucun pour l'instant : avec un
+Mac, ils sont coupés pour tous et les autres correctifs POL restent actifs. Un portage qui reçoit un
+de ces correctifs ajoute son bit à son `POL_BITS`. Proxy de démarrage absent ou sans cet export :
+coupés. Journal : `pol: POL bits <bits> of <bits du portage>` à chaque changement.
+
 ## Limites du prototype
 
 - **Versions du jeu connues seulement.** Le proxy lit la version du jeu dans l'exe (ressource de
