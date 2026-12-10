@@ -12,8 +12,8 @@
 //!
 //! **Version annoncée.** Les correctifs POL sont portés (analyses/macos/TESTS.md) : le Mac annonce la
 //! même version que le PC, et avec un PC de cette version le verdict est 1 et les correctifs POL
-//! s'appliquent partout, sauf ceux à bit (`POL_BIT_*`, version.rs) : sans `macos_essai=on`, le Mac
-//! ne pose pas `Civ6Proxy_MacPolBits`, n'annonce donc aucun bit (`BGD_POL_BITS`), et l'hôte les coupe
+//! s'appliquent partout, sauf ceux à bit (`POL_BIT_*`, version.rs) : sans `macos_essai=on` (ni bit
+//! confirmé dans `MAC_SANS_ESSAI`), le Mac ne pose pas `Civ6Proxy_MacPolBits`, n'annonce donc aucun bit (`BGD_POL_BITS`), et l'hôte les coupe
 //! pour tous (`salon.lua`) ; avec, il annonce ceux qu'il a portés (macos_pol.rs). `macos_pol=off`
 //! dans le fichier de réglages lui fait annoncer
 //! `<version>-macos-partiel`, comme avant le portage : avec un joueur Windows, les versions
@@ -270,7 +270,7 @@ mod tests {
         let (cale, bloc) = (t.find("Civ6Proxy_MacVersion").unwrap(), t.find("(function()").unwrap());
         assert!(t.starts_with("Initialize();") && cale < bloc, "cale entre le script et le bloc");
         // Chaque native qu'attend un bloc est posée, ou rendue par la cale, ou absente à dessein.
-        // Celles des bits sont posées avec macos_essai=on (macos_pol.rs).
+        // Celles des bits sont posées si le Mac pose des bits (macos_pol.rs, `publier_bits`).
         let bits = super::super::pol::NATIVES_BITS.iter().chain(&super::super::pol::NATIVES_BITS_PARTIE);
         let posees: Vec<&str> = NATIVES_SALON.iter().chain(&NATIVES_PARTIE).chain(bits).map(|(_, n)| n.trim_end_matches('\0')).collect();
         // Fonctions du chargeur Windows pas encore portées : le Lua teste leur présence avant de les

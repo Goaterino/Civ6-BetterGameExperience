@@ -250,8 +250,8 @@ unsafe fn poser_correctifs() {
     poser_essais(base);
 }
 
-/// `macos_essai=on` dans le fichier de réglages (dernière occurrence) : les correctifs à bit portés
-/// sont posés (`poser_essais`). Off par défaut.
+/// `macos_essai=on` dans le fichier de réglages (dernière occurrence) : tous les correctifs à bit
+/// portés sont posés (`poser_essais`), et pas seulement ceux de `MAC_SANS_ESSAI`. Off par défaut.
 fn essai() -> bool {
     let Some(cfg) = journal::data_dir().and_then(|d| std::fs::read_to_string(d.join("rollover_proxy.cfg")).ok()) else {
         return false;
@@ -269,17 +269,22 @@ pub extern "C" fn BgdPolBitsRefuses() -> u32 {
     REFUSES.load(Ordering::Relaxed)
 }
 
-/// Pose les correctifs à bit portés sur le Mac (`POL_BITS`, version.rs), pas encore essayés avec un
-/// PC : seulement avec `macos_essai=on`. Chacun ne s'applique qu'avec les correctifs POL et son bit
+/// Pose les correctifs à bit portés sur le Mac (`POL_BITS`, version.rs) : ceux que `bits_mac_poses`
+/// garde, tous avec `macos_essai=on`, sinon ceux qu'un essai avec un PC a confirmés
+/// (`MAC_SANS_ESSAI`). Chacun ne s'applique qu'avec les correctifs POL et son bit
 /// (`pol::bit`). Un correctif qui ne se pose pas ne retire pas `ST_POL` : son bit est refusé
 /// (`BgdPolBitsRefuses`), le Mac ne l'annonce plus, et l'hôte le coupe pour tous.
 unsafe fn poser_essais(base: usize) {
     if version::POL_BITS == 0 {
         return;
     }
-    if !essai() {
+    let poses = version::bits_mac_poses(essai());
+    if poses == 0 {
         log(&format!("correctifs à bit : macos_essai=off, aucun posé (portés : {})", version::POL_BITS));
         return;
+    }
+    if poses != version::POL_BITS {
+        log(&format!("correctifs à bit : macos_essai=off, seuls ceux de MAC_SANS_ESSAI posés ({poses} sur {})", version::POL_BITS));
     }
     // Une ligne par correctif, séparées : les branches des portages se fusionnent sans conflit.
     let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 4] = [
@@ -292,13 +297,15 @@ unsafe fn poser_essais(base: usize) {
         ("analyse des villes", version::POL_BIT_ANALYSE_VILLES, analyse_villes::installer),
     ];
     for (nom, bit, installer) in essais {
-        if version::POL_BITS & bit == 0 {
+        if poses & bit == 0 {
             continue;
         }
+        // Un correctif confirmé (`MAC_SANS_ESSAI`) ne se dit plus à l'essai.
+        let nom = if version::MAC_SANS_ESSAI & bit != 0 { nom.to_string() } else { format!("{nom} (macos_essai)") };
         match installer(base) {
-            Ok(m) => log(&format!("{nom} (macos_essai) : {m}")),
+            Ok(m) => log(&format!("{nom} : {m}")),
             Err(e) => {
-                log(&format!("{nom} (macos_essai) : {e}, bit {bit} refusé"));
+                log(&format!("{nom} : {e}, bit {bit} refusé"));
                 REFUSES.fetch_or(bit, Ordering::Relaxed);
             }
         }

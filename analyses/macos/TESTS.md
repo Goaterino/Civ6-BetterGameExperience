@@ -102,8 +102,10 @@ le Mac n'en annonce aucun, comme avant leur portage. Pour les essayer, mettre `m
   et le Mac `pol : bits des correctifs POL <bits du Mac> sur <bits du Mac>` ; puis une partie
   complète sans désynchro, et la même chose avec le Mac hôte.
 
-Un correctif essayé ainsi peut passer dans la liste ordinaire (`poser_correctifs` de
-proxy/src/macos.rs, et `bits_mac` de startup_proxy/src/macos_pol.rs sans le réglage).
+Un correctif confirmé ainsi se pose sans le réglage une fois son bit dans `MAC_SANS_ESSAI`
+(proxy/src/version.rs, une ligne) : le Mac le pose et l'annonce par défaut, et son journal ne dit
+plus `(macos_essai)`. `MAC_SANS_ESSAI = POL_BITS` fait de même pour tous les portages et retire
+l'interrupteur.
 
 Reste à confirmer, avec deux Mac puis avec un PC de la même version : partie complète avec POL actif, gros morceaux réseau, une désynchro
 provoquée (rechargement de tous, Mac client puis Mac hôte), un joueur qui part, le départ
