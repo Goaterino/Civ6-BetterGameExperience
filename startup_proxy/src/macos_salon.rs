@@ -270,6 +270,10 @@ mod tests {
             "Civ6Proxy_RelinkState", "Civ6Proxy_RelayForgetPair", "Civ6Proxy_RelinkDropTest", "Civ6Proxy_ExeInconnu", "Civ6Proxy_RemapOublier",
             "Civ6Proxy_DoubleLoadRefused", "Civ6Proxy_GardeWipes", "Civ6Proxy_LaunchGuarded",
             "Civ6Proxy_ResyncVolume",
+            // Coupure des correctifs POL quand un joueur sans BGE rejoint (coupure_pol.rs) : l'hôte lance
+            // ce rechargement de tout le monde depuis un contrôle de fin de tour que note `sync_notes`,
+            // absent sous macOS (macos_reload.rs). Hôte, le Mac prévient seulement.
+            "Civ6Proxy_CouperPol",
         ];
         for bloc in [LUA_BLOCK, PARTIE_BLOCK] {
             for (i, _) in bloc.match_indices("Civ6Proxy_") {

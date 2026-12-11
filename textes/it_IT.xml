@@ -497,6 +497,9 @@
 		<Row Tag="LOC_BGD_CHAT_ARRIVEE" Language="it_IT">
 			<Text>{1}: entrato senza BetterGameExperience (o con un'altra versione) mentre le correzioni POL sono attive. La sua partita si desincronizzerà.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_ARRIVEE_POL_COUPES" Language="it_IT">
+			<Text>{1}: entrato senza BetterGameExperience mentre le correzioni POL sono attive. Le correzioni POL vengono disattivate per tutti: tutti ricaricano la partita dell'host alla prossima fine del turno.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_NFLM_ACTIF" Language="it_IT">
 			<Text>No First/Last moves attivo.</Text>
 		</Row>

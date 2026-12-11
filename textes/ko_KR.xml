@@ -497,6 +497,9 @@
 		<Row Tag="LOC_BGD_CHAT_ARRIVEE" Language="ko_KR">
 			<Text>{1}: POL 수정이 켜져 있는데 BetterGameExperience 없이(또는 다른 버전으로) 참가했습니다. 이 플레이어의 게임은 동기화 오류가 발생합니다.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_ARRIVEE_POL_COUPES" Language="ko_KR">
+			<Text>{1}: POL 수정이 켜져 있는데 BetterGameExperience 없이 참가했습니다. 모두의 POL 수정이 꺼집니다. 다음 턴 종료 시 모두가 호스트의 게임을 다시 불러옵니다.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_NFLM_ACTIF" Language="ko_KR">
 			<Text>No First/Last moves 사용.</Text>
 		</Row>

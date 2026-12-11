@@ -269,8 +269,9 @@ piste « morceaux plus gros »
     `<version>-diag`, plus `-m<taille>` avec ce réglage (`salon::version_annoncee`) : ni la version
     publiée, ni un build réglé autrement ne comptent comme lui. La release annonce sa version
     seule, toutes ses machines envoient donc la même taille.
-  - **Retour à 1 166 octets** : correctifs POL coupés (salon), joueur non équipé, ou premier
-    paquet Steam, envoyé ou reçu, d'un pair hors de la liste. Un nouveau venu écrit avant que
+  - **Retour à 1 166 octets** : correctifs POL coupés (salon ou partie), joueur non équipé (y compris
+    un joueur revenu avec l'annonce d'avant son départ, donc sans BGE), ou premier paquet Steam,
+    envoyé ou reçu, d'un pair hors de la liste. Un nouveau venu écrit avant que
     l'hôte lui réponde. Un pair hors liste vu dans les 30 dernières secondes bloque aussi le
     passage aux gros morceaux. Le journal dit `debit steam : morceaux de … octets (raison)`.
   - **Injections à des adresses fixes, relevées sur 1.0.12.58 et 1.0.12.74** (table `EXES`, DX12 /
@@ -484,18 +485,50 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   - le salon le met à 0 à chaque ouverture, puis à sa conclusion du verdict après chaque annonce ;
   - au chargement d'une partie qui n'est pas en réseau (solo, hotseat), `chargement.lua`, ajouté à
     la fin de `LoadScreen.lua`, le met à 1 : une seule machine, rien à désynchroniser ;
-  - en réseau, rien d'autre ne le change jusqu'au prochain salon.
+  - en réseau, rien d'autre ne le change jusqu'au prochain salon, sauf un verdict que l'hôte coupe
+    en partie (voir plus bas) : `chargement.lua` le met à 0 au rechargement de tout le monde qui suit.
 - **En cours de partie : reconnexions.** Un joueur qui rejoint ou se reconnecte repasse par le salon
   et tire un nouveau jeton, que l'hôte, en jeu, ne verrait pas. `partie.lua`, ajouté à la fin de
   `InGame.lua` (ou de son remplaçant, celui de MPH), le relaie : quand un humain connecté annonce la
   version et le jeton de l'hôte, celui-ci ajoute son jeton au verdict, sans en changer l'état. Le
-  nouveau venu conclut comme les autres. Si les correctifs POL sont actifs et qu'un humain se met
-  prêt sans s'être annoncé, l'hôte écrit en rouge : `BGE - Léo : arrivée sans BetterGameExperience (ou
-  d'une autre version) alors que les correctifs POL sont actifs. Sa partie va se désynchroniser.`
+  nouveau venu conclut comme les autres.
+- **En cours de partie : un joueur sans BGE, ou d'une autre version** ([coupure_pol](src/coupure_pol.rs),
+  `partie.lua`, `chargement.lua`). Si les correctifs POL sont actifs et qu'un humain se met prêt, ou
+  demande la partie de l'hôte, sans s'être annoncé (sans le proxy, ou d'une autre version), sa
+  machine calcule sans eux et sa partie se désynchroniserait à chaque tour. Pour un humain sans BGE,
+  l'hôte coupe alors les correctifs POL pour tous, au même point de la simulation sur chaque
+  machine : il met son verdict à 0, et celui de la protection des départs (une machine sans BGE ne
+  l'a pas), les diffuse, et recharge tout le monde au prochain contrôle de fin de tour qu'il traite
+  (`reload_all`). Chaque machine de cette version lit les verdicts coupés à l'écran de chargement et
+  coupe ses correctifs POL et sa protection des départs avant que la partie soit lue : toutes
+  repartent de la même copie, sans eux, comme le nouveau venu. Ils restent coupés jusqu'au prochain
+  salon, et le rechargement de tout le monde après une désynchronisation aussi (il ne tourne
+  qu'avec les correctifs POL). L'hôte écrit en rouge : `BGE - Léo : arrivée sans BetterGameExperience
+  alors que les correctifs POL sont actifs. Les correctifs POL se coupent pour tout le monde : tout
+  le monde recharge la partie de l'hôte à la prochaine fin de tour.` Sans rechargement de tout le
+  monde possible (`reload_all` coupé, hôte sous macOS), il prévient seulement, comme avant : `BGE -
+  Léo : arrivée sans BetterGameExperience (ou d'une autre version) alors que les correctifs POL sont
+  actifs. Sa partie va se désynchroniser.` De même pour un joueur d'une autre
+  version de BGE, et tant qu'un tel joueur est connecté : le rechargement de tout le monde de la
+  0.15.0 peut oublier la vérification de la partie chargée, que l'hôte attendrait jusqu'au départ de
+  ce joueur.
+  Un joueur qui revient sans BGE, sous le même compte, garde dans son emplacement l'annonce d'avant
+  son départ. Chaque machine note donc l'annonce d'un joueur qui part, et l'hôte la garde aussi dans
+  sa configuration (`BGD_PARTIS`), qui passe les chargements. Avec BGE, le joueur en tire une
+  nouvelle en ouvrant le salon, avant d'être prêt : une annonce encore identique à celle du départ
+  quand il demande la partie de l'hôte ne compte pas. L'hôte ne voit cette demande
+  (`MultiplayerSnapshotRequested`) que pour une copie après une désynchronisation, pas pour la copie
+  d'une arrivée : ce joueur n'est donc vu qu'à sa première désynchronisation qui demande une copie.
+  Dans l'emplacement d'un joueur parti, « prêt » ne compte pas (il peut être resté de ce joueur, et
+  un joueur équipé qui prend sa place n'a peut-être pas encore annoncé) : seule cette demande compte.
+  L'annonce d'avant le départ ne vaut pas non plus les gros morceaux réseau (voir
+  `morceaux_reseau`), qu'un jeu sans BGE ne sait pas recevoir.
 - **Le journal** : `salon : bloc chargé`, `salon : pas d'annonce : <raison>`,
   `salon : versions différentes : …` (une fois par raison),
   `pol : correctifs POL actifs|désactivés (<raison>)` à chaque changement de l'état,
-  `partie : verdict relayé : …`, `salon : annonce …, verdict …`,
+  `partie : verdict relayé : …`, `partie : verdict turned off: …`, `partie : players left: …`,
+  `partie : POL left on: …`, `POL off: …` (hôte), `load: POL fixes off (host verdict off)`,
+  `load: drop protection off (host verdict off)`, `salon : annonce …, verdict …`,
   `salon : message : …`, `salon : BGE Check : demande <jeton> à <n> joueur(s)`,
   `salon : BGE Check : réponse <version> (actif|inactif)`,
   `salon : lancement : correctifs POL actifs|désactivés` (la conclusion de
