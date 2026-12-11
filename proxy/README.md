@@ -952,8 +952,9 @@ Ce qui change et ce qui reste :
 - Sans cette protection (un joueur sans BGE, ou sur une version d'un autre niveau des départs),
   l'IA reprend le joueur et MPH fait comme avant, ajout compris : un départ et un retour de part et d'autre d'un début de tour donnent
   encore trop de PM.
-- Un joueur expulsé est repris par l'IA même avec cette protection. Ses unités ne sont plus immobilisées : l'IA
-  peut les jouer dès le tour de l'expulsion (avec MPH, elle ne les jouait qu'au tour suivant).
+- Depuis le niveau 2 des départs, un joueur expulsé garde lui aussi un emplacement humain : aucune
+  IA ne le reprend, l'hôte finit ses tours comme pour un départ (`drop_slot_regle::decide`). Au
+  niveau 1, l'IA le reprenait et pouvait jouer ses unités dès le tour de l'expulsion.
 - Les ordres déjà donnés continuent : quand l'hôte finit le tour d'un absent (`absent_turn`),
   l'automatisation de fin de tour de GameCore fait avancer ses unités en déplacement sur plusieurs
   tours ou en exploration automatique, dans le message `PlayerTurnComplete`, donc chez tout le

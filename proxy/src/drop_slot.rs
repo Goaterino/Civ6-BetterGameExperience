@@ -9,17 +9,19 @@
 //! then on every machine runs its own AI for the player, without any network message, until the
 //! player is back. The machines' AIs do not decide alike, and the games differ.
 //!
-//! Here the slot stays "taken" when the player was not kicked. The rest of the handler runs as
-//! before (notification, events, game update). The game sends the message twice per departure and
-//! only acts on the first, since the slot is then a computer's: the second is skipped here the same
-//! way. A kick still hands the player to the AI. The host ends the absent player's turns (the
-//! startup proxy's `absent_turn`).
+//! Here the slot stays "taken", whether the player dropped or was kicked (a kick handed the player
+//! to the AI up to drop protection level 1; since level 2 it is kept human too). The rest of the
+//! handler runs as before (notification, events, game update). The game sends the message twice per
+//! departure and only acts on the first, since the slot is then a computer's: the second is skipped
+//! here the same way. Only the player's return clears that mark. The host ends the absent player's
+//! turns (the startup proxy's `absent_turn`), kicked players included: they are taken and not
+//! connected.
 
 use crate::patch::{self, Site};
 use crate::{log, pol};
 #[path = "drop_slot_regle.rs"]
 mod regle;
-use regle::{bit, decide, kept, Change};
+use regle::{back, bit, decide, kept, Change};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 /// `PlayerConnectionChange::Execute`: `mov r11,rsp ; push rbp ; push rdi ; lea rbp,[r11-0D8h] ;
@@ -64,7 +66,7 @@ unsafe extern "system" fn hook_handler(msg: *const u8) {
     let (connecting, kicked) = (*msg.add(MSG_CONNECTING) != 0, *msg.add(MSG_KICKED) != 0);
     let b = bit(player);
     let change = decide(pol::departs(), connecting, kicked, AWAY.load(Ordering::Relaxed) & b != 0);
-    if connecting || kicked {
+    if back(connecting) {
         AWAY.fetch_and(!b, Ordering::Relaxed);
     }
     match change {
@@ -75,7 +77,7 @@ unsafe extern "system" fn hook_handler(msg: *const u8) {
             LEAVING.store(true, Ordering::Relaxed);
             original(msg);
             LEAVING.store(false, Ordering::Relaxed);
-            log(&format!("drop: player {player} left, its slot stays human (no AI takeover)"));
+            log(&format!("drop: player {player} {}, its slot stays human (no AI takeover)", if kicked { "was kicked" } else { "left" }));
         }
     }
 }

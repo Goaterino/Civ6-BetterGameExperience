@@ -25,7 +25,8 @@
 //! jmp 0x516970`), corps `0x516970`.
 //!
 //! Comme sous Windows : le setter est détourné avant le gestionnaire ; pendant un départ gardé (et
-//! seulement là), un état « ordinateur » devient « pris ». L'hôte termine ensuite les tours du
+//! seulement là), un état « ordinateur » devient « pris ». Depuis le niveau 2 des départs, un joueur
+//! exclu est gardé de la même façon (règle commune, drop_slot_regle.rs). L'hôte termine ensuite les tours du
 //! joueur absent (startup_proxy/src/macos_absent.rs, `Civ6Proxy_EndTurnFor`).
 
 #[path = "drop_slot_regle.rs"]
@@ -33,7 +34,7 @@ mod regle;
 
 use super::journal::log;
 use super::{patch, pol};
-use regle::{bit, decide, kept, Change};
+use regle::{back, bit, decide, kept, Change};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 /// Une fonction entière (jusqu'au début de la suivante, `LC_FUNCTION_STARTS`), et la longueur de
@@ -92,7 +93,7 @@ unsafe extern "C" fn hook_gestionnaire(msg: *const u8) -> u64 {
     let (connecting, kicked) = (*msg.add(MSG_ARRIVEE) != 0, *msg.add(MSG_EXCLU) != 0);
     let b = bit(player);
     let change = decide(pol::departs(), connecting, kicked, AWAY.load(Ordering::Relaxed) & b != 0);
-    if connecting || kicked {
+    if back(connecting) {
         AWAY.fetch_and(!b, Ordering::Relaxed);
     }
     match change {
@@ -103,7 +104,7 @@ unsafe extern "C" fn hook_gestionnaire(msg: *const u8) -> u64 {
             LEAVING.store(true, Ordering::Relaxed);
             let r = original(msg);
             LEAVING.store(false, Ordering::Relaxed);
-            log(&format!("drop: player {player} left, its slot stays human (no AI takeover)"));
+            log(&format!("drop: player {player} {}, its slot stays human (no AI takeover)", if kicked { "was kicked" } else { "left" }));
             r
         }
     }
