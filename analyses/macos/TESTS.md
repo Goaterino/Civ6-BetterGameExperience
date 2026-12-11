@@ -73,7 +73,8 @@ Correctifs POL portés (2026-12-09) : les 15 du proxy de GameCore, et les deux r
 Spectator Mod (`Spectator.lua`, `Spectator_UI.lua`, macos_bsm.rs). Non portés, sans effet sur la
 simulation : les signaux d'équipe (`pings`, interface), le compteur des messages exécutés
 (`executions`, cache de l'hôte au contrôle de synchro), la reliaison des paires relayées (`relink`,
-réseau à trois joueurs ou plus).
+réseau à trois joueurs ou plus), et `conversions` (ajouté après le 2026-12-09) : un humain sur Mac
+garde le calcul des villes à convertir de son `AI::Religious`, que l'hôte répare comme avant.
 
 Depuis le 2026-12-10, le Mac annonce la version sans `-macos-partiel` par défaut (essayé avec un
 PC le 2026-12-09, alors avec `macos_pol=on`). `macos_pol=off` remet le suffixe. Au salon, le BGE

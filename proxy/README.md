@@ -928,6 +928,26 @@ répond « non ». Correctif POL, parties réseau seulement.
 - Vérifié hors jeu par `check_hooks.py` sur les GameCore .58, du 2024-06-26 et .74 ; pas encore
   essayé en partie.
 
+## Villes à convertir plus calculées pour les humains (POL)
+
+[conversions](src/conversions.rs). `AI::Religious` est l'archive de synchro la plus réparée : dans
+les rapports, 1 575 des 1 583 variables désynchronisées de cette archive sont `m_conversionInfo`
+(`+0x1c8`), la liste des villes que l'IA veut convertir. Elle est recalculée une fois par tour
+pour toute grande civilisation, humains compris, par une tâche d'analyse que
+`Player::Processor::Update` lance hors du tour du joueur, à un moment propre à chaque machine. Seule
+l'IA la lit (`Homeland.cpp`, unités religieuses).
+
+- **Le détour.** `1804ec440` (`1804eb680` en .74) : sous POL, pour un joueur humain (`1802f9820`),
+  l'octet « déjà calculé ce tour » (`+0x2b8`) est mis à 1 le temps de l'appel ; la fonction sort par
+  son propre chemin et la liste reste celle de la sauvegarde, la même partout. Un joueur joué par
+  l'IA garde le calcul.
+- **Gain attendu.** Presque plus de réparation de cette archive et un journal de réparation qui ne
+  sature plus. En temps de calcul, négligeable (estimé à moins d'1 ms par joueur et par tour).
+- **Correctif POL, sans réglage.** Non porté sous macOS (sans effet sur la partie : un humain sur
+  Mac garde le calcul et ses réparations). Un détour non posé ne retire pas `ST_POL`.
+- **Tests.** `cargo test` (signatures dans les GameCore .58 et .74 de `binaires_jeu`),
+  `check_hooks.py` sur les trois GameCore ; pas encore essayé en partie.
+
 ## Mouvements des absents laissés au jeu, Multiplayer Helper (POL)
 
 Rapports BGE-804165 et BGE-407E6F : un joueur parti pendant le chargement revient au T1 avec un
