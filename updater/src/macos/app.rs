@@ -516,6 +516,9 @@ fn launch(command: &[String]) -> i32 {
 }
 
 fn update(exe: &Path) -> Result<(), String> {
+    if auto_update_off(release::data_dir().as_deref()) {
+        return Ok(());
+    }
     let game = game::from_command(exe)
         .or_else(game::find)
         .ok_or_else(|| t(tx::CIVILIZATION_VI_NOT_FOUND).to_string())?;
@@ -531,6 +534,18 @@ fn update(exe: &Path) -> Result<(), String> {
     })?;
     release::remember_installed(Some(&m.version));
     Ok(())
+}
+
+/// Ligne `maj_auto=off` dans `rollover_proxy.cfg` (dossier de BetterGameExperience) : au lancement
+/// par Steam, les dylibs posées sont gardées telles quelles, sans mise à jour ni réparation. Pour
+/// jouer avec des dylibs construites à la main (`macos_dylibs.sh`), que la mise à jour remplaçait
+/// par celles de la release. Le proxy ignore cette clé.
+fn auto_update_off(data: Option<&Path>) -> bool {
+    let Some(cfg) = data.and_then(|d| std::fs::read_to_string(d.join("rollover_proxy.cfg")).ok()) else { return false };
+    cfg.lines().any(|l| {
+        let l = l.trim();
+        l.split_once('=').is_some_and(|(k, v)| k.trim() == "maj_auto" && v.trim().eq_ignore_ascii_case("off"))
+    })
 }
 
 /// L'exécutable à lancer pour `%command%`. Steam y met le bundle du jeu (`…/Civ6.app`, l'exécutable
@@ -586,6 +601,21 @@ mod tests_mac {
 
     fn env(command: &Command, name: &str) -> Option<String> {
         command.get_envs().find(|(k, _)| *k == name).and_then(|(_, v)| v).map(|v| v.to_string_lossy().into_owned())
+    }
+
+    #[test]
+    fn mise_a_jour_coupee() {
+        let dir = std::env::temp_dir().join(format!("bge_maj_auto_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(!auto_update_off(None));
+        assert!(!auto_update_off(Some(&dir)), "sans fichier");
+        std::fs::write(dir.join("rollover_proxy.cfg"), "diag_settle=on\n").unwrap();
+        assert!(!auto_update_off(Some(&dir)), "sans la clé");
+        std::fs::write(dir.join("rollover_proxy.cfg"), "diag_settle=on\r\n maj_auto = OFF \r\n").unwrap();
+        assert!(auto_update_off(Some(&dir)));
+        std::fs::write(dir.join("rollover_proxy.cfg"), "maj_auto=on\n").unwrap();
+        assert!(!auto_update_off(Some(&dir)));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Le chargeur n'est injecté que si nos deux dylibs sont posées (seul test à définir

@@ -157,6 +157,9 @@ Différences avec Windows :
   sous Windows, puis lance le jeu avec `DYLD_INSERT_LIBRARIES` sur le chargeur, que les droits du jeu autorisent
   (`allow-dyld-environment-variables`), et `BGE_DYLIBS` sur le dossier des dylibs. Si les deux dylibs
   ne sont pas là (désinstallation), le jeu se lance tel quel.
+  Une ligne `maj_auto=off` dans `~/Library/Application Support/BetterGameExperience/rollover_proxy.cfg`
+  saute la mise à jour du lancement : les dylibs posées à la main (`macos_dylibs.sh`) sont gardées,
+  et toujours injectées.
 - **Steam configuré par le lanceur** : après l'installation, il écrit cette option pour Civilization VI
   (`apps > 289070 > LaunchOptions`) dans `userdata/*/config/localconfig.vdf` de chaque compte Steam
   du Mac, en gardant les options du joueur (le lanceur se place devant `%command%`) et en remplaçant
