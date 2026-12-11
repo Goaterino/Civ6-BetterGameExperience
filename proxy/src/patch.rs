@@ -591,15 +591,22 @@ pub unsafe fn write_rel32(site: usize, rel: i32) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// The installed original: in the game whose exes `CIV6_EXE_74_DIR` names, as for the startup
+    /// proxy's tests, or in the default Steam folder.
+    pub fn installed_gamecore() -> String {
+        let game = std::env::var("CIV6_EXE_74_DIR").map(|d| format!(r"{d}\..\..\.."));
+        let game = game.unwrap_or_else(|_| r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI".into());
+        format!(r"{game}\DLC\Expansion2\Binaries\Win64\GameCore_XP2_FinalRelease.dll")
+    }
 
     /// The tests read the installed original: its build decides the addresses, once.
     pub fn installed_build() {
         static ONCE: std::sync::Once = std::sync::Once::new();
         ONCE.call_once(|| {
-            let path = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\DLC\Expansion2\Binaries\Win64\GameCore_XP2_FinalRelease.dll";
-            if let Ok(file) = std::fs::read(path) {
+            if let Ok(file) = std::fs::read(installed_gamecore()) {
                 let nt = u32::from_le_bytes(file[0x3c..0x40].try_into().unwrap()) as usize;
                 set_build(u32::from_le_bytes(file[nt + 8..nt + 12].try_into().unwrap()));
             }

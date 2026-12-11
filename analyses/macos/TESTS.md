@@ -79,7 +79,60 @@ Depuis le 2026-12-10, le Mac annonce la version sans `-macos-partiel` par défau
 PC le 2026-12-09, alors avec `macos_pol=on`). `macos_pol=off` remet le suffixe. Au salon, le BGE
 Check doit montrer la même version partout et le lancement `correctifs POL activés` ; dans la
 partie, les lignes des correctifs (`citoyens : …`, `progression des unités : …`, `bsm : …` si BSM
-est là).
+est là). Les correctifs POL à bit restent coupés pour tous tant que le Mac n'a pas
+`macos_essai=on` (section 4 bis) : chez l'hôte PC, l'annonce
+porte `POL bits verdict 0@<jeton>` une fois le Mac connecté, et son journal finit par
+`load: POL bits 0 (launch data)` au chargement puis `pol: POL bits 0 of 31` dans la partie (plus tôt,
+seul au salon, il a bien `pol: POL bits verdict 31`).
+
+## 4 bis. Correctifs à bit portés, pas encore essayés (`macos_essai`, off par défaut)
+
+Les correctifs à bit (`POL_BIT_*`, version.rs) portés sur le Mac sont ceux de `POL_BITS` pour
+macOS (une ligne `MAC_…` par correctif dans version.rs), en arm64 seulement : un Mac Intel, ou le jeu
+sous Rosetta, n'en a aucun, même avec le réglage. Aucun n'a encore tourné sur un Mac : sans réglage,
+le proxy de GameCore ne les pose pas (`correctifs à bit : macos_essai=off, aucun posé`) et le Mac
+n'en annonce aucun, comme avant leur portage. Pour les essayer, mettre `macos_essai=on` dans
+`rollover_proxy.cfg`, sur le Mac seulement, avant de lancer le jeu : le réglage est lu une fois, au
+lancement (`pol : correctifs à bit posés pour cette session : <bits> sur <bits portés>`), et il faut
+relancer le jeu après l'avoir changé.
+
+- au lancement, le journal du Mac doit avoir une ligne `<correctif> (macos_essai) : …` par
+  correctif porté, sans `bit N refusé` (sinon le Mac n'annonce pas ce bit, et le correctif reste
+  coupé pour tous). Les correctifs de GameCore ne se posent qu'au lancement de la première partie :
+  un bit refusé là a déjà été annoncé au premier salon, et cette partie-là se désynchroniserait avec
+  un PC ; les salons suivants ne l'annoncent plus ;
+- en solo, rien ne change : ces correctifs ne s'appliquent qu'en partie réseau, comme sous Windows ;
+- un Mac sans le réglage qui rejoint en cours de partie un PC hôte dont le verdict a plus de bits :
+  l'hôte journalise `partie : POL bits verdict lowered to <bits du Mac>@<jeton> for player <n> (…)`,
+  puis `POL bits lowered: this reload of everyone lowers the POL bits on every machine`, et chaque
+  machine `load: POL bits <bits du Mac> (launch data)` à ce chargement ;
+- avec un PC hôte de la même version, en réseau : l'annonce de l'hôte porte
+  `POL bits verdict <bits du Mac>@<jeton>`, le PC journalise `pol: POL bits <bits du Mac> of 31`
+  et le Mac `pol : bits des correctifs POL <bits du Mac> sur <bits du Mac>` ; puis une partie
+  complète sans désynchro, et la même chose avec le Mac hôte.
+
+Ordre des écouteurs Lua (`ecouteurs_lua`, arm64 seulement, posé par le chargeur et non par le
+proxy de GameCore) : au lancement, `ordre des écouteurs Lua (macos_essai) : listes appelées dans
+l'ordre de leur création, …`. En réseau avec son bit, après qu'un écran a été fermé puis rouvert (ses
+écouteurs `LuaEvents` disparaissent, d'autres s'inscrivent), le journal du Mac peut avoir `ordre des
+écouteurs Lua : la nouvelle liste d'un contexte va à l'indice …` ou `… listes d'un événement appelées
+dans l'ordre de leur création …`, comme `Lua listeners: …` sur le PC. Rien de tel en solo. Le cas qui
+désynchronisait : des mods dont deux écrans agissent sur la partie au même `LuaEvents`.
+
+Attente des écouteurs (`attente_ecouteurs`, arm64 seulement, en deux moitiés : le chargeur pour
+l'exe, le proxy de GameCore pour la file des messages) : au lancement, `attente des écouteurs
+(macos_essai) : événements suivis comptés, …` et `messages retenus (macos_essai) : la file des
+messages attend les écouteurs Lua …`. En réseau avec son bit, pendant les tours des IA, le journal du
+Mac a de temps en temps `attente des écouteurs : N retenues, … ms en moyenne, … ms au plus, …`, comme
+`event wait: N holds, …` sur le PC (quelques dizaines de ms en moyenne). Rien de tel en solo. Le cas
+qui désynchronisait : des mods dont les scripts tirent au hasard à `CityProductionChanged`,
+`ImprovementAddedToMap` ou `PlayerTurnDeactivated`. Des tours d'IA un peu plus longs sont attendus ;
+des `événements non distribués par le jeu après 2000 ms` répétés ne le sont pas.
+
+Un correctif confirmé ainsi se pose sans le réglage une fois son bit dans `MAC_SANS_ESSAI`
+(proxy/src/version.rs, une ligne) : le Mac le pose et l'annonce par défaut, et son journal ne dit
+plus `(macos_essai)`. `MAC_SANS_ESSAI = POL_BITS` fait de même pour tous les portages et retire
+l'interrupteur.
 
 Reste à confirmer, avec deux Mac puis avec un PC de la même version : partie complète avec POL actif, gros morceaux réseau, une désynchro
 provoquée (rechargement de tous, Mac client puis Mac hôte), un joueur qui part, le départ

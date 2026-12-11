@@ -269,8 +269,9 @@ piste « morceaux plus gros »
     `<version>-diag`, plus `-m<taille>` avec ce réglage (`salon::version_annoncee`) : ni la version
     publiée, ni un build réglé autrement ne comptent comme lui. La release annonce sa version
     seule, toutes ses machines envoient donc la même taille.
-  - **Retour à 1 166 octets** : correctifs POL coupés (salon), joueur non équipé, ou premier
-    paquet Steam, envoyé ou reçu, d'un pair hors de la liste. Un nouveau venu écrit avant que
+  - **Retour à 1 166 octets** : correctifs POL coupés (salon ou partie), joueur non équipé (y compris
+    un joueur revenu avec l'annonce d'avant son départ, donc sans BGE), ou premier paquet Steam,
+    envoyé ou reçu, d'un pair hors de la liste. Un nouveau venu écrit avant que
     l'hôte lui réponde. Un pair hors liste vu dans les 30 dernières secondes bloque aussi le
     passage aux gros morceaux. Le journal dit `debit steam : morceaux de … octets (raison)`.
   - **Injections à des adresses fixes, relevées sur 1.0.12.58 et 1.0.12.74** (table `EXES`, DX12 /
@@ -396,8 +397,9 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   (`QueuePopup`).
 - **Qui s'annonce.** Seule une machine qui appliquera les correctifs POL. `Civ6Proxy_Version()` rend
   nil et la raison si le proxy de GameCore n'est pas installé, si `actif=off`, ou, une fois chargé,
-  s'il n'a pas posé ses correctifs POL (bit 16 de `RolloverProxyStatus`). Elle ne s'annonce pas, et
-  compte donc comme sans BetterGameExperience.
+  s'il n'a pas posé ses correctifs POL (bit 16 de `RolloverProxyStatus`), ou si un correctif POL de
+  ce proxy ne s'est pas posé (`salon::retirer_pol`). Elle ne s'annonce pas, et compte donc comme sans
+  BetterGameExperience.
 - **Les deux DLL à la même version.** La version annoncée est celle de `winmm.dll`, mais les
   correctifs POL sont ceux de `BGD_GameCore_XP2.dll` : après une installation partielle (une seule
   des deux mise à jour), le salon serait vert alors que les joueurs n'appliquent pas les mêmes
@@ -484,18 +486,76 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   - le salon le met à 0 à chaque ouverture, puis à sa conclusion du verdict après chaque annonce ;
   - au chargement d'une partie qui n'est pas en réseau (solo, hotseat), `chargement.lua`, ajouté à
     la fin de `LoadScreen.lua`, le met à 1 : une seule machine, rien à désynchroniser ;
-  - en réseau, rien d'autre ne le change jusqu'au prochain salon.
+  - en réseau, rien d'autre ne le change jusqu'au prochain salon, sauf un verdict que l'hôte coupe
+    en partie (voir plus bas) : `chargement.lua` le met à 0 au rechargement de tout le monde qui suit.
+- **Les bits des correctifs POL.** Les correctifs POL que tous les portages n'ont pas ont un bit
+  chacun (`POL_BIT_*` et `POL_BITS`, proxy/src/version.rs ; le Mac a ceux de ses portages, posés
+  seulement avec `macos_essai=on` ou une fois dans `MAC_SANS_ESSAI`).
+  Chaque machine écrit `BGD_POL_BITS = "<ses bits>#<son jeton personnel>"` ; une machine sans la
+  native `Civ6Proxy_PolBits` (un Mac qui ne pose aucun bit) n'en écrit pas et efface celle d'une
+  session précédente.
+  L'hôte tient `BGD_VERDICT_POL_BITS = "<bits>@<son jeton>"` : ses bits que chaque humain connecté
+  annonce aussi, avec une annonce valide de ce salon. Export `BgdPolBits` : les bits de ce verdict
+  que ce portage a, aucun sans les correctifs POL, tenus aux mêmes moments que `BgdPolActifs`
+  (salon, compte à rebours, `chargement.lua`, tous en solo et en hotseat). À l'écran de chargement,
+  chaque machine reprend les bits du dernier verdict de l'hôte, plus bas ou plus haut : un joueur
+  connecté pendant le lancement peut encore les baisser chez l'hôte. Avec un Mac dans le salon, ceux
+  qu'il ne pose pas sont coupés pour tous (tous sans `macos_essai=on` ni `MAC_SANS_ESSAI`) et les
+  autres correctifs POL restent actifs. Une migration d'hôte en partie : le nouvel hôte récrit ce
+  verdict d'après ses propres bits chaque fois qu'il en diffère (`partie.lua`) ; un Mac devenu hôte
+  écrit les siens. Un client efface les verdicts restés dans son
+  emplacement, qu'un swap avec l'hôte y aurait laissés.
 - **En cours de partie : reconnexions.** Un joueur qui rejoint ou se reconnecte repasse par le salon
   et tire un nouveau jeton, que l'hôte, en jeu, ne verrait pas. `partie.lua`, ajouté à la fin de
   `InGame.lua` (ou de son remplaçant, celui de MPH), le relaie : quand un humain connecté annonce la
   version et le jeton de l'hôte, celui-ci ajoute son jeton au verdict, sans en changer l'état. Le
-  nouveau venu conclut comme les autres. Si les correctifs POL sont actifs et qu'un humain se met
-  prêt sans s'être annoncé, l'hôte écrit en rouge : `BGE - Léo : arrivée sans BetterGameExperience (ou
-  d'une autre version) alors que les correctifs POL sont actifs. Sa partie va se désynchroniser.`
+  nouveau venu conclut comme les autres.
+- **En cours de partie : un nouveau venu avec moins de bits** (`partie.lua`). Il n'applique que les
+  bits du verdict qu'il a aussi. S'il lui en manque (un Mac qui ne les pose pas tous), l'hôte, une
+  fois ce joueur prêt, baisse son verdict des bits à ceux qu'il a, le diffuse, et recharge tout le
+  monde au prochain contrôle de fin de tour par le même chemin que la coupure ci-dessous
+  (`Civ6Proxy_CouperPol("bits")`) : chaque machine prend ces bits à ce chargement, les autres
+  correctifs POL restent actifs. Sans rechargement possible (hôte sous macOS, `reload_all` coupé,
+  un joueur d'une autre version connecté), il le note seulement au journal.
+- **En cours de partie : un joueur sans BGE, ou d'une autre version** ([coupure_pol](src/coupure_pol.rs),
+  `partie.lua`, `chargement.lua`). Si les correctifs POL sont actifs et qu'un humain se met prêt, ou
+  demande la partie de l'hôte, sans s'être annoncé (sans le proxy, ou d'une autre version), sa
+  machine calcule sans eux et sa partie se désynchroniserait à chaque tour. Pour un humain sans BGE,
+  l'hôte coupe alors les correctifs POL pour tous, au même point de la simulation sur chaque
+  machine : il met son verdict à 0, et celui de la protection des départs (une machine sans BGE ne
+  l'a pas), les diffuse, et recharge tout le monde au prochain contrôle de fin de tour qu'il traite
+  (`reload_all`). Chaque machine de cette version lit les verdicts coupés à l'écran de chargement et
+  coupe ses correctifs POL et sa protection des départs avant que la partie soit lue : toutes
+  repartent de la même copie, sans eux, comme le nouveau venu. Ils restent coupés jusqu'au prochain
+  salon, et le rechargement de tout le monde après une désynchronisation aussi (il ne tourne
+  qu'avec les correctifs POL). L'hôte écrit en rouge : `BGE - Léo : arrivée sans BetterGameExperience
+  alors que les correctifs POL sont actifs. Les correctifs POL se coupent pour tout le monde : tout
+  le monde recharge la partie de l'hôte à la prochaine fin de tour.` Sans rechargement de tout le
+  monde possible (`reload_all` coupé, hôte sous macOS), il prévient seulement, comme avant : `BGE -
+  Léo : arrivée sans BetterGameExperience (ou d'une autre version) alors que les correctifs POL sont
+  actifs. Sa partie va se désynchroniser.` De même pour un joueur d'une autre
+  version de BGE, et tant qu'un tel joueur est connecté : le rechargement de tout le monde de la
+  0.15.0 peut oublier la vérification de la partie chargée, que l'hôte attendrait jusqu'au départ de
+  ce joueur.
+  Un joueur qui revient sans BGE, sous le même compte, garde dans son emplacement l'annonce d'avant
+  son départ. Chaque machine note donc l'annonce d'un joueur qui part, et l'hôte la garde aussi dans
+  sa configuration (`BGD_PARTIS`), qui passe les chargements. Avec BGE, le joueur en tire une
+  nouvelle en ouvrant le salon, avant d'être prêt : une annonce encore identique à celle du départ
+  quand il demande la partie de l'hôte ne compte pas. L'hôte ne voit cette demande
+  (`MultiplayerSnapshotRequested`) que pour une copie après une désynchronisation, pas pour la copie
+  d'une arrivée : ce joueur n'est donc vu qu'à sa première désynchronisation qui demande une copie.
+  Dans l'emplacement d'un joueur parti, « prêt » ne compte pas (il peut être resté de ce joueur, et
+  un joueur équipé qui prend sa place n'a peut-être pas encore annoncé) : seule cette demande compte.
+  L'annonce d'avant le départ ne vaut pas non plus les gros morceaux réseau (voir
+  `morceaux_reseau`), qu'un jeu sans BGE ne sait pas recevoir.
 - **Le journal** : `salon : bloc chargé`, `salon : pas d'annonce : <raison>`,
   `salon : versions différentes : …` (une fois par raison),
   `pol : correctifs POL actifs|désactivés (<raison>)` à chaque changement de l'état,
-  `partie : verdict relayé : …`, `salon : annonce …, verdict …`,
+  `partie : verdict relayé : …`, `partie : verdict turned off: …`, `partie : players left: …`,
+  `partie : POL left on: …`, `POL off: …` (hôte), `partie : POL bits verdict lowered to …`,
+  `partie : POL bits left at …`, `POL bits lowered: …` (hôte),
+  `load: POL fixes off (host verdict off)`,
+  `load: drop protection off (host verdict off)`, `salon : annonce …, verdict …`,
   `salon : message : …`, `salon : BGE Check : demande <jeton> à <n> joueur(s)`,
   `salon : BGE Check : réponse <version> (actif|inactif)`,
   `salon : lancement : correctifs POL actifs|désactivés` (la conclusion de
@@ -971,6 +1031,47 @@ diagnostic) :
 - [maths_communes](src/maths_communes.rs), sans réglage, pas POL : l'UCRT calcule `exp`, `pow`… par
   la voie sans FMA3 dans toutes les parties, quel que soit le verdict du salon (ces écarts existent
   déjà entre PC et entre PC et Mac dans le jeu d'origine).
+- [ecouteurs_lua](src/ecouteurs_lua.rs), POL à bit, en partie réseau : les listes d'écouteurs d'un événement
+  `LuaEvents` (`LuaEvents.X`, et ceux faits par `LuaEvent()`) sont appelées dans l'ordre où elles ont
+  été créées. Chaque contexte Lua a sa liste dans une table de l'événement aux valeurs faibles ; le
+  jeu range une nouvelle liste à `#t + 1`, qui peut tomber dans le trou laissé par la liste d'un
+  contexte disparu, retirée par le ramasse-miettes à un moment propre à chaque machine, et parcourt la
+  table avec `next`, dans l'ordre de la table en mémoire : deux machines pouvaient appeler les listes
+  dans des ordres différents, et diverger si des écouteurs de deux contextes changent la partie au
+  même événement. Ici, une nouvelle liste va après le plus grand indice, et le parcours suit les
+  indices ; dans chaque liste, les écouteurs gardent l'ordre du jeu. Les `Events.X` du moteur et les
+  `GameEvents` ne passent pas par là. Une table qui a une autre clé qu'un entier positif garde le
+  chemin d'origine, comme tout en solo, en hotseat, en PlayByCloud et hors POL. Une machine où il ne
+  se pose pas n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `Lua listeners: ...`.
+  Mac (arm64) : [macos_ecouteurs_lua](src/macos_ecouteurs_lua.rs), même règle
+  ([ecouteurs_lua_regle](src/ecouteurs_lua_regle.rs)), pas encore essayé avec un PC : posé seulement
+  avec `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI` (journal du Mac :
+  `ordre des écouteurs Lua (macos_essai) : …`).
+- [attente_ecouteurs](src/attente_ecouteurs.rs), POL à bit, en partie réseau : les écouteurs Lua de
+  `CityProductionChanged`, `ImprovementAddedToMap` et `PlayerTurnDeactivated` tournent juste après le
+  message de GameCore qui a lancé leur événement. Le jeu range ces événements dans une file que le
+  fil de l'application ne vide que si aucune tâche de GameCore n'est en cours ; selon la vitesse de
+  chaque machine, une tâche exécutait plus ou moins de messages avant ce creux, et un tirage aléatoire
+  d'un script de gameplay tombait entre des tirages de la partie différents d'une machine à l'autre.
+  Ici, l'événement est compté rangé, puis distribué une fois ses écouteurs revenus. Tant qu'un
+  événement attend, l'export `BgdEvenementsEnAttente` fait arrêter au proxy de GameCore
+  (`messages_retenus`) de vider sa file, et l'application ne lance pas de nouvelle tâche de GameCore
+  (la condition qui saute ce lancement est redirigée) : elle vide sa file au creux suivant. Chaque
+  événement suivi coûte ainsi à GameCore le reste de l'image (17 à 27 ms en moyenne, plus sur une
+  machine lente), et les tours d'IA riches en tels événements s'allongent. Derrière une animation
+  d'unité ou une fenêtre qui retient la file des événements, GameCore attend jusqu'à 2 s ; ensuite,
+  plus rien n'est retenu jusqu'à la distribution suivante, et ces événements-là tournent au moment
+  d'origine sur cette machine (la divergence d'origine peut revenir). Leurs distributions tardives
+  comptent alors pour des événements plus récents, dont la retenue peut finir trop tôt tant que ce
+  retard n'est pas résorbé ; un appel direct du relais d'un événement peut aussi finir une retenue en
+  cours. Les comptes repartent de zéro au début de chaque chargement (export
+  `BgdEvenementsNouvellePartie`, appelé par le proxy de GameCore à chaque `DllCreateGameContext`),
+  et rien n'est retenu avant la première distribution vue. Une machine où il ne se pose pas
+  n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `event wait: ...`. Mac (arm64) :
+  [macos_attente_ecouteurs](src/macos_attente_ecouteurs.rs), avec `messages_retenus_mac` du proxy de
+  GameCore, même règle ([attente_ecouteurs_regle](src/attente_ecouteurs_regle.rs)), pas encore essayé
+  avec un PC : posé seulement avec `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI`
+  (journal du Mac : `attente des écouteurs (macos_essai) : …`).
 - [relecture_sur_place](src/relecture_sur_place.rs), client seulement, avec un réglage
   (`relecture_fidele`, options avancées, section Performances, comme `relecture` dans le proxy de GameCore ; pas POL) :
   quand l'hôte renvoie en données de création une archive que le client a déjà, le client ne relit
@@ -978,6 +1079,63 @@ diagnostic) :
   puis lance leurs DeltaDesyncCallbacks. Le chemin sur place d'origine relisait tout et n'en lançait
   aucune : relire une variable déjà égale changeait ensuite les décisions de l'IA, et un arbre de
   comportement y restait sans liens.
+- [creation_sur_place](src/creation_sur_place.rs), client seulement, avec un réglage
+  (`creation_sur_place`, options avancées, section Performances ; pas POL), si l'hôte a le même
+  niveau (`synchro_commune`) : quand une archive n'existe que d'un côté, le client d'origine
+  demande un rechargement complet. Le client crée l'objet avec les données de création de l'hôte, ou
+  retire celui que l'hôte n'a pas, puis laisse le jeu appliquer les deltas. Types : unités,
+  formations, villes avec leur IA de production et leur loyauté, quartiers, tronçons de routes
+  commerciales, contrats, opérations et arbres de comportement de l'IA, modificateurs. Une ville prise
+  chez l'hôte est retirée à l'ancien propriétaire puis créée chez le nouveau, comme le fait le jeu.
+  Tout ou rien : un autre type, plus de 64 objets (256 modificateurs), une GameCore non reconnue ou
+  une étape qui échoue laissent le rechargement d'origine, comme un même objet réparé trois fois de
+  suite, des objets d'un seul côté à plus de 7 des 10 derniers contrôles (la partie du client ne
+  revient pas à celle de l'hôte), ou cinq contrôles de suite qui ont encore des objets d'un seul côté
+  après une réparation sur place (elle ne tient pas) ; ces comptes repartent de zéro à chaque partie
+  chargée. Des deltas seuls après une réparation sont laissés aux deltas, comme le jeu le fait pour
+  ses propres boucles, sans recharger, et des modificateurs refaits seuls ne comptent pas. Chez
+  l'hôte, le contrôle d'un client qui a le niveau et des objets d'un seul côté ne compte pas dans le
+  volume de `resynchro_volume` : cette réparation est grosse par nature (données de création,
+  modificateurs refaits, deltas de l'IA qui suivent), et ce module juge si elle tient. Si une
+  étape échoue après d'autres, le client fait demander le rechargement par le jeu, à la place de son
+  accusé de réception du contrôle, comme le jeu d'origine : l'hôte, qui l'attend encore, recharge
+  alors tout le monde avant le tour suivant. Une demande faite après l'accusé ne rechargeait que ce
+  client, pendant que l'hôte lançait le tour suivant, dont le client pouvait perdre le début et
+  rester bloqué. Les modificateurs ont leurs numéros d'un compteur commun, qu'un objet d'un seul côté
+  décale : à un client qui a ce niveau, l'hôte envoie en données de création ceux qui diffèrent
+  (`reparation_synchro`), et le client les refait.
+  Les tronçons aussi ont un compteur, hors de toute archive : il suit un tronçon créé, et recule quand
+  les derniers créés sont retirés. Une unité créée dans une formation que les deux ont y est reliée,
+  comme à la création de la formation. Un contrat de l'hôte qui prend le numéro d'un contrat en trop
+  reçoit aussi les poignées des IA restées sur celui-ci, que les deltas ne relisent pas (leur archive
+  ne garde que le joueur et le numéro, les mêmes des deux côtés). Journal : `in-place creation: ...`.
+  Le code est réparti comme les objets qu'il touche : [règles](src/creation_sur_place_regle.rs) (types,
+  clés, ordre, suivi des contrôles), [pièces de GameCore](src/creation_sur_place_pieces.rs),
+  [créations et retraits](src/creation_sur_place_chantier.rs), [contrats](src/creation_sur_place_contrats.rs) ;
+  [archives](src/archives.rs) lit les archives et le gestionnaire de synchro, pour lui et `loyaute`.
+- [loyaute](src/loyaute.rs), hôte et client (pas POL) : la loyauté d'une ville est une archive à
+  laquelle le jeu ne donne jamais de clé, donc jamais comparée : un écart restait jusqu'au
+  rechargement complet suivant. Elle reçoit la clé de sa ville avec le type 43 ; le client la déclare,
+  et l'hôte compare ce que le client déclare. À un client qui la déclare, l'hôte envoie aussi celle des
+  villes qu'il n'a pas, que `creation_sur_place` lit dans la ville créée. Le sens du changement (en
+  hausse, en baisse) et les tours restants, que le jeu ne met pas dans l'archive et que l'IA lit,
+  deviennent deux variables de plus : après une réparation, le client a ceux de l'hôte. Un écart est réparé sans le message de
+  `sync_notes`, et ne compte pas dans les archives de `resynchro_volume`. `loyaute_synchro=off` dans
+  `rollover_proxy.cfg` : cette machine n'annonce plus de niveau de synchro (ci-dessous). Journal :
+  `loyalty check: ...`.
+- [synchro_commune](src/synchro_commune.rs) : `creation_sur_place` et `loyaute` n'agissent chez un client
+  que si l'hôte a une version de BGE qui les prend en charge. Les autres joueurs ne comptent pas pour
+  cela : le contrôle compare un client à l'hôte, jamais deux clients, et rien n'est envoyé aux autres.
+  Ils comptent pour qu'une réparation tienne : les objets suivants du client ne prennent les places et
+  les numéros de ceux de l'hôte qu'avec les correctifs POL `places_libres` et `numeros_serie` (proxy
+  GameCore), actifs seulement si tous les joueurs humains ont cette version. Sinon, des objets d'un
+  seul côté reviennent aux contrôles suivants, chaque réparation renvoie ses données de création (hors
+  du volume de `resynchro_volume`), et les règles d'abandon de `creation_sur_place` finissent par
+  laisser le rechargement d'origine. Chaque
+  machine annonce son niveau dans le salon (`BGD_SYNCHRO = "<niveau>#<jeton personnel>"`) ; en partie,
+  le `partie.lua` du client relit celle de l'hôte à chaque arrivée, migration et tour. Le réglage de
+  l'hôte ne compte pas : `creation_sur_place=off` n'agit que chez le client qui l'a. Journal :
+  `sync level: ...`.
 
 Rechargements (options avancées, section Performances) :
 
