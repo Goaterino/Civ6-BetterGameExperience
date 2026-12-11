@@ -932,6 +932,24 @@ BGD.CFG_TICS = 4;
 BGD.CFG_CHAT = ".bgd_cfg ";
 BGD.CFG_MODS_EXCLUS = { ["863cf39b-8e3e-4dd9-aab1-1b4d4a66dabd"] = true };
 
+-- BGE's own game options (option_partie.lua), counted even where Parameters lacks them.
+BGD.CFG_CLES_BGE = { "BGD_DEPART_SIMULTANE", "BGD_INDICATEURS_OFF", "BGD_TEAM_PINGS" };
+
+-- Byte order of SQLite's ORDER BY (BINARY), whatever the locale of the script engine.
+local function BGD_OctetsAvant(x, y)
+	local n = math.min(#x, #y);
+	for i = 1, n do
+		local a, b = string.byte(x, i), string.byte(y, i);
+		if a ~= b then return a < b; end
+	end
+	return #x < #y;
+end
+
+function BGD.ConfigAvant(x, y)
+	if x[1] ~= y[1] then return BGD_OctetsAvant(x[1], y[1]); end
+	return BGD_OctetsAvant(x[2], y[2]);
+end
+
 -- Keys of the settings, read once per state of the configuration database.
 function BGD.ConfigCles()
 	local base = DB.ConfigurationChanges ~= nil and DB.ConfigurationChanges() or 0;
@@ -942,9 +960,23 @@ function BGD.ConfigCles()
 	local lignes = DB.ConfigurationQuery("SELECT DISTINCT ConfigurationGroup, ConfigurationId FROM Parameters"
 		.. " WHERE ConfigurationGroup IN ('Game', 'Map') AND ConfigurationId IS NOT NULL"
 		.. " ORDER BY ConfigurationGroup, ConfigurationId");
+	local vues = {};
 	for _, r in ipairs(lignes or {}) do
 		table.insert(cles, { r.ConfigurationGroup, r.ConfigurationId });
+		vues[r.ConfigurationGroup .. "." .. r.ConfigurationId] = true;
 	end
+	-- Les options de partie de BGE (option_partie.lua) ne sont dans Parameters que là où BGE les y a
+	-- insérées : sous Windows, pas sous macOS, ni avant la première lecture des options. Toujours
+	-- comptées, à leur place dans l'ordre de la requête : sans elles, un Mac et un PC n'avaient jamais
+	-- la même empreinte.
+	local manque = false;
+	for _, id in ipairs(BGD.CFG_CLES_BGE) do
+		if not vues["Game." .. id] then
+			table.insert(cles, { "Game", id });
+			manque = true;
+		end
+	end
+	if manque then table.sort(cles, BGD.ConfigAvant); end
 	BGD.cfgCles, BGD.cfgClesBase = cles, base;
 	return cles;
 end
