@@ -77,6 +77,10 @@ mod progression_unites_regle;
 mod partie_chargee;
 #[path = "diag_settle_mac.rs"]
 mod diag_settle;
+#[path = "hachage_mac.rs"]
+mod hachage;
+#[path = "hachage_sites.rs"]
+mod hachage_sites;
 #[path = "spectateurs_calcul.rs"]
 mod spectateurs_calcul;
 
@@ -237,8 +241,17 @@ unsafe fn poser_correctifs() {
     if tous {
         STATUS.fetch_or(ST_POL, Ordering::Relaxed);
     }
-    // Diagnostic, hors correctifs POL : seulement sur demande.
     let cfg = journal::data_dir().and_then(|d| std::fs::read_to_string(d.join("rollover_proxy.cfg")).ok()).unwrap_or_default();
+    // Propre au Mac, hors correctifs POL : posé sauf `hachage_pc=off`.
+    if hachage::demande(&cfg) {
+        match hachage::installer(base) {
+            Ok(m) => log(&format!("hachage : {m}")),
+            Err(e) => log(&format!("hachage : {e}")),
+        }
+    } else {
+        log("hachage : hachage_pc=off, hachage du Mac laissé tel quel");
+    }
+    // Diagnostic, hors correctifs POL : seulement sur demande.
     if diag_settle::demande(&cfg) {
         match diag_settle::installer(base) {
             Ok(m) => log(&format!("diagnostic : {m}")),
