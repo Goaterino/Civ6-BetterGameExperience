@@ -75,6 +75,8 @@ mod progression_unites;
 mod progression_unites_regle;
 #[path = "partie_chargee_mac.rs"]
 mod partie_chargee;
+#[path = "diag_settle_mac.rs"]
+mod diag_settle;
 #[path = "spectateurs_calcul.rs"]
 mod spectateurs_calcul;
 
@@ -234,6 +236,14 @@ unsafe fn poser_correctifs() {
     }
     if tous {
         STATUS.fetch_or(ST_POL, Ordering::Relaxed);
+    }
+    // Diagnostic, hors correctifs POL : seulement sur demande.
+    let cfg = journal::data_dir().and_then(|d| std::fs::read_to_string(d.join("rollover_proxy.cfg")).ok()).unwrap_or_default();
+    if diag_settle::demande(&cfg) {
+        match diag_settle::installer(base) {
+            Ok(m) => log(&format!("diagnostic : {m}")),
+            Err(e) => log(&format!("diagnostic : {e}")),
+        }
     }
 }
 

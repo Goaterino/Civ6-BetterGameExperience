@@ -99,3 +99,12 @@ où PC et Mac jouent ensemble sans désynchro : ce n'est pas une raison de remet
 - Windows : `drop_slot`, `absent_reactivation`, `unites_promises` et `progression_unites` ont leur logique déplacée dans
   des `*_regle.rs` communs (tests Windows de la CI verts) ; une partie Windows de cette branche
   confirmerait qu'ils se comportent comme sur main. — PC
+
+## 6. Diagnostic `m_settleCities` (BGE-C01B3F) — PC
+
+`AI::GrandStrategic` diverge chez le Mac (variable `m_settleCities` seule). Côté Mac, ajouter
+`diag_settle=on` à `rollover_proxy.cfg` (le journal dit « diagnostic : m_settleCities de l'hôte et
+du Mac relevés… »), jouer une partie avec un hôte PC jusqu'à quelques « Variable Out Of Sync ».
+Chaque écart donne une ligne « diag settle » au journal et deux fichiers dans
+`diag_settle/` (`<horodatage>_<archive>_mac.bin` et `_hote.bin`, format réseau du jeu) : les
+comparer dira si seul l'ordre des sites diffère, ou les sites et leurs scores.
