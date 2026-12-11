@@ -77,6 +77,10 @@ mod reload;
 mod debit;
 #[path = "macos_logos.rs"]
 mod logos;
+#[path = "rapport_texte.rs"]
+mod rapport_texte;
+#[path = "macos_rapport.rs"]
+mod rapport;
 
 use journal::log;
 

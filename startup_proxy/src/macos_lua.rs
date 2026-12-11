@@ -74,7 +74,12 @@ unsafe extern "C" fn loadbuffer(l: *mut c_void, buff: *const c_char, size: usize
         super::pol::SCRIPT_CHARGEMENT => (super::pol::chargement_lua(l, source), "chargement : correctifs POL des parties locales ajoutés"),
         super::salon::SCRIPT => (super::salon::staging_lua(l, source), "salon : annonce de version ajoutée"),
         super::recherche_dirigeants::SCRIPT_SOLO => (super::recherche_dirigeants::patch_lua_solo(source), "configuration solo : recherche de dirigeants ajoutée"),
-        super::salon::SCRIPT_PARTIE => (super::depart::partie(l, super::salon::partie_lua(l, source)), "partie : relais du verdict et départ simultané ajoutés"),
+        super::salon::SCRIPT_PARTIE => (
+            super::depart::partie(l, super::rapport::suivi_lua(l, super::salon::partie_lua(l, source))),
+            "partie : relais du verdict, suivi des rapports de bug et départ simultané ajoutés",
+        ),
+        super::rapport::SCRIPT => (super::rapport::menu_lua(l, source), "rapport : bouton « Signaler un bug » du menu Échap ajouté"),
+        super::rapport::SCRIPT_MENU => (super::rapport::menu_principal(l, source), "menu principal : version de BGE ajoutée"),
         super::mph::SCRIPT => match super::mph::lua(l, source) {
             Some(Ok(t)) => (t, super::mph::QUOI),
             Some(Err(e)) => {
