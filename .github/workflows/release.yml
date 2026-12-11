@@ -10,6 +10,11 @@ on:
   push:
     tags: ["v*.*.*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "macOS job only: release number to build the launcher with (BGD_RELEASE), e.g. 0.16.0"
+        required: false
+        default: ""
 
 # Lecture seule par défaut : les jobs de compilation exécutent les build scripts des crates (ring
 # compile du C) et n'ont pas à écrire dans le dépôt. Seul le job `release`, qui crée le brouillon,
@@ -119,7 +124,7 @@ jobs:
 
       - name: Version
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.0-dev"; fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#v}"; elif [ -n "${{ inputs.version }}" ]; then v="${{ inputs.version }}"; else v="0.0.0-dev"; fi
           echo "VERSION=$v" >> "$GITHUB_ENV"
 
       - name: Rust (arm64 et x86_64)
@@ -135,7 +140,7 @@ jobs:
         env:
           BGE_RAPPORT_URL: ${{ vars.BGE_RAPPORT_URL }}
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then export BGD_RELEASE="$VERSION"; fi
+          if [ "$GITHUB_REF_TYPE" = tag ] || [ -n "${{ inputs.version }}" ]; then export BGD_RELEASE="$VERSION"; fi
           mkdir -p macos-dist
           bash macos_dylibs.sh "$PWD/macos-dist"
           bash updater/macos/bundle.sh
