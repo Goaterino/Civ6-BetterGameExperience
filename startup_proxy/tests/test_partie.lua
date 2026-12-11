@@ -61,7 +61,7 @@ local function NewGame(host, players)
 	};
 	for id, p in pairs(players) do
 		env.PlayerConfigurations[id] = { GetSlotStatus = function() return 1; end };
-		env.Players[id] = { IsTurnActive = function() return p.active; end };
+		env.Players[id] = { IsTurnActive = function() return p.active; end, IsAlive = function() return p.dead ~= true; end };
 	end
 	assert(load(SOURCE, "@partie.lua", "t", env))();
 	function game.Fire(name, ...)

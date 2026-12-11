@@ -31,7 +31,7 @@ local function NewMachine(host, game, opts)
 	opts = opts or {};
 	local m = { chat = {}, notes = "", clock = 1000, snapshots = 0, loading = false, noSelf = nil, journal = {},
 		freezes = 0, wipes = 0, refused = 0, resyncing = {}, hotJoining = {}, state = 1,
-		slots = {}, active = {}, away = {}, endedFor = {} };
+		slots = {}, active = {}, away = {}, dead = {}, endedFor = {} };
 	m.events = setmetatable({}, { __index = function(t, k) local e = NewEvent(); rawset(t, k, e); return e; end });
 	local me = host and 0 or 1;
 	local env = setmetatable({
@@ -69,8 +69,14 @@ local function NewMachine(host, game, opts)
 		},
 		Game = { GetCurrentGameTurn = function() return game.turn; end },
 		SlotStatus = { SS_COMPUTER = 1, SS_TAKEN = 3 },
-		PlayerManager = { GetAliveMajorIDs = function() return { 0, 1, 2 }; end },
-		Players = setmetatable({}, { __index = function(_, id) return { IsTurnActive = function() return m.active[id] == true; end }; end }),
+		PlayerManager = {
+			GetAliveMajorIDs = function() local t = {}; for _, id in ipairs({ 0, 1, 2, 3 }) do if not m.dead[id] then table.insert(t, id); end end return t; end,
+			GetWasEverAliveMajorIDs = function() return { 0, 1, 2, 3 }; end,
+		},
+		Players = setmetatable({}, { __index = function(_, id) return {
+			IsTurnActive = function() return m.active[id] == true; end,
+			IsAlive = function() return m.dead[id] ~= true; end,
+		}; end }),
 		Civ6Proxy_EndTurnFor = function(id) table.insert(m.endedFor, id); m.active[id] = false; return 1; end,
 		UI = { IsResyncLoadInProgress = function() return m.loading; end },
 		ChatTargetTypes = { CHATTARGET_ALL = -1, CHATTARGET_PLAYER = 3 },
@@ -253,6 +259,34 @@ do
 	c.away[2] = true;
 	c.events.PlayerTurnDeactivated.Fire();
 	check(#c.endedFor == 0, "a client ends nobody's turn");
+end
+
+do
+	-- A major who died and whose own client made its turn active again (BGE-19488F): it never makes
+	-- the others wait, and the host ends its turn like an absent player's, connected or not.
+	local game = { values = {}, turn = 87 };
+	local h = NewMachine(true, game);
+	h.active = { [0] = true, [1] = true, [3] = true };
+	h.dead[3] = true;
+	h.events.PlayerTurnDeactivated.Fire();
+	check(#h.endedFor == 0, "living players still play: the dead one waits with them");
+	h.active[0], h.active[1] = false, false;
+	h.events.PlayerTurnDeactivated.Fire();
+	check(#h.endedFor == 1 and h.endedFor[1] == 3 and Logged(h, "player 3 is dead: its turn was ended by the host"),
+		"the dead player's turn is ended though it is connected");
+	-- It left later in the turn and its client had made the turn active again.
+	h.active[3] = true;
+	h.away[3] = true;
+	h.events.PlayerTurnActivated.Fire(3);
+	h.events.MultiplayerPrePlayerDisconnected.Fire(3);
+	check(#h.endedFor == 2 and h.endedFor[2] == 3, "made active again, ended again");
+	-- A dead player in a computer slot is left alone.
+	local k = NewMachine(true, game);
+	k.active = { [3] = true };
+	k.dead[3] = true;
+	k.slots[3] = 1;
+	k.events.PlayerTurnDeactivated.Fire();
+	check(#k.endedFor == 0, "a dead computer is left alone");
 end
 
 do

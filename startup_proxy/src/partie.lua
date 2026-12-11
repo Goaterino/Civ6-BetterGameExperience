@@ -542,6 +542,10 @@ end
 -- the game's AI no longer plays for it, so nobody ends its turn. The host does, once every
 -- connected human has ended its own. Without that fix a dropped player's slot is a computer's and
 -- nothing here applies.
+-- A major who died is treated the same way, connected or not: its own client can make its turn
+-- active again (a PlayerTurnUnready sent with its EXECUTE_SCRIPT at the start of the next turn),
+-- GameCore accepts it, and the game turn then waits for a player who can no longer play
+-- (BGE-63F2C4, BGE-19488F).
 --   Civ6Proxy_EndTurnFor(player) -> 1 if the player's turn was active and its end was sent
 if Civ6Proxy_EndTurnFor ~= nil then
 	local ended = {};  -- player -> game turn whose end was sent, until that turn is active again
@@ -551,11 +555,16 @@ if Civ6Proxy_EndTurnFor ~= nil then
 			or GameConfiguration.IsPlayByCloud() or GameConfiguration.IsPaused() then
 			return;
 		end
-		local absent, waiting = {}, false;
-		for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do
+		local absent, dead, waiting = {}, {}, false;
+		local majors = PlayerManager.GetWasEverAliveMajorIDs ~= nil and PlayerManager.GetWasEverAliveMajorIDs()
+			or PlayerManager.GetAliveMajorIDs();
+		for _, id in ipairs(majors) do
 			local pc, p = PlayerConfigurations[id], Players[id];
 			if pc ~= nil and p ~= nil and pc:GetSlotStatus() == SlotStatus.SS_TAKEN and p:IsTurnActive() then
-				if Network.IsPlayerConnected(id) then
+				if not p:IsAlive() then
+					table.insert(absent, id);
+					dead[id] = true;
+				elseif Network.IsPlayerConnected(id) then
 					waiting = true;
 				else
 					table.insert(absent, id);
@@ -570,7 +579,8 @@ if Civ6Proxy_EndTurnFor ~= nil then
 			if ended[id] ~= turn then
 				ended[id] = turn;
 				local sent = Civ6Proxy_EndTurnFor(id);
-				BGD_PartieJournal("absent: turn " .. turn .. ", player " .. id .. " is not connected: its turn "
+				BGD_PartieJournal("absent: turn " .. turn .. ", player " .. id
+					.. (dead[id] and " is dead" or " is not connected") .. ": its turn "
 					.. (sent == 1 and "was ended by the host" or "could not be ended"));
 			end
 		end
