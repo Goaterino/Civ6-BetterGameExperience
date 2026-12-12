@@ -81,6 +81,8 @@ mod diag_settle;
 mod hachage;
 #[path = "hachage_sites.rs"]
 mod hachage_sites;
+#[path = "avancement_mac.rs"]
+mod avancement;
 #[path = "spectateurs_calcul.rs"]
 mod spectateurs_calcul;
 
@@ -250,6 +252,11 @@ unsafe fn poser_correctifs() {
         }
     } else {
         log("hachage : hachage_pc=off, hachage du Mac laissé tel quel");
+    }
+    // Lecture seule, pour l'interface (compteur d'avancement) : hors correctifs POL.
+    match avancement::installer(base) {
+        Ok(m) => log(&format!("avancement : {m}")),
+        Err(e) => log(&format!("avancement : {e}")),
     }
     // Diagnostic, hors correctifs POL : seulement sur demande.
     if diag_settle::demande(&cfg) {

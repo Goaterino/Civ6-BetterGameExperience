@@ -65,6 +65,11 @@ mod congres_texte;
 mod depart;
 #[path = "macos_mph.rs"]
 mod mph;
+#[path = "macos_ui.rs"]
+mod ui;
+#[path = "../../proxy/src/ui_texte.rs"]
+#[allow(dead_code)]
+mod ui_texte;
 #[path = "macos_bsm.rs"]
 mod bsm;
 #[path = "../../proxy/src/bsm_texte.rs"]

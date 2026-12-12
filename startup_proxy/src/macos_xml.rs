@@ -81,6 +81,10 @@ unsafe fn chemin(p: *const u32) -> String {
 }
 
 /// Le fichier est-il `nom`, quel que soit le séparateur ou la casse ?
+fn nom_minuscule(chemin: &str) -> String {
+    chemin.rsplit(['/', '\\']).next().unwrap_or("").to_ascii_lowercase()
+}
+
 fn est(chemin: &str, nom: &str) -> bool {
     chemin.rsplit(['/', '\\']).next().is_some_and(|n| n.eq_ignore_ascii_case(nom))
 }
@@ -102,6 +106,8 @@ fn remplacement(chemin: &str, texte: &[u8]) -> Option<Vec<u8>> {
         (super::rapport::patch_menu_xml(texte), "rapport")
     } else if est(chemin, super::rapport::XML_PARTIE) {
         (super::rapport::patch_in_game_xml(texte), "rapport")
+    } else if let Some(r) = super::ui::xml(&nom_minuscule(chemin), texte) {
+        r
     } else {
         return None;
     };
