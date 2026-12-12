@@ -188,7 +188,7 @@ do
 		if not stacks[b.parent] then rows = -100; end
 		if b.name == "PullDownParameterInstance" then rows = rows + 1; else titles = titles + 1; end
 	end
-	Check("56 réglages et 7 titres (crédits compris), dans le panneau", rows == 56 and titles == 7);
+	Check("57 réglages et 7 titres (crédits compris), dans le panneau", rows == 57 and titles == 7);
 
 	-- Options avancées : performances et diagnostic, cachées par défaut derrière un bouton.
 	local function StackOf(name)
@@ -258,7 +258,7 @@ do
 	for _, b in ipairs(m.built) do
 		if b.name == "PullDownParameterInstance" then rows = rows + 1; end
 	end
-	Check("release : 48 réglages", rows == 48);
+	Check("release : 49 réglages", rows == 49);
 	Check("release : réglages de diagnostic absents", m.Row("Journal des scripts et XML chargés") == nil
 		and m.Row("Mesure du coût des épingles") == nil and m.Row("Diagnostic des accords entre joueurs") == nil
 		and m.Row("Profil des zones de l'exe") == nil);
@@ -463,10 +463,11 @@ do
 	local w = m.written[1] or "";
 	Check("nouveautés : réglage écrit", w:find("ui_nouveautes=off", 1, true) ~= nil);
 	Check("nouveautés : ajouts actuels gelés", w:find("ui_boutons=on", 1, true) and w:find("wmd_accel=20", 1, true)
-		and w:find("ui_rapports=on", 1, true) and w:find("ui_formations=on", 1, true));
+		and w:find("ui_rapports=on", 1, true) and w:find("ui_formations=on", 1, true)
+		and w:find("ui_epingles_touches=on", 1, true));
 	Check("nouveautés : valeur du fichier gardée", w:find("ui_logement", 1, true) == nil);
 	Check("nouveautés : ni correctifs ni recentrage", w:find("ui_merveilles", 1, true) == nil
-		and w:find("ui_epingles", 1, true) == nil and w:find("ui_recentrage", 1, true) == nil
+		and w:find("ui_epingles=", 1, true) == nil and w:find("ui_recentrage", 1, true) == nil
 		and w:find("ameliorations", 1, true) == nil);
 	m.show();
 	Check("nouveautés : relues désactivées", m.Row("Nouveautés d'interface des mises à jour").PullDown.button.text == "Désactivé"

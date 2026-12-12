@@ -206,6 +206,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_AIDE" Language="zh_Hans_CN">
 			<Text>没有变化时不再重建地图标记及其列表：减少多人游戏中的卡顿。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="zh_Hans_CN">
+			<Text>地图标记快捷键</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="zh_Hans_CN">
+			<Text>Shift+A 打开光标下单元格的地图标记窗口，Shift+D 删除你在该单元格的标记，Shift+S 隐藏或显示所有地图标记。在该窗口中，双击图标即可确认。这些是 Detailed Map Tacks 的按键；启用该模组时会使用它自己的快捷键。隐藏标记只影响你自己的屏幕。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="zh_Hans_CN">
 			<Text>从一开始显示整张地图</Text>
 		</Row>
