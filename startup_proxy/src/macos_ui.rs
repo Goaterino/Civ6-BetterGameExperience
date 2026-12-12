@@ -8,13 +8,15 @@
 //!   (WorldTracker.lua, WorldTrackerResearch.xml, WorldTrackerCivic.xml). L'excédent « (+z) » est
 //!   lu dans GameCore par l'export `BgdExcedent` du proxy (proxy/src/avancement_mac.rs), par la
 //!   native `Civ6Proxy_MacExcedent(joueur, quoi)` ; sans lui, « x/y » seul.
+//! - les correctifs en texte seul de Windows (FIXES, pause, épingles, espions, merveilles, écran
+//!   d'accord, bannières, formations, équipes), avec les mêmes réglages et les mêmes défauts.
 
 use super::journal::log;
 use super::options::{argument_n, lire, publier, rendre, LuaCFn};
 use super::salon::PROXY;
 use super::ui_texte;
 use std::ffi::{c_char, c_int, c_void, CString};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 extern "C" {
     fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
@@ -94,14 +96,154 @@ unsafe fn avancement(l: *mut c_void, src: &[u8]) -> Result<(Vec<u8>, &'static st
 }
 
 // ---------------------------------------------------------------------------------------------
+// Correctifs en texte seul (proxy/src/ui_texte.rs), les mêmes que sous Windows.
+
+/// CityBannerInstances.xml a reçu les calques des boutons : CityBannerManager.lua peut les déplacer.
+static CALQUES: AtomicBool = AtomicBool::new(false);
+
+/// Correctif simple : `quoi` si appliqué, None (journalisé) sinon.
+fn appliquer(nom: &str, r: Result<Vec<u8>, String>, quoi: &str, notes: &mut Vec<String>) -> Option<Vec<u8>> {
+    match r {
+        Ok(t) => {
+            notes.push(quoi.into());
+            Some(t)
+        }
+        Err(e) => {
+            log(&format!("ui : {nom} : « {quoi} » laissé tel quel : {e}"));
+            None
+        }
+    }
+}
+
+/// DiplomacyDealView.lua : bouton d'or, quantités, luxes. La porte de fin de tour
+/// (`patch_accord_fin`) attend `Civ6RolloverProxy_FinAuto`, absente sous macOS.
+fn accords(cfg: &str, src: &[u8], notes: &mut Vec<String>) -> Option<Vec<u8>> {
+    const NOM: &str = "DiplomacyDealView.lua";
+    let mut t = appliquer(NOM, ui_texte::patch_accord_or(src), "bouton d'or disponible réactivé", notes);
+    if reglage(cfg, "ui_accord_quantites", true) {
+        t = appliquer(NOM, ui_texte::patch_accord_quantites(t.as_deref().unwrap_or(src)), "Maj+clic et Ctrl+clic sur les ressources, l'or et la faveur", notes).or(t);
+    }
+    if reglage(cfg, "ui_accord_luxes", true) {
+        t = appliquer(NOM, ui_texte::patch_accord_luxes(t.as_deref().unwrap_or(src)), "luxes non échangeables grisés", notes).or(t);
+    }
+    if reglage(cfg, "ui_diag_accords", false) {
+        notes.push("diagnostic des accords".into());
+        t = Some(ui_texte::patch_diag_accords(t.as_deref().unwrap_or(src)));
+    }
+    t
+}
+
+/// CityBannerManager.lua : boutons au-dessus des bannières (si les calques sont là), recentrage,
+/// clic droit sur la production, alerte de logement.
+fn bannieres(cfg: &str, src: &[u8], notes: &mut Vec<String>) -> Option<Vec<u8>> {
+    let voulu = reglage(cfg, "ui_boutons", true);
+    let boutons = voulu && CALQUES.load(Ordering::Relaxed);
+    if voulu && !boutons {
+        log("ui : calques absents de CityBannerInstances.xml, boutons laissés dans les bannières");
+    }
+    let recentrage = reglage(cfg, "ui_recentrage", false);
+    let (t, n) = ui_texte::patch_lua(src, boutons, recentrage);
+    for x in &n {
+        log(&format!("ui : CityBannerManager.lua : {x}"));
+    }
+    if t.is_some() {
+        notes.push(format!("boutons {}, recentrage {}", if boutons { "au-dessus" } else { "inchangés" }, if recentrage { "gardé" } else { "retiré" }));
+    }
+    let mut blocs: Vec<&str> = Vec::new();
+    if reglage(cfg, "ui_banniere_annuler", true) {
+        blocs.push(ui_texte::ANNULER_BLOCK);
+        notes.push("clic droit sur la production du bandeau : retrait".into());
+    }
+    if reglage(cfg, "ui_logement", true) {
+        blocs.push(ui_texte::LOGEMENT_BLOCK);
+        notes.push("alerte de logement sur le bandeau".into());
+    }
+    if blocs.is_empty() {
+        return t;
+    }
+    Some(ui_texte::append_blocks(t.as_deref().unwrap_or(src), &blocs))
+}
+
+/// ProductionPanel.lua après `patch_production_panel` : formation la plus haute sur le bouton
+/// principal. Le badge des quartiers et la production en réserve lisent GameCore (à venir).
+fn production(cfg: &str, src: &[u8], notes: &mut Vec<String>) -> Option<Vec<u8>> {
+    if !reglage(cfg, "ui_formations", true) {
+        return None;
+    }
+    notes.push("formation la plus haute sur le bouton principal".into());
+    Some(ui_texte::append_blocks(src, &[ui_texte::FORMATIONS_BLOCK]))
+}
+
+/// Les correctifs en texte seul pour ce script (nom en minuscules) : le texte et ce qui est fait.
+fn texte_seul(cfg: &str, nom: &str, src: &[u8]) -> Option<(Vec<u8>, Vec<String>)> {
+    let mut notes = Vec::new();
+    let t = if reglage(cfg, "ui_epingles", true) && ui_texte::OPTIMIZED.contains(&nom) {
+        notes.push("épingles allégées".into());
+        Some(ui_texte::patch_epingles(src, nom, true, false))
+    } else if reglage(cfg, "ui_espions", true) && nom == "espionagesupport.lua" {
+        notes.push("taux de succès des espions avec l'évasion".into());
+        Some(ui_texte::patch_espions(src))
+    } else if reglage(cfg, "ui_merveilles", true) && nom == "productionhelper.lua" {
+        notes.push("rattrapage des merveilles".into());
+        Some(ui_texte::patch_merveilles(src))
+    } else if nom == "pausepanel.lua" {
+        appliquer("PausePanel.lua", ui_texte::patch_pause(src), "fenêtre de pause mise en file une seule fois", &mut notes)
+    } else if nom == "diplomacydealview.lua" {
+        accords(cfg, src, &mut notes)
+    } else if nom == "citybannermanager.lua" {
+        bannieres(cfg, src, &mut notes)
+    } else if let Some((fichier, patch, quoi)) = ui_texte::FIXES.iter().find(|(f, _, _)| f.eq_ignore_ascii_case(nom)) {
+        ui_texte::MESURE_MOUVEMENTS.store(reglage(cfg, "ui_mesure_mouvements", false), Ordering::Relaxed);
+        let t = appliquer(fichier, patch(src), quoi, &mut notes);
+        if nom == "productionpanel.lua" {
+            production(cfg, t.as_deref().unwrap_or(src), &mut notes).or(t)
+        } else {
+            t
+        }
+    } else {
+        None
+    };
+    t.map(|t| (t, notes))
+}
+
+/// Nom d'un script déjà corrigé ailleurs (salon, départ) auquel s'ajoute un correctif de FIXES :
+/// InGame.lua (raccourcis), ActionPanel.lua (touche Entrée).
+const ENCHAINES: [&str; 2] = ["ingame.lua", "actionpanel.lua"];
+
+// ---------------------------------------------------------------------------------------------
 // Aiguillage.
 
 /// Script Lua de l'interface (nom en minuscules) : le texte corrigé, une erreur, ou None.
 pub unsafe fn lua(l: *mut c_void, nom: &str, src: &[u8]) -> Option<Result<(Vec<u8>, &'static str), String>> {
-    match nom {
-        SCRIPT_AVANCEMENT if active("ui_avancement", true) => Some(avancement(l, src)),
-        _ => None,
+    let cfg = lire().unwrap_or_default();
+    if nom == SCRIPT_AVANCEMENT && reglage(&cfg, "ui_avancement", true) {
+        return Some(avancement(l, src));
     }
+    if ENCHAINES.contains(&nom) {
+        return None;
+    }
+    texte_seul(&cfg, nom, src).map(|(t, notes)| {
+        log(&format!("ui : {nom} : {}", notes.join(" ; ")));
+        Ok((t, "ui : correctifs d'interface"))
+    })
+}
+
+/// Dernière passe sur tout script compilé (nom en minuscules), corrigé ou non (`texte` None) :
+/// le correctif de FIXES d'InGame.lua et d'ActionPanel.lua après celui du départ, puis les équipes
+/// absentes de `Teams` tolérées. Some si le texte change, avec ce qui est fait.
+pub fn finir(nom: &str, src: &[u8], texte: Option<&[u8]>) -> Option<(Vec<u8>, Vec<String>)> {
+    let mut notes = Vec::new();
+    let mut t: Option<Vec<u8>> = None;
+    if ENCHAINES.contains(&nom) {
+        if let Some((fichier, patch, quoi)) = ui_texte::FIXES.iter().find(|(f, _, _)| f.eq_ignore_ascii_case(nom)) {
+            t = appliquer(fichier, patch(texte.unwrap_or(src)), quoi, &mut notes);
+        }
+    }
+    if let Some(e) = ui_texte::patch_equipes(t.as_deref().or(texte).unwrap_or(src)) {
+        notes.push("équipes absentes de Teams tolérées".into());
+        t = Some(e);
+    }
+    t.map(|t| (t, notes))
 }
 
 /// Fichier XML de l'interface (nom en minuscules) : le texte corrigé et ce qui est fait, ou None.
@@ -109,6 +251,15 @@ pub fn xml(nom: &str, texte: &[u8]) -> Option<(Result<Vec<u8>, String>, &'static
     match nom {
         "worldtrackerresearch.xml" | "worldtrackercivic.xml" if active("ui_avancement", true) => {
             Some((ui_texte::patch_avancement_xml(texte), "ui"))
+        }
+        "citybannerinstances.xml" => {
+            CALQUES.store(false, Ordering::Relaxed);
+            if !active("ui_boutons", true) {
+                return None;
+            }
+            let r = ui_texte::patch_xml(texte);
+            CALQUES.store(r.is_ok(), Ordering::Relaxed);
+            Some((r, "ui"))
         }
         _ => None,
     }
@@ -133,5 +284,71 @@ mod tests {
         let texte = ui_texte::patch_avancement(src).unwrap();
         assert!(texte.starts_with(src));
         assert!(CALE_AVANCEMENT.contains("BGD_Excedent = function"));
+    }
+
+    /// Chaque correctif sur les fichiers du jeu Mac installé (ignoré sans le jeu) : appliqué, et
+    /// le texte obtenu passe `luac -p` quand l'original le passe.
+    #[test]
+    fn fichiers_du_jeu() {
+        let Some(home) = std::env::var_os("HOME") else { return };
+        let racine = std::path::Path::new(&home).join("Library/Application Support/Steam/steamapps/common/Sid Meier's Civilization VI/Civ6.app/Contents/Assets");
+        if !racine.is_dir() {
+            return;
+        }
+        let mut fichiers = Vec::new();
+        let mut pile = vec![racine];
+        while let Some(d) = pile.pop() {
+            for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    pile.push(p);
+                } else {
+                    fichiers.push(p);
+                }
+            }
+        }
+        let attendus = [
+            "pausepanel.lua", "diplomacydealview.lua", "citybannermanager.lua", "espionagesupport.lua", "productionhelper.lua",
+            "mappinmanager.lua", "diplomacyactionview.lua", "minimappanel.lua", "selectedunit.lua", "citystates.lua", "citypanel.lua",
+            "unitflagmanager.lua", "productionpanel.lua", "greatpeoplepopup.lua", "civilopediapage_greatperson.lua",
+        ];
+        let luac = std::process::Command::new("luac").arg("-v").output().is_ok();
+        let compile = |t: &[u8]| {
+            let f = std::env::temp_dir().join(format!("bge_ui_{}.lua", std::process::id()));
+            std::fs::write(&f, t).unwrap();
+            let ok = std::process::Command::new("luac").arg("-p").arg(&f).output().map(|o| o.status.success()).unwrap_or(true);
+            let _ = std::fs::remove_file(&f);
+            ok
+        };
+        let mut vus = std::collections::BTreeSet::new();
+        CALQUES.store(true, Ordering::Relaxed);
+        for p in &fichiers {
+            let nom = p.file_name().unwrap().to_string_lossy().to_ascii_lowercase();
+            if !attendus.contains(&nom.as_str()) {
+                continue;
+            }
+            let src = std::fs::read(p).unwrap();
+            let (t, notes) = texte_seul("", &nom, &src).unwrap_or_else(|| panic!("{} : rien appliqué", p.display()));
+            assert!(!notes.is_empty(), "{}", p.display());
+            if luac && compile(&src) {
+                assert!(compile(&t), "{} : ne compile plus ({notes:?})", p.display());
+            }
+            vus.insert(nom);
+        }
+        for a in attendus {
+            assert!(vus.contains(a), "{a} absent du jeu");
+        }
+        // Les calques visent les cadres de Gathering Storm (le jeu de base ne les a pas).
+        let xml = std::fs::read(fichiers.iter().find(|p| p.ends_with("DLC/Expansion2/UI/CityBanners/CityBannerInstances.xml")).unwrap()).unwrap();
+        ui_texte::patch_xml(&xml).unwrap();
+        for nom in ENCHAINES {
+            let p = fichiers.iter().find(|p| p.file_name().is_some_and(|n| n.eq_ignore_ascii_case(nom))).unwrap();
+            let src = std::fs::read(p).unwrap();
+            let (t, notes) = finir(nom, &src, Some(&src)).unwrap();
+            assert!(notes.len() >= 1, "{nom}");
+            if luac && compile(&src) {
+                assert!(compile(&t), "{nom} ne compile plus");
+            }
+        }
     }
 }
