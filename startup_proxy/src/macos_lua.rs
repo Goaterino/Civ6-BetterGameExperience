@@ -67,6 +67,8 @@ unsafe extern "C" fn loadbuffer(l: *mut c_void, buff: *const c_char, size: usize
     if name.is_null() || buff.is_null() {
         return hks(l, reglages, buff, size, name);
     }
+    // Le jeu peut poser ses propres gestionnaires de signaux après nous : le nôtre est remis.
+    super::plantage::installer("à la compilation d'un script");
     let chunk = CStr::from_ptr(name).to_string_lossy();
     let original = std::slice::from_raw_parts(buff as *const u8, size);
     // Reprises de mods, étape 1 : le texte entier remplacé (fichier du mod neutralisé…).

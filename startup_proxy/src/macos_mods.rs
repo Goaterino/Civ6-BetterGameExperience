@@ -86,6 +86,9 @@ unsafe extern "C-unwind" fn mac_charger(l: *mut c_void) -> c_int {
 
 /// `Civ6Proxy_MacFinRoute(6 entiers)` : « départ,fin » de la route, ou "".
 unsafe extern "C-unwind" fn mac_fin_route(l: *mut c_void) -> c_int {
+    if APPELS_ROUTE.fetch_add(1, Ordering::Relaxed) < 5 {
+        log("mods : Civ6Proxy_MacFinRoute appelée");
+    }
     let a: [i32; 6] = std::array::from_fn(|i| argument_n(l, i as c_int + 1).trim().parse::<f64>().map(|v| v as i32).unwrap_or(-1));
     let mut sortie = [0i32; 2];
     let lu = super::ui::export("BgdFinRoute")
@@ -112,6 +115,7 @@ end
 
 const NATIVES: [(LuaCFn, &str); 2] = [(mac_charger, "Civ6Proxy_Charger\0"), (mac_fin_route, "Civ6Proxy_MacFinRoute\0")];
 
+static APPELS_ROUTE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static PUBLIE_LOG: AtomicBool = AtomicBool::new(false);
 
 unsafe fn publier_natives(l: *mut c_void) {
