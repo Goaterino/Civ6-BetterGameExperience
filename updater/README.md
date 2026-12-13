@@ -67,7 +67,7 @@ emplacement fixe, il s'appelle `BetterGameExperience.exe`.
 - **Compatibilité** : un installeur de la v0.3.0 ou d'avant refuse les releases suivantes (fichiers
   inconnus) et demande de télécharger le nouvel installeur depuis la page de la release.
 - **Droits** : si le dossier du jeu n'est pas modifiable (Program Files), seule la pose est relancée
-  en administrateur (`--apply`, invite UAC, sans fenêtre). Ce processus vérifie d'abord que le
+  en administrateur (`--apply`, invite UAC ; ce processus n'ouvre aucune fenêtre). Ce processus vérifie d'abord que le
   dossier reçu est bien celui du jeu (sinon il s'arrête sans rien écrire), puis revérifie la
   signature du manifeste et le SHA-256. Chaque DLL est lue une seule fois dans
   `%TEMP%\BetterGameExperience`, contrôlée en mémoire, et ce sont ces octets-là qui sont écrits :
@@ -78,29 +78,52 @@ emplacement fixe, il s'appelle `BetterGameExperience.exe`.
   jeu le lance là, et l'option de lancement Steam le désigne : peu importe où le joueur a
   téléchargé l'exe, et la copie suit le dernier installeur lancé. Elle garde ce nom fixe, sans
   version : l'option de lancement d'un joueur la désigne encore.
-- **Anciens installeurs** : à l'ouverture de sa fenêtre, un installeur de release retire, dans son
-  propre dossier (d'habitude les téléchargements), ceux téléchargés avant lui :
-  `BetterGameExperience.exe` et `BetterGameDLLs.exe` (noms d'avant la version dans le nom), et les
-  `BetterGameExperience_V<version>.exe` de même version ou plus anciens, doublons « (1) » du
-  navigateur compris. Jamais un plus récent, ni rien à l'emplacement fixe ; une compilation locale
-  (sans `BGD_RELEASE`) ne retire rien.
+- **Anciens installeurs** : l'installeur ne touche pas aux fichiers du dossier où le joueur l'a
+  téléchargé. Jusqu'à la v0.16, il y supprimait les installeurs plus anciens : effacer des `.exe`
+  dans les téléchargements compte parmi ce que les antivirus prêtent aux logiciels malveillants.
+- **Jeu en cours** : le proxy de démarrage crée dans le jeu le mutex `Local\BetterGameExperience.Jeu`
+  (`noms::MUTEX_JEU`), que l'installeur cherche (`OpenMutexW`), sans parcourir la liste des
+  processus. Un jeu sans le proxy n'a rien de BetterGameExperience chargé : l'installer est sans
+  risque. Un proxy d'avant la v0.17 ne crée pas ce mutex : avant d'écrire, l'installation attend
+  (une minute au plus) qu'aucun proxy posé ne soit verrouillé (`ERROR_SHARING_VIOLATION` à
+  l'ouverture en écriture), puis demande de fermer le jeu.
 - **Pas de console, pas de processus caché** : l'exe est une application fenêtrée, et ne lance
-  aucun programme sans fenêtre. Les téléchargements passent par WinHTTP, la détection du jeu en
-  cours par la liste des processus (Toolhelp), la relance du jeu par le shell (`steam://`). Un
-  `curl.exe` ou un `tasklist` lancé en cachette est l'un des comportements que les antivirus
-  prêtent aux logiciels malveillants.
+  aucun programme sans fenêtre. Les téléchargements passent par WinHTTP, la relance du jeu par le
+  shell (`steam://`). Un `curl.exe` ou un `tasklist` lancé en cachette est l'un des comportements
+  que les antivirus prêtent aux logiciels malveillants.
 - **Ressources** ([build.rs](build.rs), [ressources/](ressources/)) : un manifeste (pas d'élévation
   au lancement, `asInvoker` ; comctl32 v6 ; Windows 7 à 11 ; DPI du système) et les informations de
-  version (Propriétés > Détails : description, éditeur, version de la release). La release compile
+  version (Propriétés > Détails : description, éditeur, version de l'installeur, celle de
+  [Cargo.toml](Cargo.toml), et non celle de la release : voir « Hash stable »). La release compile
   l'installeur avec la chaîne MSVC, dont `rc.exe` compile les ressources, CRT liée statiquement
   ([.cargo/config.toml](.cargo/config.toml)) : `cargo +stable-x86_64-pc-windows-msvc build --release`,
   avec les Build Tools de Visual Studio. La chaîne GNU compile aussi l'installeur, sans ressources si
   elle n'a pas `windres`.
-- **Fenêtres** : le TaskDialog vient de comctl32 v6, qu'active le manifeste embarqué. Sans lui
-  (compilation GNU sans `windres`), `gui.rs` l'active au démarrage par un contexte d'activation, à
-  partir d'un manifeste écrit dans `%TEMP%\BetterGameExperience`.
+- **Fenêtres** : le TaskDialog vient de comctl32 v6, qu'active le manifeste embarqué. Avec la chaîne
+  MSVC, `TaskDialogIndirect` est importé comme toute fonction de Windows, sans `GetProcAddress` (une
+  résolution dynamique compte parmi les traits suspects) ; le manifeste est aussi dans l'exe des
+  tests, qui sans lui ne se lancerait pas. Avec la chaîne GNU (développement), sans `windres` donc
+  sans manifeste, `gui.rs` cherche la fonction et active au besoin comctl32 v6 par un contexte
+  d'activation, à partir d'un manifeste écrit dans `%TEMP%\BetterGameExperience`.
 - **À jour** : le SHA-256 de la DLL installée est celui du manifeste. L'installeur ne se fie pas au
   numéro de release gravé dans les DLL : une compilation locale n'en a pas.
+
+## Hash stable
+
+Chaque nouvel exe repart de zéro auprès des antivirus : leurs modèles jugent suspect un fichier que
+personne n'a encore vu. L'installeur garde donc le même hash d'une release à l'autre tant que son
+code ne change pas :
+- il ne contient rien de la release : ni `BGD_RELEASE` (que le workflow retire de son
+  environnement), ni la version du tag. Sa version est celle de [Cargo.toml](Cargo.toml), à monter
+  quand son code change ;
+- la compilation est reproductible : `/Brepro` (ni date ni identifiant aléatoire dans l'en-tête PE),
+  `--locked`, et une version de Rust figée pour lui dans le workflow de release (`INSTALLEUR_RUST`) ;
+- la signature Authenticode, horodatée, change à chaque fois : [signer.ps1](../release/signer.ps1)
+  compare l'exe compilé, hors signature, à celui de la dernière release publiée et, s'ils sont
+  identiques, reprend la copie déjà signée octet pour octet.
+
+Le nom du fichier téléchargé (`BetterGameExperience_V<version>.exe`) suit toujours la release : il ne
+compte pas dans le hash.
 
 ## Langues
 

@@ -36,7 +36,10 @@ pub fn from_command(exe: &Path) -> Option<PathBuf> {
     exe.ancestors().find(|dir| is_game_dir(dir)).map(Path::to_path_buf)
 }
 
-/// Civilization VI est lancé : `CivilizationVI.exe`, `CivilizationVI_DX12.exe`…
+/// Civilization VI tourne avec BetterGameExperience : son proxy de démarrage garde le mutex
+/// `noms::MUTEX_JEU`. Un jeu sans le proxy n'a rien de BetterGameExperience chargé, l'installer est
+/// sans risque ; un proxy d'avant la v0.17 ne crée pas ce mutex : l'installation attend alors que
+/// ses fichiers se libèrent (install.rs, `wait_unlocked`).
 pub fn running() -> bool {
-    win::process_names().iter().any(|n| n.to_lowercase().starts_with("civilizationvi"))
+    win::mutex_exists(crate::noms::MUTEX_JEU)
 }

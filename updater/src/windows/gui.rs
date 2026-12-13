@@ -1,7 +1,10 @@
 //! Fenêtres de l'installeur : le TaskDialog de Windows. Il vient de comctl32 v6, que le manifeste
-//! embarqué dans l'exe active (build.rs). Une compilation sans compilateur de ressources (chaîne GNU
-//! sans windres) n'a pas ce manifeste : `load` active alors comctl32 v6 par un contexte d'activation,
-//! à partir d'un manifeste écrit dans le dossier de travail.
+//! embarqué dans l'exe active (build.rs). Chaîne MSVC, celle de la release : TaskDialogIndirect est
+//! importé directement, comme n'importe quelle fonction de Windows (une résolution dynamique par
+//! GetProcAddress compte parmi ce que les antivirus jugent suspect). Chaîne GNU, pour le
+//! développement : le compilateur de ressources peut manquer, et le manifeste avec lui ; `load`
+//! cherche alors la fonction, en activant au besoin comctl32 v6 par un contexte d'activation, à
+//! partir d'un manifeste écrit dans le dossier de travail.
 #![allow(non_snake_case, clippy::upper_case_acronyms)]
 
 use std::cell::Cell;
@@ -80,6 +83,7 @@ pub const LANGUAGE_CHANGED: i32 = -1;
 /// Rendu par `ask` quand le joueur a coché ou décoché la case de la page.
 pub const TOGGLED: i32 = -2;
 
+#[cfg(not(target_env = "msvc"))]
 const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <dependency><dependentAssembly>
@@ -90,6 +94,14 @@ const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?
 "#;
 
 static TASK_DIALOG: OnceLock<Option<TaskDialogIndirect>> = OnceLock::new();
+
+// Le manifeste embarqué (build.rs, aussi dans l'exe des tests) lie comctl32 v6, qui exporte
+// TaskDialogIndirect ; sans lui, le chargeur refuserait de lancer l'exe.
+#[cfg(target_env = "msvc")]
+#[link(name = "comctl32")]
+extern "system" {
+    fn TaskDialogIndirect(cfg: *const TASKDIALOGCONFIG, button: *mut i32, radio: *mut i32, checked: *mut i32) -> i32;
+}
 
 #[derive(Clone, Copy)]
 pub enum Icon {
@@ -121,8 +133,16 @@ struct Ctx<'a> {
     toggled: Cell<bool>,
 }
 
-/// TaskDialogIndirect de comctl32 v6 : celui qu'active le manifeste embarqué (build.rs), sinon,
-/// pour une compilation sans compilateur de ressources, celui d'un contexte d'activation.
+/// TaskDialogIndirect de comctl32 v6, importé (chaîne MSVC).
+#[cfg(target_env = "msvc")]
+fn load() -> Option<TaskDialogIndirect> {
+    unsafe { win::SetProcessDPIAware() };
+    Some(TaskDialogIndirect)
+}
+
+/// TaskDialogIndirect de comctl32 v6 : celui qu'active le manifeste embarqué, s'il y en a un, sinon
+/// celui d'un contexte d'activation (chaîne GNU, développement).
+#[cfg(not(target_env = "msvc"))]
 fn load() -> Option<TaskDialogIndirect> {
     unsafe { win::SetProcessDPIAware() };
     // comctl32 v5, chargé sans manifeste, n'a pas TaskDialogIndirect.
