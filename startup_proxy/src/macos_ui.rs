@@ -9,7 +9,9 @@
 //!   lu dans GameCore par l'export `BgdExcedent` du proxy (proxy/src/avancement_mac.rs), par la
 //!   native `Civ6Proxy_MacExcedent(joueur, quoi)` ; sans lui, « x/y » seul.
 //! - les correctifs en texte seul de Windows (FIXES, pause, épingles, espions, merveilles, écran
-//!   d'accord, bannières, formations, équipes), avec les mêmes réglages et les mêmes défauts.
+//!   d'accord, bannières, formations, équipes), avec les mêmes réglages et les mêmes défauts ;
+//! - `ui_reduction_quartiers` et `ui_debordement` (on) : badge des quartiers et production en
+//!   réserve, lus dans GameCore par `BgdCoutQuartier` et `BgdDebordement` (avancement_mac.rs).
 
 use super::journal::log;
 use super::options::{argument_n, lire, publier, rendre, LuaCFn};
@@ -79,6 +81,81 @@ unsafe extern "C-unwind" fn mac_excedent(l: *mut c_void) -> c_int {
 
 const NATIVES_AVANCEMENT: [(LuaCFn, &str); 1] = [(mac_excedent, "Civ6Proxy_MacExcedent\0")];
 
+/// Un export du proxy de forme `(i32, i32, *mut f64) -> 1|0`, rendu en texte ("" si rien).
+unsafe fn lecture(nom: &str, l: *mut c_void) -> c_int {
+    let (a, b) = (argument_n(l, 1), argument_n(l, 2));
+    let (a, b) = (a.trim().parse::<i32>().unwrap_or(-1), b.trim().parse::<i32>().unwrap_or(-1));
+    let mut v = 0f64;
+    let lu = export(nom)
+        .map(|f| std::mem::transmute::<usize, unsafe extern "C" fn(i32, i32, *mut f64) -> i32>(f)(a, b, &mut v) == 1)
+        .unwrap_or(false);
+    rendre(l, &if lu && v.is_finite() { format!("{v}") } else { String::new() })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Badge des quartiers en réduction (ProductionPanel.lua) : coût enregistré lu dans GameCore.
+
+const CALE_QUARTIERS: &str = r#"
+-- macOS : natives à une seule chaîne (startup_proxy/src/macos_ui.rs).
+if Civ6Proxy_MacCoutQuartier ~= nil and BGD_CoutQuartier == nil then
+	BGD_CoutQuartier = function(joueur, index)
+		local s = Civ6Proxy_MacCoutQuartier(string.format("%.0f", tonumber(joueur) or -1), string.format("%.0f", tonumber(index) or -1));
+		if s == nil or s == "" then return nil; end
+		return tonumber(s);
+	end
+end
+"#;
+
+/// `Civ6Proxy_MacCoutQuartier(joueur, index)` : le coût, ou "".
+unsafe extern "C-unwind" fn mac_cout_quartier(l: *mut c_void) -> c_int {
+    lecture("BgdCoutQuartier", l)
+}
+
+const NATIVES_QUARTIERS: [(LuaCFn, &str); 1] = [(mac_cout_quartier, "Civ6Proxy_MacCoutQuartier\0")];
+
+// ---------------------------------------------------------------------------------------------
+// Production en réserve (CityPanel, bannières, ProductionPanel) : lue dans la file de la ville.
+
+const CALE_DEBORDEMENT: &str = r#"
+-- macOS : natives à une seule chaîne (startup_proxy/src/macos_ui.rs).
+if Civ6Proxy_MacDebordement ~= nil and BGD_Debordement == nil then
+	BGD_Debordement = function(joueur, ville)
+		local s = Civ6Proxy_MacDebordement(string.format("%.0f", tonumber(joueur) or -1), string.format("%.0f", tonumber(ville) or -1));
+		if s == nil or s == "" then return nil; end
+		return tonumber(s);
+	end
+end
+"#;
+
+/// `Civ6Proxy_MacDebordement(joueur, ville)` : les points en réserve, ou "".
+unsafe extern "C-unwind" fn mac_debordement(l: *mut c_void) -> c_int {
+    lecture("BgdDebordement", l)
+}
+
+const NATIVES_DEBORDEMENT: [(LuaCFn, &str); 1] = [(mac_debordement, "Civ6Proxy_MacDebordement\0")];
+
+/// Les natives de lecture posées pour le script en cours.
+#[derive(Clone, Copy, Default)]
+struct Lectures {
+    quartiers: bool,
+    debordement: bool,
+}
+
+/// Bloc de la production en réserve, précédé de sa cale ; seulement avec la native (sans elle, le
+/// bloc ne ferait rien, comme sous Windows).
+fn debordement(lu: Lectures, blocs: &mut Vec<&'static str>, notes: &mut Vec<String>, ou: &str) {
+    if lu.debordement {
+        blocs.push(CALE_DEBORDEMENT);
+        blocs.push(ui_texte::DEBORDEMENT_BLOCK);
+        notes.push(format!("production en réserve{ou}"));
+    }
+}
+
+/// Pose la native du coût des quartiers ; vrai si le bloc peut lire GameCore.
+unsafe fn publier_quartiers(l: *mut c_void) -> bool {
+    export("BgdCoutQuartier").is_some() && publier(l, &NATIVES_QUARTIERS)
+}
+
 /// WorldTracker.lua suivi de la cale et de `ui_avancement.lua`.
 unsafe fn avancement(l: *mut c_void, src: &[u8]) -> Result<(Vec<u8>, &'static str), String> {
     let texte = ui_texte::patch_avancement(src)?;
@@ -135,7 +212,7 @@ fn accords(cfg: &str, src: &[u8], notes: &mut Vec<String>) -> Option<Vec<u8>> {
 
 /// CityBannerManager.lua : boutons au-dessus des bannières (si les calques sont là), recentrage,
 /// clic droit sur la production, alerte de logement.
-fn bannieres(cfg: &str, src: &[u8], notes: &mut Vec<String>) -> Option<Vec<u8>> {
+fn bannieres(cfg: &str, src: &[u8], lu: Lectures, notes: &mut Vec<String>) -> Option<Vec<u8>> {
     let voulu = reglage(cfg, "ui_boutons", true);
     let boutons = voulu && CALQUES.load(Ordering::Relaxed);
     if voulu && !boutons {
@@ -154,6 +231,7 @@ fn bannieres(cfg: &str, src: &[u8], notes: &mut Vec<String>) -> Option<Vec<u8>> 
         blocs.push(ui_texte::ANNULER_BLOCK);
         notes.push("clic droit sur la production du bandeau : retrait".into());
     }
+    debordement(lu, &mut blocs, notes, " sur le bandeau");
     if reglage(cfg, "ui_logement", true) {
         blocs.push(ui_texte::LOGEMENT_BLOCK);
         notes.push("alerte de logement sur le bandeau".into());
@@ -164,18 +242,29 @@ fn bannieres(cfg: &str, src: &[u8], notes: &mut Vec<String>) -> Option<Vec<u8>> 
     Some(ui_texte::append_blocks(t.as_deref().unwrap_or(src), &blocs))
 }
 
-/// ProductionPanel.lua après `patch_production_panel` : formation la plus haute sur le bouton
-/// principal. Le badge des quartiers et la production en réserve lisent GameCore (à venir).
-fn production(cfg: &str, src: &[u8], notes: &mut Vec<String>) -> Option<Vec<u8>> {
-    if !reglage(cfg, "ui_formations", true) {
-        return None;
+/// ProductionPanel.lua après `patch_production_panel` : badge des quartiers en réduction (coût lu
+/// dans GameCore, celui du cache sans le proxy) et formation la plus haute sur le bouton principal.
+fn production(cfg: &str, src: &[u8], lu: Lectures, notes: &mut Vec<String>) -> Option<Vec<u8>> {
+    let quartiers = lu.quartiers;
+    let mut blocs: Vec<&str> = Vec::new();
+    if reglage(cfg, "ui_reduction_quartiers", true) {
+        if quartiers {
+            blocs.push(CALE_QUARTIERS);
+        }
+        blocs.push(ui_texte::QUARTIERS_BLOCK);
+        notes.push(if quartiers { "badge des quartiers en réduction (coût lu dans GameCore)" } else { "badge des quartiers en réduction (coût du cache)" }.into());
     }
-    notes.push("formation la plus haute sur le bouton principal".into());
-    Some(ui_texte::append_blocks(src, &[ui_texte::FORMATIONS_BLOCK]))
+    if reglage(cfg, "ui_formations", true) {
+        blocs.push(ui_texte::FORMATIONS_BLOCK);
+        notes.push("formation la plus haute sur le bouton principal".into());
+    }
+    debordement(lu, &mut blocs, notes, "");
+    (!blocs.is_empty()).then(|| ui_texte::append_blocks(src, &blocs))
 }
 
 /// Les correctifs en texte seul pour ce script (nom en minuscules) : le texte et ce qui est fait.
-fn texte_seul(cfg: &str, nom: &str, src: &[u8]) -> Option<(Vec<u8>, Vec<String>)> {
+/// `lu` : les natives de lecture de GameCore posées.
+fn texte_seul(cfg: &str, nom: &str, src: &[u8], lu: Lectures) -> Option<(Vec<u8>, Vec<String>)> {
     let mut notes = Vec::new();
     let t = if reglage(cfg, "ui_epingles", true) && ui_texte::OPTIMIZED.contains(&nom) {
         notes.push("épingles allégées".into());
@@ -191,12 +280,16 @@ fn texte_seul(cfg: &str, nom: &str, src: &[u8]) -> Option<(Vec<u8>, Vec<String>)
     } else if nom == "diplomacydealview.lua" {
         accords(cfg, src, &mut notes)
     } else if nom == "citybannermanager.lua" {
-        bannieres(cfg, src, &mut notes)
+        bannieres(cfg, src, lu, &mut notes)
     } else if let Some((fichier, patch, quoi)) = ui_texte::FIXES.iter().find(|(f, _, _)| f.eq_ignore_ascii_case(nom)) {
         ui_texte::MESURE_MOUVEMENTS.store(reglage(cfg, "ui_mesure_mouvements", false), Ordering::Relaxed);
         let t = appliquer(fichier, patch(src), quoi, &mut notes);
         if nom == "productionpanel.lua" {
-            production(cfg, t.as_deref().unwrap_or(src), &mut notes).or(t)
+            production(cfg, t.as_deref().unwrap_or(src), lu, &mut notes).or(t)
+        } else if nom == "citypanel.lua" && lu.debordement {
+            let mut blocs = Vec::new();
+            debordement(lu, &mut blocs, &mut notes, "");
+            Some(ui_texte::append_blocks(t.as_deref().unwrap_or(src), &blocs))
         } else {
             t
         }
@@ -222,7 +315,14 @@ pub unsafe fn lua(l: *mut c_void, nom: &str, src: &[u8]) -> Option<Result<(Vec<u
     if ENCHAINES.contains(&nom) {
         return None;
     }
-    texte_seul(&cfg, nom, src).map(|(t, notes)| {
+    let lu = Lectures {
+        quartiers: nom == "productionpanel.lua" && reglage(&cfg, "ui_reduction_quartiers", true) && publier_quartiers(l),
+        debordement: matches!(nom, "productionpanel.lua" | "citypanel.lua" | "citybannermanager.lua")
+            && reglage(&cfg, "ui_debordement", true)
+            && export("BgdDebordement").is_some()
+            && publier(l, &NATIVES_DEBORDEMENT),
+    };
+    texte_seul(&cfg, nom, src, lu).map(|(t, notes)| {
         log(&format!("ui : {nom} : {}", notes.join(" ; ")));
         Ok((t, "ui : correctifs d'interface"))
     })
@@ -328,7 +428,7 @@ mod tests {
                 continue;
             }
             let src = std::fs::read(p).unwrap();
-            let (t, notes) = texte_seul("", &nom, &src).unwrap_or_else(|| panic!("{} : rien appliqué", p.display()));
+            let (t, notes) = texte_seul("", &nom, &src, Lectures { quartiers: true, debordement: true }).unwrap_or_else(|| panic!("{} : rien appliqué", p.display()));
             assert!(!notes.is_empty(), "{}", p.display());
             if luac && compile(&src) {
                 assert!(compile(&t), "{} : ne compile plus ({notes:?})", p.display());
