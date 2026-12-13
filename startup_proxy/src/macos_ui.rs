@@ -192,8 +192,9 @@ fn appliquer(nom: &str, r: Result<Vec<u8>, String>, quoi: &str, notes: &mut Vec<
     }
 }
 
-/// DiplomacyDealView.lua : bouton d'or, quantités, luxes. La porte de fin de tour
-/// (`patch_accord_fin`) attend `Civ6RolloverProxy_FinAuto`, absente sous macOS.
+/// DiplomacyDealView.lua : bouton d'or, quantités, luxes, pas d'accord vers un humain pendant le
+/// passage de tour (`patch_accord_fin`, porte lue par `Civ6RolloverProxy_FinAuto` de la cale du
+/// départ).
 fn accords(cfg: &str, src: &[u8], notes: &mut Vec<String>) -> Option<Vec<u8>> {
     const NOM: &str = "DiplomacyDealView.lua";
     let mut t = appliquer(NOM, ui_texte::patch_accord_or(src), "bouton d'or disponible réactivé", notes);
@@ -202,6 +203,13 @@ fn accords(cfg: &str, src: &[u8], notes: &mut Vec<String>) -> Option<Vec<u8>> {
     }
     if reglage(cfg, "ui_accord_luxes", true) {
         t = appliquer(NOM, ui_texte::patch_accord_luxes(t.as_deref().unwrap_or(src)), "luxes non échangeables grisés", notes).or(t);
+    }
+    // Pas d'accord vers un humain pendant le passage de tour ; la porte de la fin de tour
+    // automatique arrive par la cale du départ (Civ6RolloverProxy_FinAuto, natives posées par `lua`).
+    if let Some(mut f) = appliquer(NOM, ui_texte::patch_accord_fin(t.as_deref().unwrap_or(src)), "pas d'accord vers un humain pendant le passage de tour", notes) {
+        f.extend_from_slice(b"\r\n");
+        f.extend_from_slice(super::depart::cale().as_bytes());
+        t = Some(f);
     }
     if reglage(cfg, "ui_diag_accords", false) {
         notes.push("diagnostic des accords".into());
@@ -314,6 +322,9 @@ pub unsafe fn lua(l: *mut c_void, nom: &str, src: &[u8]) -> Option<Result<(Vec<u
     }
     if ENCHAINES.contains(&nom) {
         return None;
+    }
+    if nom == "diplomacydealview.lua" && !super::depart::publier_natives(l) {
+        log("ui : DiplomacyDealView.lua : native du départ non posée, accords bloqués au minuteur écoulé seul");
     }
     let lu = Lectures {
         quartiers: nom == "productionpanel.lua" && reglage(&cfg, "ui_reduction_quartiers", true) && publier_quartiers(l),
@@ -435,6 +446,10 @@ mod tests {
             let src = std::fs::read(p).unwrap();
             let (t, notes) = texte_seul("", &nom, &src, Lectures { quartiers: true, debordement: true }).unwrap_or_else(|| panic!("{} : rien appliqué", p.display()));
             assert!(!notes.is_empty(), "{}", p.display());
+            if nom == "diplomacydealview.lua" {
+                let has = |m: &str| t.windows(m.len()).any(|w| w == m.as_bytes());
+                assert!(has("ui_accord_fin.lua") && has("Civ6RolloverProxy_FinAuto = function"), "{} : porte des accords", p.display());
+            }
             if luac && compile(&src) {
                 assert!(compile(&t), "{} : ne compile plus ({notes:?})", p.display());
             }
