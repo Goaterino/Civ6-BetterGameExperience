@@ -42,7 +42,7 @@ fn active(cle: &str, defaut: bool) -> bool {
 }
 
 /// Une fonction exportée par le proxy de GameCore, None sans lui.
-unsafe fn export(nom: &str) -> Option<usize> {
+pub(crate) unsafe fn export(nom: &str) -> Option<usize> {
     let h = PROXY.load(Ordering::Relaxed) as *mut c_void;
     if h.is_null() {
         return None;

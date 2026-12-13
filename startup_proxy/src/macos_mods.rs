@@ -6,8 +6,9 @@
 //!   (celui que macos_lua.rs a détourné, appelé directement) : la fonction compilée, ou le message
 //!   d'erreur, reste sur la pile et est rendue, comme sous Windows. C'est la seule native du
 //!   chargeur qui ne rend pas une chaîne.
-//! - `Civ6Proxy_FinRoute` (tours des routes commerciales) n'est pas encore portée : sans elle, le
-//!   bloc des drapeaux n'affiche que les charges.
+//! - `Civ6Proxy_FinRoute` (tours des routes commerciales) : la native `Civ6Proxy_MacFinRoute` rend
+//!   « départ,fin » (BgdFinRoute du proxy GameCore, avancement_mac.rs), que la cale ajoutée au
+//!   script redécoupe en deux valeurs, comme la native Windows.
 //! - La langue de l'écran des rapports est lue par `Localization::GetCurrentLanguage`, exportée par
 //!   GameCore ; les fichiers du jeu sont relus dans `Civ6.app/Contents/Assets`.
 
@@ -83,14 +84,40 @@ unsafe extern "C-unwind" fn mac_charger(l: *mut c_void) -> c_int {
     1
 }
 
-const NATIVES: [(LuaCFn, &str); 1] = [(mac_charger, "Civ6Proxy_Charger\0")];
+/// `Civ6Proxy_MacFinRoute(6 entiers)` : « départ,fin » de la route, ou "".
+unsafe extern "C-unwind" fn mac_fin_route(l: *mut c_void) -> c_int {
+    let a: [i32; 6] = std::array::from_fn(|i| argument_n(l, i as c_int + 1).trim().parse::<f64>().map(|v| v as i32).unwrap_or(-1));
+    let mut sortie = [0i32; 2];
+    let lu = super::ui::export("BgdFinRoute")
+        .map(|f| std::mem::transmute::<usize, unsafe extern "C" fn(*const i32, *mut i32) -> i32>(f)(a.as_ptr(), sortie.as_mut_ptr()) == 1)
+        .unwrap_or(false);
+    super::options::rendre(l, &if lu { format!("{},{}", sortie[0], sortie[1]) } else { String::new() })
+}
+
+/// Rend `Civ6Proxy_FinRoute` (fin, départ) comme sous Windows ; ajoutée aux scripts repris.
+const CALE_FIN_ROUTE: &str = r#"
+-- macOS : natives à une seule chaîne (startup_proxy/src/macos_mods.rs).
+if Civ6Proxy_MacFinRoute ~= nil and Civ6Proxy_FinRoute == nil then
+	Civ6Proxy_FinRoute = function(...)
+		local a = {...};
+		for i = 1, 6 do a[i] = string.format("%.0f", tonumber(a[i]) or -1); end
+		local s = Civ6Proxy_MacFinRoute(a[1], a[2], a[3], a[4], a[5], a[6]);
+		if s == nil or s == "" then return nil; end
+		local depart, fin = string.match(s, "^(-?%d+),(-?%d+)$");
+		if depart == nil then return nil; end
+		return tonumber(fin), tonumber(depart);
+	end
+end
+"#;
+
+const NATIVES: [(LuaCFn, &str); 2] = [(mac_charger, "Civ6Proxy_Charger\0"), (mac_fin_route, "Civ6Proxy_MacFinRoute\0")];
 
 static PUBLIE_LOG: AtomicBool = AtomicBool::new(false);
 
 unsafe fn publier_natives(l: *mut c_void) {
     let ok = publier(l, &NATIVES);
     if !PUBLIE_LOG.swap(true, Ordering::Relaxed) {
-        log(if ok { "mods : Civ6Proxy_Charger posée" } else { "mods : Civ6Proxy_Charger non posée, fichiers embarqués indisponibles" });
+        log(if ok { "mods : Civ6Proxy_Charger et Civ6Proxy_MacFinRoute posées" } else { "mods : natives non posées, fichiers embarqués et tours des routes indisponibles" });
     }
 }
 
@@ -111,8 +138,11 @@ pub fn remplacer(chunk: &str, src: &[u8]) -> Option<(Vec<u8>, String)> {
 /// Étape 3 (après les correctifs) : nos blocs ajoutés. Pose les natives dans le contexte.
 pub unsafe fn ajouter(l: *mut c_void, chunk: &str, src: &[u8], entree_bandeau: bool) -> Option<(Vec<u8>, String)> {
     match mods_texte::ajouter(&reprises(), chunk, src, entree_bandeau)? {
-        Ok((t, quoi)) => {
+        Ok((mut t, quoi)) => {
             publier_natives(l);
+            if t.windows(18).any(|w| w == b"Civ6Proxy_FinRoute") {
+                t.extend_from_slice(CALE_FIN_ROUTE.as_bytes());
+            }
             Some((t, quoi))
         }
         Err(e) => {
@@ -149,6 +179,19 @@ mod tests {
         assert!(r.charges && r.routes && r.notifications && r.bandeau && r.politiques && r.rapports && r.ressources_equipe);
         let r = reprises_de("ui_bandeau=off\nui_rapports=off\n");
         assert!(!r.bandeau && !r.rapports && r.charges);
+    }
+
+    /// La cale de la fin de route compile et redécoupe « départ,fin » en (fin, départ).
+    #[test]
+    fn cale_fin_route() {
+        let lua = format!("{CALE_FIN_ROUTE}\nlocal f, d = Civ6Proxy_FinRoute(0, 1, 2, 3, 0, 65536)\nassert(f == 42 and d == 12)\nCivx = 1\n");
+        let pilote = format!("Civ6Proxy_MacFinRoute = function(a,b,c,d,e,f) assert(f == '65536'); return '12,42' end\n{lua}");
+        let f = std::env::temp_dir().join(format!("bge_route_{}.lua", std::process::id()));
+        std::fs::write(&f, pilote).unwrap();
+        if let Ok(o) = std::process::Command::new("lua").arg(&f).output() {
+            assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        }
+        let _ = std::fs::remove_file(&f);
     }
 
     fn assets() -> Option<std::path::PathBuf> {

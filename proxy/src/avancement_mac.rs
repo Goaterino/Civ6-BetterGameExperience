@@ -57,6 +57,10 @@ struct Releve {
     /// Vtables des champs `m_xResearchOverflow` et `m_xCulturalOverflow`.
     vt_techs: usize,
     vt_culture: usize,
+    /// Commerce : gestionnaire, recherche d'une route (conteneur, clés), fin de la durée minimale.
+    commerce: usize,
+    trouve_route: usize,
+    fin_route: usize,
     /// Octets attendus : (adresse, octets).
     octets: &'static [(usize, &'static [u8])],
 }
@@ -84,6 +88,17 @@ const OCTETS_ARM64: &[(usize, &[u8])] = &[
     (0x7cce6c, &[0x01, 0x6d, 0x43, 0xf9]),
     // vidage de la file : ldr w10, [x20, #0x1f4] (m_xProductionOverflow)
     (0x2bb07c, &[0x8a, 0xf6, 0x41, 0xb9]),
+    // gestionnaire du commerce : … ldr w8, [x8, #0x728] ; ldp x9, x10, [x0, #8] … (fiches de 0x120)
+    (0xb57bf0, &[0xfd, 0x7b, 0xbf, 0xa9, 0xfd, 0x03, 0x00, 0x91, 0xac, 0x4c, 0xe3, 0x97, 0xa8, 0x41, 0x00, 0xf0, 0x08, 0x29, 0x47, 0xb9, 0x09, 0xa8, 0x40, 0xa9]),
+    // route existante ? : add x0, x0, #0xc8 (conteneur des routes)
+    (0xb5ed08, &[0x00, 0x20, 0x03, 0x91]),
+    // … clés {0, joueur} et ville, bl recherche ; cbz ; ldrb w8, [x0, #0x140] ; add x9, x0, #0xc0
+    (0xb4e60c, &[0x21, 0x7d, 0x60, 0xd3, 0x43, 0x7d, 0x60, 0xd3, 0xe2, 0x03, 0x08, 0xaa, 0x70, 0x03, 0x00, 0x94, 0xe0, 0x00, 0x00, 0xb4, 0x08, 0x00, 0x45, 0x39, 0x09, 0x00, 0x03, 0x91]),
+    (0xb4f3d8, &[0xff, 0x03, 0x01, 0xd1, 0xfd, 0x7b, 0x03, 0xa9, 0xfd, 0xc3, 0x00, 0x91, 0xe8, 0x03, 0x01, 0xaa]),
+    // fin de route : mov x19, x1 ; bl ; adrp/add/ldr ; ldr w1, [x8, #0x714] (TRADE_ROUTE_TURN_DURATION_BASE)
+    (0xb5f124, &[0xf6, 0x57, 0xbd, 0xa9, 0xf4, 0x4f, 0x01, 0xa9, 0xfd, 0x7b, 0x02, 0xa9, 0xfd, 0x83, 0x00, 0x91, 0xf3, 0x03, 0x01, 0xaa, 0xef, 0xfb, 0xfd, 0x97, 0x88, 0x41, 0x00, 0xb0, 0x08, 0x81, 0x08, 0x91, 0x08, 0x01, 0x40, 0xf9, 0x01, 0x15, 0x47, 0xb9]),
+    // fiche de route : stp w1, w2, [x0] (tour de départ en +4)
+    (0xb73fa8, &[0xf3, 0x03, 0x00, 0xaa, 0x01, 0x08, 0x00, 0x29]),
 ];
 
 #[cfg(target_arch = "aarch64")]
@@ -91,6 +106,9 @@ const R: Releve = Releve {
     gestion: 0x1394118,
     vt_techs: 0x12f3978,
     vt_culture: 0x12ea980,
+    commerce: 0xb57bf0,
+    trouve_route: 0xb4f3d8,
+    fin_route: 0xb5f124,
     octets: OCTETS_ARM64,
 };
 
@@ -116,6 +134,15 @@ const OCTETS_X86_64: &[(usize, &[u8])] = &[
     (0x7c0e5e, &[0x48, 0x8b, 0xb0, 0xd8, 0x06, 0x00, 0x00]),
     // vidage de la file : mov r9d,[r14+0x1f4] (m_xProductionOverflow)
     (0x2a1d77, &[0x45, 0x8b, 0x8e, 0xf4, 0x01, 0x00, 0x00]),
+    // gestionnaire du commerce (fiches de 0x120 : imul 0x38e38e39, lea (rcx,rcx,8), shl 5)
+    (0xb66160, &[0x55, 0x48, 0x89, 0xe5, 0xe8, 0xd7, 0xd0, 0x8b, 0xff, 0x8b, 0x0d, 0x49, 0x44, 0x87, 0x00, 0x48, 0x8b, 0x50, 0x08, 0x48, 0x8b, 0x40, 0x10, 0x48, 0x29, 0xd0, 0x48, 0xc1, 0xe8, 0x05, 0x69, 0xc0, 0x39, 0x8e, 0xe3, 0x38]),
+    // route existante ? : add rdi, 0xc8 (conteneur des routes)
+    (0xb6dea8, &[0x48, 0x81, 0xc7, 0xc8, 0x00, 0x00, 0x00]),
+    // … call recherche ; test rax ; je ; mov rdx, rax ; add rdx, 0xc0 ; xor ecx ; cmp byte [rax+0x140], 0
+    (0xb5c207, &[0xe8, 0x74, 0x0e, 0x00, 0x00, 0x48, 0x85, 0xc0, 0x74, 0x1e, 0x48, 0x89, 0xc2, 0x48, 0x81, 0xc2, 0xc0, 0x00, 0x00, 0x00, 0x31, 0xc9, 0x80, 0xb8, 0x40, 0x01, 0x00, 0x00, 0x00]),
+    (0xb5d080, &[0x55, 0x48, 0x89, 0xe5, 0x48, 0x83, 0xec, 0x30, 0x41, 0x89, 0xd1, 0x49, 0x89, 0xf2, 0x49, 0xc1]),
+    // fin de route : mov ebx, esi ; call ; lea/mov ; mov esi, [rcx+0x714]
+    (0xb6e390, &[0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x53, 0x50, 0x89, 0xf3, 0xe8, 0xef, 0x8d, 0xf7, 0xff, 0x48, 0x8d, 0x0d, 0x10, 0xdd, 0x86, 0x00, 0x48, 0x8b, 0x09, 0x8b, 0xb1, 0x14, 0x07, 0x00, 0x00]),
 ];
 
 #[cfg(target_arch = "x86_64")]
@@ -123,6 +150,9 @@ const R: Releve = Releve {
     gestion: 0x13e00e0,
     vt_techs: 0x13412d8,
     vt_culture: 0x13382e0,
+    commerce: 0xb66160,
+    trouve_route: 0xb5d080,
+    fin_route: 0xb6e390,
     octets: OCTETS_X86_64,
 };
 
@@ -276,6 +306,62 @@ pub unsafe extern "C" fn BgdDebordement(joueur: i32, id: i32, sortie: *mut f64) 
     }
 }
 
+/// Le conteneur des routes, dans le gestionnaire du commerce.
+const COMMERCE_ROUTES: usize = 0xc8;
+/// Nœud trouvé : fiche en +0xc0, valide si l'octet en +0x140 est posé.
+const NOEUD_FICHE: usize = 0xc0;
+const NOEUD_VALIDE: usize = 0x140;
+/// Fiche : tour de départ, joueur et id du négociant.
+const FICHE_DEPART: usize = 0x4;
+const FICHE_JOUEUR: usize = 0x8;
+const FICHE_UNITE: usize = 0xc;
+
+/// Tour de départ et fin de la durée minimale de la route `a` = (joueur et ville d'origine,
+/// joueur et ville de destination, joueur et unité du négociant), si la route est celle-là.
+unsafe fn fin_route(a: [i32; 6]) -> Option<(i32, i32)> {
+    let base = BASE.load(Ordering::Relaxed);
+    if base == 0 {
+        return None;
+    }
+    let commerce: unsafe extern "C" fn() -> usize = std::mem::transmute(base + R.commerce);
+    let trouve: unsafe extern "C" fn(usize, u64, i32, u64, i32) -> usize = std::mem::transmute(base + R.trouve_route);
+    let fin: unsafe extern "C" fn(usize, i32) -> i32 = std::mem::transmute(base + R.fin_route);
+    let mgr = commerce();
+    if mgr == 0 {
+        return None;
+    }
+    // Clés {0 : i32, joueur : i32} et id de ville, comme les passe le jeu.
+    let cle = |joueur: i32| (joueur as u32 as u64) << 32;
+    let noeud = trouve(mgr + COMMERCE_ROUTES, cle(a[0]), a[1], cle(a[2]), a[3]);
+    if noeud == 0 || rd::<u8>(noeud + NOEUD_VALIDE) == 0 {
+        return None;
+    }
+    let f = noeud + NOEUD_FICHE;
+    let (joueur, unite, depart) = (rd::<i16>(f + FICHE_JOUEUR) as i32, rd::<i32>(f + FICHE_UNITE), rd::<i32>(f + FICHE_DEPART));
+    if joueur != a[4] || unite != a[5] || depart < 0 {
+        return None;
+    }
+    Some((depart, fin(mgr, depart)))
+}
+
+/// Lu par le chargeur (`Civ6Proxy_MacFinRoute`) pour les tours des routes sur les drapeaux :
+/// 1, et le départ puis la fin dans `sortie[0..2]`, ou 0.
+#[no_mangle]
+pub unsafe extern "C" fn BgdFinRoute(a: *const i32, sortie: *mut i32) -> i32 {
+    if a.is_null() || sortie.is_null() {
+        return 0;
+    }
+    let a: [i32; 6] = std::array::from_fn(|i| *a.add(i));
+    match fin_route(a) {
+        Some((depart, f)) => {
+            *sortie = depart;
+            *sortie.add(1) = f;
+            1
+        }
+        None => 0,
+    }
+}
+
 /// Vérifie la version ; rien n'est modifié.
 pub unsafe fn installer(base: usize) -> Result<String, String> {
     for &(adresse, octets) in R.octets {
@@ -284,7 +370,7 @@ pub unsafe fn installer(base: usize) -> Result<String, String> {
         }
     }
     BASE.store(base, Ordering::Relaxed);
-    log("avancement : excédents de science et de culture (BgdExcedent) et coûts des quartiers (BgdCoutQuartier) et production en réserve (BgdDebordement) lisibles");
+    log("avancement : excédents de science et de culture (BgdExcedent) et coûts des quartiers (BgdCoutQuartier) et production en réserve (BgdDebordement) et fin des routes commerciales (BgdFinRoute) lisibles");
     Ok("excédents de science et de culture lisibles".into())
 }
 
