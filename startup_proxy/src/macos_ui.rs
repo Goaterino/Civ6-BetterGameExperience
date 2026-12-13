@@ -329,15 +329,20 @@ pub unsafe fn lua(l: *mut c_void, nom: &str, src: &[u8]) -> Option<Result<(Vec<u
 }
 
 /// Dernière passe sur tout script compilé (nom en minuscules), corrigé ou non (`texte` None) :
-/// le correctif de FIXES d'InGame.lua et d'ActionPanel.lua après celui du départ, puis les équipes
-/// absentes de `Teams` tolérées. Some si le texte change, avec ce qui est fait.
-pub fn finir(nom: &str, src: &[u8], texte: Option<&[u8]>) -> Option<(Vec<u8>, Vec<String>)> {
+/// le correctif de FIXES d'InGame.lua et d'ActionPanel.lua après celui du départ, les blocs des
+/// reprises de mods (macos_mods.rs), puis les équipes absentes de `Teams` tolérées. Some si le texte change, avec ce qui est fait.
+pub unsafe fn finir(l: *mut c_void, chunk: &str, nom: &str, src: &[u8], texte: Option<&[u8]>, entree_bandeau: bool) -> Option<(Vec<u8>, Vec<String>)> {
     let mut notes = Vec::new();
     let mut t: Option<Vec<u8>> = None;
     if ENCHAINES.contains(&nom) {
         if let Some((fichier, patch, quoi)) = ui_texte::FIXES.iter().find(|(f, _, _)| f.eq_ignore_ascii_case(nom)) {
             t = appliquer(fichier, patch(texte.unwrap_or(src)), quoi, &mut notes);
         }
+    }
+    // Reprises de mods, étape 3 : nos blocs (drapeaux, notifications, bandeau, politiques…).
+    if let Some((m, quoi)) = super::mods::ajouter(l, chunk, t.as_deref().or(texte).unwrap_or(src), entree_bandeau) {
+        notes.push(quoi);
+        t = Some(m);
     }
     if let Some(e) = ui_texte::patch_equipes(t.as_deref().or(texte).unwrap_or(src)) {
         notes.push("équipes absentes de Teams tolérées".into());
@@ -444,7 +449,7 @@ mod tests {
         for nom in ENCHAINES {
             let p = fichiers.iter().find(|p| p.file_name().is_some_and(|n| n.eq_ignore_ascii_case(nom))).unwrap();
             let src = std::fs::read(p).unwrap();
-            let (t, notes) = finir(nom, &src, Some(&src)).unwrap();
+            let (t, notes) = unsafe { finir(std::ptr::null_mut(), nom, nom, &src, Some(&src), false) }.unwrap();
             assert!(notes.len() >= 1, "{nom}");
             if luac && compile(&src) {
                 assert!(compile(&t), "{nom} ne compile plus");

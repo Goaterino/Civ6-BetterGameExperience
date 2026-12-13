@@ -108,6 +108,14 @@ fn remplacement(chemin: &str, texte: &[u8]) -> Option<Vec<u8>> {
         (super::rapport::patch_in_game_xml(texte), "rapport")
     } else if let Some(r) = super::ui::xml(&nom_minuscule(chemin), texte) {
         r
+    } else if let Some((r, quoi)) = super::mods::xml(chemin, texte) {
+        match r {
+            Ok(t) => {
+                log(&format!("mods : {chemin} : {quoi} ({} → {} octets)", texte.len(), t.len()));
+                return Some(t);
+            }
+            Err(e) => (Err(e), "mods"),
+        }
     } else {
         return None;
     };

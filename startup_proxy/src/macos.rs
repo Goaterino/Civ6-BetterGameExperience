@@ -67,6 +67,11 @@ mod depart;
 mod mph;
 #[path = "macos_ui.rs"]
 mod ui;
+#[path = "macos_mods.rs"]
+mod mods;
+#[path = "../../proxy/src/mods_texte.rs"]
+#[allow(dead_code)]
+mod mods_texte;
 #[path = "../../proxy/src/ui_texte.rs"]
 #[allow(dead_code)]
 mod ui_texte;
