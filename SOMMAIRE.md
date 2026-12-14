@@ -56,6 +56,9 @@ Aucun fichier du jeu n'est remplacé, et Steam ne retire donc pas les proxys :
   et or de Poundmaker dans l'écran de choix des routes ;
 - [pantheon](analyses/pantheon/README.md) : joueur désigné pour le panthéon, égalités et restriction d'un tour
   (analyse statique) ;
+- [cites_etats_production](analyses/cites_etats_production/README.md) : bonus de production des
+  cités-États (−50 % partout, +200 % bâtisseurs, murailles et unités militaires sous 10 unités,
+  +500 % port et quartier de spécialité) relevés dans les données du jeu ;
 - [congres](congres/README.md) : congrès mondial en multijoueur, triplets divergents, tours passés et
   votes ignorés ; retour au vote après la fin de tour (correctif POL, pas encore essayé en
   partie) ;
