@@ -22,7 +22,9 @@
 //! Correctif POL : sans le site posé (GameCore inattendu, mémoire refusée) ou sans l'export (proxy
 //! de démarrage plus ancien), cette machine laisserait les écouteurs au moment d'origine pendant que
 //! les autres attendent : `ST_POL` est retiré, elle n'annonce pas les correctifs POL. Après les
-//! modules qui posent `ST_POL`. Journal : `messages retenus : ...`.
+//! modules qui posent `ST_POL`. Sans proxy de démarrage du tout (le test hors jeu `check_hooks.py`),
+//! rien n'est posé et `ST_POL` reste : `pol::actifs` coupe déjà les correctifs POL, et le test
+//! vérifie les autres. Journal : `messages retenus : ...`.
 
 use crate::pe::{find_pattern, pattern, Image};
 use crate::{log, win};
@@ -117,7 +119,12 @@ fn sans_pol(raison: &str) {
 
 pub unsafe fn on_gamecore_loaded(base: usize) {
     let m = crate::pol::startup_module();
-    let retenir = if m.is_null() { std::ptr::null_mut() } else { win::GetProcAddress(m, b"BgdEvenementsEnAttente\0".as_ptr()) };
+    if m.is_null() {
+        // Les correctifs POL sont déjà coupés (`pol::actifs`) : rien à retirer.
+        log("messages retenus : proxy de démarrage absent, rien n'est posé");
+        return;
+    }
+    let retenir = win::GetProcAddress(m, b"BgdEvenementsEnAttente\0".as_ptr());
     if retenir.is_null() {
         return sans_pol("proxy de démarrage sans l'export BgdEvenementsEnAttente");
     }

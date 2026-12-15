@@ -1037,7 +1037,8 @@ toutes les machines.
   tels événements s'allongent (voir son README).
 - Sans le site posé (GameCore inattendu, mémoire refusée), ou avec un proxy de démarrage sans
   l'export : rien n'est posé et `ST_POL` est retiré, la machine n'annonce pas les correctifs POL.
-  Posé après les modules qui lèvent `ST_POL`.
+  Posé après les modules qui lèvent `ST_POL`. Sans proxy de démarrage du tout, comme dans
+  `check_hooks.py` : rien n'est posé et `ST_POL` reste, `pol::actifs` coupant déjà les correctifs POL.
 - Le choix de retenir suit `attente_ecouteurs` et son bit (`POL_BIT_ATTENTE_ECOUTEURS`, voir
   « Correctifs POL à bit »).
 - Mac (arm64) : [messages_retenus_mac](src/messages_retenus_mac.rs), la même boucle, dont le
