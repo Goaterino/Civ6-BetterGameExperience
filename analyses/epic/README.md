@@ -1,7 +1,10 @@
 # Version Epic Games de Civilization VI
 
-Analyse des 2026-12-14 et 2026-12-15, sans correctif : que faudrait-il pour que
-BetterGameExperience marche sur la version Epic du jeu, côté netcode et côté installeur ?
+Analyse des 2026-12-14 et 2026-12-15 : que faut-il pour que BetterGameExperience marche sur la
+version Epic du jeu, côté netcode et côté installeur ? Le 2026-12-15, les tables d'adresses et
+l'installeur ont été faits (voir « Prise en charge »). Les binaires sont conservés dans
+`binaires_jeu/1.0.12.54` (hors dépôt) : exe et DLL de `Win64EOS` sans `winmm.dll`, GameCore, et
+les manifestes du lanceur dans `epic_launcher/`.
 
 Fichiers étudiés, reçus d'un joueur Epic (Epic n'est pas installé sur la machine de l'analyse) :
 
@@ -10,6 +13,38 @@ Fichiers étudiés, reçus d'un joueur Epic (Epic n'est pas installé sur la mac
 - 2026-12-15, `civ6_epic_files.zip` : les manifestes Epic (`*.item`, `LauncherInstalled.dat`), la
   liste et les `.exe`/`.dll` de `Base\Binaries`, le GameCore. Les mêmes exe et GameCore que la
   veille (empreintes identiques). Pas de journaux du jeu (voir « Ce qui manque encore »).
+
+## Prise en charge (2026-12-15)
+
+**Tables de l'exe.** Entrées « DX12 1.0.12.54 » et « DX11 1.0.12.54 » dans `absent_turn`, `flush`,
+`messages`, `rejoin`, `reload_all`, `snapshots`, `sync_notes` (proxy de démarrage) et `wmd` (proxy
+de GameCore). Relevées par appariement des fonctions de la .58 et de la .54 (table `.pdata`,
+déplacements relatifs masqués), puis par les appelants, les références `[rip+…]` et les entrées de
+vtable ; la même méthode refait exactement les tables .74 depuis la .58. Deux décalages de champ
+diffèrent : `current_view` de `snapshots` (`0x5418`/`0x53f8` au lieu de `0x5420`/`0x5400`) et
+`timescale` de `wmd` (`0x556c`/`0x554c`, l'objet application est plus petit de 0x30).
+`pings`, `relink` et `debit_steam` n'ont pas d'entrée .54 : leurs sites sont dans le transport
+Steam, absent de l'exe Epic ; les tests vérifient qu'aucune entrée ne correspond à l'exe Epic.
+
+**GameCore.** `patch.rs` passe d'un booléen « adresses déplacées » à un index de build
+(`Adresses::Connues`, `V74`, `V54`) ; la ligne `("1.0.12.54", 0x64ef_b90c, Adresses::V54)` de
+`BUILDS` choisit `MOVED_54` et `FIXUPS_54`. Les décalages varient bien plus qu'en .74 (de
+−0x35A950 à +0x1713C0 : certaines fonctions sont rangées ailleurs dans `.text`) : `MOVED_54` porte, en plus des 171 adresses, une ancre au début de
+chaque fonction qui en contient une (52), pour qu'un octet de contexte lu avant un site prenne le
+décalage du site. `FIXUPS_54` (5 434 octets) ne corrige que des déplacements `[rip+…]` et des
+cibles de `call`/`jmp`, sur 0x400 octets après chaque entrée : un vrai changement de code fait
+toujours échouer la vérification.
+
+**Vérifications.**
+
+- `check_hooks.py` sur les GameCore .54, .58 et .74 : OK sur les trois. Les journaux du proxy .54
+  et .74 sont identiques (adresses et version masquées) : les mêmes correctifs se posent.
+- `cargo test --release` des deux crates (avec et sans `diag`) : 176 tests du proxy de démarrage
+  (exes .74 installés, .58 et .54 de `binaires_jeu`), 125 du proxy de GameCore lancés deux fois,
+  sur le GameCore Steam installé et sur celui d'Epic (`BGE_GAMECORE_TEST`).
+- Pas encore d'essai dans le jeu Epic lui-même.
+
+**Installeur.** Voir « Installeur » plus bas.
 
 ## Version
 
@@ -109,8 +144,8 @@ avec les déplacements relatifs masqués (`call`/`jmp` rel32 et opérandes `[rip
 | `wmd` | CombatVisBegin/End | non trouvés par cette recherche : prologues à relever à la main |
 
 Les décalages vont d'environ −0x1A000 (début de `.text`) à −0x30000 (réseau) par rapport à la .58.
-Les adresses ci-dessus sont des candidates : elles sont à confirmer par le test de motifs de chaque
-module avant d'aller dans une table.
+Ces candidates ont été confirmées, et les CombatVisBegin/End de `wmd` relevés, lors de la prise en
+charge (plus haut).
 
 ### Tests des deux proxys sur les binaires Epic (2026-12-15)
 
@@ -161,12 +196,34 @@ En résumé :
 Celui d'Epic est presque identique à celui de la .58 : 59 082 fonctions contre 59 083 (table
 `.pdata`), `.text` plus court de 0xF0 octets, code décalé. Une comparaison grossière, déplacements
 relatifs masqués, trouve 57 369 fonctions identiques ; les 1 714 restantes sont surtout du bruit de
-masquage (tables de sauts, immédiats relogés) et restent à comparer pour de bon. Les sites du proxy
-de GameCore (`executions.rs`, etc.) sont à relever pour ce build (horodatage PE `0x64efb90c`).
+masquage (tables de sauts, immédiats relogés). Les 171 adresses utilisées par le proxy de GameCore
+y sont toutes retrouvées, et les octets que ses modules vérifient y sont les mêmes une fois les
+déplacements relatifs corrigés (`MOVED_54`, `FIXUPS_54`, prise en charge plus haut).
 
 ## Installeur
 
-Trois choses bloquent :
+Corrigé le 2026-12-15 (`updater`, voir son README) :
+
+- `game::find` cherche Steam, puis Epic : manifestes `*.item` de
+  `%ProgramData%\Epic\EpicGamesLauncher\Data\Manifests`, puis `LauncherInstalled.dat`, entrées
+  dont le catalogue est `cd14dcaa4f3443f19f7169a980559c62` (`CatalogNamespace` ou `NamespaceId` :
+  `LauncherInstalled.dat` liste aussi les DLC, avec d'autres `AppName`) et dont le dossier passe
+  `is_game_dir`. Le manifeste reçu n'a pas de BOM ; il est accepté avec ou sans.
+- `winmm.dll` va dans le dossier `Base/Binaries/Win64*` qui contient `CivilizationVI.exe` ou
+  `CivilizationVI_DX12.exe` (`install::exe_dir`). Le manifeste de release garde `Win64Steam` comme
+  destination, pour les installeurs déjà distribués. Aucun dossier n'est plus créé dans le jeu :
+  un dossier manquant est une erreur.
+- Le `winmm.dll` de BGE laissé par l'installeur 0.16 dans un `Win64Steam` sans exe est retiré à
+  l'installation et à la désinstallation, avec le dossier s'il est vide ; un fichier d'un autre mod
+  reste. Un proxy posé à la main dans `Win64EOS` est reconnu comme installé, et mis à jour.
+- Après une mise à jour lancée par la notification du jeu, le bouton « relancer par Steam » n'est
+  pas proposé pour le jeu Epic.
+- Steam et Epic tous les deux : c'est le jeu Steam ; l'autre se désigne par `--game-dir`.
+- Pas fait : les textes qui parlent de Steam (jeu introuvable « dans les bibliothèques Steam »,
+  vérification des fichiers par Steam) ne sont pas généralisés, et la mise à jour au lancement
+  reste propre à Steam (point 3 ci-dessous).
+
+Constat d'avant le correctif. Trois choses bloquaient :
 
 1. **Détection du jeu** : `updater/src/windows/game.rs` (`find`) ne cherche que dans les
    bibliothèques Steam (`HKCU\Software\Valve\Steam\SteamPath`, puis `libraryfolders.vdf`).
