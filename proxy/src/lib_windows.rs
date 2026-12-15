@@ -9,6 +9,7 @@ mod coalesce;
 mod congres;
 mod congres_regle;
 mod congres_texte;
+mod conversions;
 mod debordement;
 mod delaunay;
 mod depart;
@@ -405,6 +406,7 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, reserve
             fin_tour::on_proxy_unload();
             drop_slot::on_proxy_unload();
             absent_reactivation::on_proxy_unload();
+            conversions::on_proxy_unload();
             empilement::on_proxy_unload();
             vision_guerre::on_proxy_unload();
             echange::on_proxy_unload();

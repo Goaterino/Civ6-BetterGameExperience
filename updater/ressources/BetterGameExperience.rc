@@ -1,6 +1,6 @@
 // Ressources de l'exe, compilées par build.rs (embed-resource) : manifeste et informations de
-// version (Propriétés > Détails). VER_* viennent de build.rs : la version de la release
-// (BGD_RELEASE), 0.0.0 pour une compilation locale.
+// version (Propriétés > Détails). VER_* viennent de build.rs : la version de la crate
+// (Cargo.toml), propre à l'installeur et indépendante de celle de la release.
 #pragma code_page(65001)
 
 // Manifeste : requestedExecutionLevel asInvoker (pas d'élévation au lancement : l'installeur ne la

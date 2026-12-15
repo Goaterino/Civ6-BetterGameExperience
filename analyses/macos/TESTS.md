@@ -75,8 +75,10 @@ simulation : les signaux d'équipe (`pings`, interface), le compteur des message
 (`executions`, cache de l'hôte au contrôle de synchro), la reliaison des paires relayées (`relink`,
 réseau à trois joueurs ou plus), le contrôle de synchro compact et les réparations compressées
 (`synchro_compacte` : un Mac envoie et reçoit les tables et les réparations au format du jeu, les PC
-entre eux gardent la forme compacte), et l'index des tables du contrôle (`index_synchro`, propre à
-chaque machine : la fin de tour du Mac garde sa durée d'origine).
+entre eux gardent la forme compacte), l'index des tables du contrôle (`index_synchro`, propre à
+chaque machine : la fin de tour du Mac garde sa durée d'origine), et `conversions` (ajouté après le
+2026-12-09) : un humain sur Mac garde le calcul des villes à convertir de son `AI::Religious`, que
+l'hôte répare comme avant.
 
 Depuis le 2026-12-10, le Mac annonce la version sans `-macos-partiel` par défaut (essayé avec un
 PC le 2026-12-09, alors avec `macos_pol=on`). `macos_pol=off` remet le suffixe. Au salon, le BGE

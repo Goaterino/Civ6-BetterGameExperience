@@ -17,12 +17,19 @@ pub enum Change {
     Skip,
 }
 
-pub fn decide(on: bool, connecting: bool, kicked: bool, away: bool) -> Change {
-    match (on, connecting, kicked, away) {
-        (false, ..) | (_, true, ..) | (_, _, true, _) => Change::Game,
-        (true, false, false, false) => Change::KeepHuman,
-        (true, false, false, true) => Change::Skip,
+/// A kicked player is handled like one who drops (drop protection level 2): its slot stays human
+/// too, and no AI plays for it. `kicked` is kept for the log.
+pub fn decide(on: bool, connecting: bool, _kicked: bool, away: bool) -> Change {
+    match (on, connecting, away) {
+        (false, ..) | (_, true, _) => Change::Game,
+        (true, false, false) => Change::KeepHuman,
+        (true, false, true) => Change::Skip,
     }
+}
+
+/// The player is no longer away: only its return clears the mark (a kick keeps it, like a drop).
+pub fn back(connecting: bool) -> bool {
+    connecting
 }
 
 pub fn bit(player: u32) -> u64 {
@@ -47,12 +54,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_a_plain_departure_keeps_the_slot() {
+    fn a_departure_or_a_kick_keeps_the_slot() {
         assert_eq!(decide(true, false, false, false), Change::KeepHuman, "a player drops");
         assert_eq!(decide(true, false, false, true), Change::Skip, "the second message of that departure");
-        assert_eq!(decide(true, false, true, false), Change::Game, "a kick hands the player to the AI");
-        assert_eq!(decide(true, false, true, true), Change::Game, "kicked while away");
+        assert_eq!(decide(true, false, true, false), Change::KeepHuman, "a kicked player stays human");
+        assert_eq!(decide(true, false, true, true), Change::Skip, "kicked while away: already kept");
         assert_eq!(decide(true, true, false, true), Change::Game, "the player is back");
+        assert!(back(true) && !back(false), "only a return clears the away mark");
         for away in [false, true] {
             for kicked in [false, true] {
                 for connecting in [false, true] {
