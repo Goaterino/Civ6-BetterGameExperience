@@ -2,7 +2,7 @@
 //! of everyone, how a snapshot request is told apart, how many reloads a turn gets, and the kept
 //! check. Shared by the Windows module (`reload_all.rs`) and the macOS loader (`macos_reload.rs`).
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use std::sync::Mutex;
 
 /// Type of the message that carries a game order.
@@ -20,6 +20,7 @@ pub const RUNNING: i32 = 2;
 pub const GAVE_UP: i32 = 3;
 pub const OTHERS_RELOADING: i32 = 4;
 pub const MIXED_VERSIONS: i32 = 5;
+pub const PLAYER_LEFT: i32 = 6;
 
 /// Players reloading in a reload of everyone (one bit per player ID).
 pub static RELOADING: AtomicU64 = AtomicU64::new(0);
@@ -31,6 +32,8 @@ pub static MARKED: AtomicU64 = AtomicU64::new(0);
 pub static KEEP: AtomicBool = AtomicBool::new(false);
 /// The copy of that kept check has reached this machine: its load follows.
 pub static COPY_IN: AtomicBool = AtomicBool::new(false);
+/// The turn in which a player last left, as `partie.lua` gives it (-1: none).
+pub static LEFT: AtomicI32 = AtomicI32::new(-1);
 /// The turn of the last reload of everyone, and how many were started for it.
 pub static LAST: Mutex<(i32, u32)> = Mutex::new((-1, 0));
 
@@ -113,6 +116,23 @@ pub fn note_started(turn: i32) -> u32 {
 /// Can a reload of everyone start this turn (`attempt` on the last one)?
 pub fn turn_allows(turn: i32) -> bool {
     attempt(*LAST.lock().unwrap_or_else(|e| e.into_inner()), turn).is_some()
+}
+
+/// A player left during `turn` (BGE-9AAB65). Each machine applies a departure when it sees it, not
+/// at one point of the game's order: a client whose check left before it saw the departure differs
+/// from the host on the departed player's units, formations and the game state, and that is no
+/// desync. A reload of everyone at that moment also loads a copy while connections are still
+/// changing (a player times out, the departed one comes back): in BGE-9AAB65, the lobby fell apart.
+/// So no reload of everyone in a turn where a player left; the game repairs, or reloads one player.
+pub fn note_left(turn: i32) {
+    if turn >= 0 {
+        LEFT.store(turn, Ordering::Relaxed);
+    }
+}
+
+/// Did a player leave during `turn`?
+pub fn left_in(turn: i32) -> bool {
+    turn >= 0 && LEFT.load(Ordering::Relaxed) == turn
 }
 
 /// What a machine does with a request for `player`'s copy sent by `sender`.
@@ -231,6 +251,23 @@ mod tests {
         assert_eq!(note_started(500), 2);
         assert!(!turn_allows(500));
         assert!(turn_allows(501));
+    }
+
+    /// BGE-9AAB65: player 9 left 26 s after the end of turn 71, player 3's late check then differed
+    /// on player 9's units: no reload of everyone that turn, one again the next.
+    #[test]
+    fn no_reload_in_a_turn_a_player_left() {
+        let _state = STATE.lock().unwrap_or_else(|e| e.into_inner());
+        LEFT.store(-1, Ordering::Relaxed);
+        assert!(!left_in(71));
+        note_left(-1);
+        assert!(!left_in(-1), "no turn known");
+        note_left(71);
+        assert!(left_in(71));
+        assert!(!left_in(72), "the next turn");
+        note_left(12);
+        assert!(left_in(12) && !left_in(71), "another game, an older save: its own turn");
+        LEFT.store(-1, Ordering::Relaxed);
     }
 
     /// BGE-CC5EAE, client 3, host 0: the host's answer to the turn-end check held an object missing

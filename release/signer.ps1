@@ -9,7 +9,11 @@ certificat de signature de code est dans un coffre distant, ouvert par une appli
 avec un code à usage unique : elle ne peut pas servir dans la CI. Ce script, lancé depuis le PC qui
 a accès au certificat :
   1. télécharge les fichiers du brouillon et vérifie le manifeste tel que la CI l'a signé ;
-  2. signe les deux DLL et l'installeur (signtool, SHA-256, horodatage RFC 3161) ;
+  2. signe les deux DLL et l'installeur (signtool, SHA-256, horodatage RFC 3161), sorti de son zip
+     BetterGameExperience_V<version>_Windows.zip, puis refait ce zip et remplace l'exe livré seul
+     à côté (BetterGameExperience_V<version>.exe), s'il y en a un. Un installeur identique, hors
+     signature, à celui de la dernière release publiée n'est pas re-signé : sa copie signée est
+     reprise telle quelle, pour garder le même hash (updater/README.md, « Hash stable ») ;
   3. recalcule le manifeste (taille et SHA-256 changent avec la signature) et le re-signe en ed25519 ;
   4. renvoie le tout dans le brouillon et retire « (à signer) » du titre.
 Le brouillon reste à relire et publier à la main.
@@ -124,6 +128,68 @@ function Invoke-Signature([string]$Signtool, [string]$Chemin, $Certificat) {
 	Write-Host "Signé : $(Split-Path $Chemin -Leaf)" -ForegroundColor Green
 }
 
+function Get-EmpreinteHorsSignature([string]$Chemin) {
+	# SHA-256 d'un exe sans sa signature Authenticode : tout le fichier, sauf le champ CheckSum de
+	# l'en-tête optionnel, l'entrée « Security » du répertoire de données et la table des certificats
+	# (en fin de fichier, alignée sur 8 octets, ce que signtool fait en complétant de zéros). Un exe
+	# non signé et sa copie signée ont la même empreinte.
+	$o = [IO.File]::ReadAllBytes($Chemin)
+	$pe = [BitConverter]::ToInt32($o, 0x3c)
+	if ([BitConverter]::ToUInt32($o, $pe) -ne 0x4550) { Stop-Signature "Pas un exe PE : $Chemin" }
+	$opt = $pe + 24
+	$repertoire = if ([BitConverter]::ToUInt16($o, $opt) -eq 0x20b) { $opt + 112 } else { $opt + 96 }
+	$checksum = $opt + 64
+	$securite = $repertoire + 4 * 8
+	$debutCertificats = [BitConverter]::ToUInt32($o, $securite)
+	$tailleCertificats = [BitConverter]::ToUInt32($o, $securite + 4)
+	$fin = if ($tailleCertificats -gt 0) { [int]$debutCertificats } else { $o.Length }
+	$sha = [Security.Cryptography.SHA256]::Create()
+	[void]$sha.TransformBlock($o, 0, $checksum, $null, 0)
+	[void]$sha.TransformBlock($o, $checksum + 4, $securite - $checksum - 4, $null, 0)
+	[void]$sha.TransformBlock($o, $securite + 8, $fin - $securite - 8, $null, 0)
+	$bourrage = (8 - $fin % 8) % 8
+	if ($tailleCertificats -eq 0 -and $bourrage -gt 0) {
+		[void]$sha.TransformBlock((New-Object byte[] $bourrage), 0, $bourrage, $null, 0)
+	}
+	[void]$sha.TransformFinalBlock((New-Object byte[] 0), 0, 0)
+	return [BitConverter]::ToString($sha.Hash) -replace '-', ''
+}
+
+function Use-InstalleurPrecedent([string]$Installeur, $Certificat) {
+	# Hash stable (updater/README.md, « Hash stable ») : si l'installeur compilé est celui de la
+	# dernière release publiée, au même code près, on reprend la copie déjà signée, octet pour octet.
+	# Une nouvelle signature (son horodatage) changerait le hash, et la réputation acquise auprès des
+	# antivirus repartirait de zéro.
+	$publiees = gh release list --repo $depot --exclude-drafts --limit 10 --json tagName | ConvertFrom-Json
+	if ($LASTEXITCODE -ne 0) { Stop-Signature 'Liste des releases illisible (gh release list).' }
+	$precedente = @($publiees | Where-Object { $_.tagName -ne $Tag } | Select-Object -First 1)
+	if ($precedente.Count -eq 0) { Write-Host 'Aucune release publiée : installeur signé à neuf.'; return }
+	$tagPrecedent = $precedente[0].tagName
+	$dossier = Join-Path ([IO.Path]::GetTempPath()) "bge_signature_precedent_$([guid]::NewGuid().ToString('N'))"
+	New-Item -ItemType Directory $dossier | Out-Null
+	try {
+		gh release download $tagPrecedent --repo $depot --dir $dossier --pattern 'BetterGameExperience_V*.exe' 2>$null
+		$ancien = @(Get-ChildItem $dossier -Filter '*.exe' | Select-Object -First 1)
+		if ($LASTEXITCODE -ne 0 -or $ancien.Count -eq 0) {
+			Write-Host "Pas d'installeur seul dans $tagPrecedent : installeur signé à neuf."
+			return
+		}
+		$ancien = $ancien[0].FullName
+		if (-not (Test-SigneePar $ancien $Certificat)) {
+			Write-Host "L'installeur de $tagPrecedent n'est pas signé par ce certificat : installeur signé à neuf."
+			return
+		}
+		if ((Get-EmpreinteHorsSignature $ancien) -ne (Get-EmpreinteHorsSignature $Installeur)) {
+			Write-Host "Installeur changé depuis $tagPrecedent : signé à neuf." -ForegroundColor Yellow
+			return
+		}
+		Copy-Item -LiteralPath $ancien -Destination $Installeur -Force
+		Write-Host "Installeur identique à celui de $tagPrecedent : sa copie signée est reprise (même hash)." -ForegroundColor Green
+	} finally {
+		Remove-Item $dossier -Recurse -Force
+	}
+}
+
 # --- Prérequis, avant de toucher à quoi que ce soit ---
 $signtool = Find-Signtool
 $certificat = Get-Certificat
@@ -158,9 +224,30 @@ foreach ($f in @($manifeste, "$manifeste.sig")) {
 	if (-not (Test-Path $f)) { Stop-Signature "Fichier absent : $f" }
 }
 $dlls = @('BGD_GameCore_XP2.dll', 'winmm.dll') | ForEach-Object { Join-Path $dist $_ }
-$installeurs = @(Get-ChildItem $dist -Filter 'BetterGameExperience_V*.exe' | ForEach-Object { $_.FullName })
 foreach ($f in $dlls) { if (-not (Test-Path $f)) { Stop-Signature "Fichier absent : $f" } }
-if ($installeurs.Count -ne 1) { Stop-Signature "Il faut exactement un BetterGameExperience_V*.exe dans $dist." }
+
+# L'installeur est livré dans un zip qui ne contient que lui (les navigateurs bloquent plus volontiers
+# un .exe nu) : il est sorti du zip pour être signé, puis le zip est refait.
+$zips = @(Get-ChildItem $dist -Filter 'BetterGameExperience_V*_Windows.zip' | ForEach-Object { $_.FullName })
+if ($zips.Count -ne 1) { Stop-Signature "Il faut exactement un BetterGameExperience_V*_Windows.zip dans $dist." }
+$zip = $zips[0]
+$nomExe = (Split-Path $zip -Leaf) -replace '_Windows\.zip$', '.exe'
+$dossierZip = Join-Path ([IO.Path]::GetTempPath()) "bge_signature_zip_$([guid]::NewGuid().ToString('N'))"
+Expand-Archive -LiteralPath $zip -DestinationPath $dossierZip
+$contenu = @(Get-ChildItem $dossierZip -Recurse -File)
+if ($contenu.Count -ne 1 -or $contenu[0].Name -ne $nomExe -or $contenu[0].DirectoryName -ne $dossierZip) {
+	Remove-Item $dossierZip -Recurse -Force
+	Stop-Signature "$(Split-Path $zip -Leaf) doit contenir $nomExe et rien d'autre."
+}
+$installeurs = @($contenu[0].FullName)
+# Le même installeur est aussi livré seul à côté du zip (absent des brouillons d'avant la 0.16.0) :
+# il doit être identique à celui du zip, puis il est remplacé par la copie signée.
+$exeSeul = Join-Path $dist $nomExe
+$avecExeSeul = Test-Path $exeSeul
+if ($avecExeSeul -and (Get-FileHash $exeSeul).Hash -ne (Get-FileHash $installeurs[0]).Hash) {
+	Remove-Item $dossierZip -Recurse -Force
+	Stop-Signature "$nomExe diffère de celui du zip : rien n'est signé."
+}
 
 # Le manifeste reçu doit être celui de la CI, intact, avant qu'on le refasse : sinon on signerait des
 # fichiers qui ne sont pas ceux du workflow. Sauf si ce brouillon a déjà été signé par ce script.
@@ -170,7 +257,17 @@ Write-Host 'Vérification du manifeste reçu...'
 if ($LASTEXITCODE -ne 0 -and -not $dejaSignes) { Stop-Signature 'Le manifeste reçu ne correspond pas aux fichiers : rien n''est signé.' }
 
 # --- Signature Authenticode ---
+if ($PSCmdlet.ParameterSetName -eq 'Release') { Use-InstalleurPrecedent $installeurs[0] $certificat }
 foreach ($f in $dlls + $installeurs) { Invoke-Signature $signtool $f $certificat }
+Remove-Item $zip -Force
+Compress-Archive -LiteralPath $installeurs[0] -DestinationPath $zip
+if ($avecExeSeul) { Copy-Item -LiteralPath $installeurs[0] -Destination $exeSeul -Force }
+Remove-Item $dossierZip -Recurse -Force
+Write-Host "Zip refait : $(Split-Path $zip -Leaf)" -ForegroundColor Green
+if ($avecExeSeul) {
+	if (-not (Test-SigneePar $exeSeul $certificat)) { Stop-Signature "Signature invalide : $exeSeul" }
+	Write-Host "Installeur seul remplacé : $nomExe" -ForegroundColor Green
+}
 
 # --- Manifeste refait et re-signé ---
 & $python -I $manifestPy rehash $manifeste | Out-Null
@@ -186,7 +283,8 @@ Invoke-Natif $python @('-I', $manifestPy, 'verify', $manifeste)
 
 # --- Retour dans le brouillon ---
 if ($PSCmdlet.ParameterSetName -eq 'Release') {
-	$envoi = @($dlls + $installeurs + @($manifeste, "$manifeste.sig"))
+	$envoi = @($dlls + @($zip, $manifeste, "$manifeste.sig"))
+	if ($avecExeSeul) { $envoi += $exeSeul }
 	Invoke-Natif gh (@('release', 'upload', $Tag, '--repo', $depot, '--clobber') + $envoi)
 	if ($infos.name.EndsWith($suffixeBrouillon)) {
 		$titre = $infos.name.Substring(0, $infos.name.Length - $suffixeBrouillon.Length)

@@ -15,8 +15,9 @@ et [À vérifier en jeu](#à-vérifier-en-jeu) plus bas.
 | Better Report Screen (Infixo) | 1312585482 | `6f2888d4-79dc-415f-a8ff-f9d81d7afb53` | ≈ 8 000 lignes Lua, XML de 2 300 lignes, base de données, 56 textes × 12 langues, icônes | écran des rapports refait, 5 onglets de plus, analyse des modificateurs (RMA) |
 | NotificationClear (336tarot) | 3063966792 | `ae166b3b-fe6b-4848-8a66-a48d91bc2966` | 80 lignes Lua, 1 texte | bouton « tout effacer » dans le panneau des notifications |
 | Better Builder Charges Tracking (wltk) | 2409116842 | `c6477d9f-6bad-4d24-9e76-49cda4f0a966` | 60 lignes Lua, aucun texte en jeu | charges restantes des bâtisseurs sur leur drapeau |
+| Team Resource Visibility Sharing (号码菌) | 3139749709 | `0000DD6D-1E8F-BBAC-3DCC-5076E35DC63F` | 210 lignes Lua, aucun texte en jeu | ressources vues par un coéquipier, en icône pâle sur la carte |
 
-Les cinq sont des mods d'interface (`AffectsSavedGames=0`) : ils ne changent aucune règle, et ne
+Les six sont des mods d'interface (`AffectsSavedGames=0`) : ils ne changent aucune règle, et ne
 demandent donc **pas** de correctif POL. Les reprendre dans le proxy évite surtout que l'hôte impose
 à tous les joueurs de s'abonner aux mêmes mods.
 
@@ -117,6 +118,38 @@ ciblées de `Data/Spectator.lua` et `UI/Spectator_UI.lua`, avec les correctifs P
     `UnitFlagManager` est évincé, ou évince celui-ci, selon les LoadOrder.
 - **Dans nos parties** : pas encore activé. Le journal ne montre que `UnitFlagManager.lua` de BSM,
   déjà patché par le proxy (clic sur un drapeau en visée, `patch_unit_flags`).
+
+### Team Resource Visibility Sharing
+
+Repris le 7 décembre 2026, après les cinq autres (section [`ui_ressources_equipe`](#ui_ressources_equipe--team-resource-visibility-sharing)).
+
+- **Fichier** : `ReplaceUIScript` du contexte `WorldViewIconsManager` (LoadOrder 12000) par
+  `STR/UI/WorldViewIconsManager_STR.lua`. Celui-ci inclut `WorldViewIconsManager`, donc celui du jeu,
+  ou celui de BSM, importé sous ce nom (LoadOrder 9999 : Rebuild qui montre tout aux spectateurs,
+  `LoadIcons` au début de leur tour).
+- **Effet.** La fonction globale `GetNonEmptyAt` est redéfinie : une ressource que la couche de
+  visibilité du joueur ne montre pas, mais qu'un coéquipier voit (table `m_TeamVisibleResources`),
+  est dessinée en `RevealedState.REVEALED`, l'icône `_FOW`, pâle. `ChangeToMidFog` et
+  `ChangeToVisible` l'appellent par son nom global : la redéfinition suffit.
+- **Mise à jour** : `ResearchCompleted` / `CivicCompleted` d'un coéquipier (par `PrereqTech` /
+  `PrereqCivic`), `LocalPlayerTurnEnd` (`IsResourceVisible` de chaque coéquipier), et
+  `GovernorAppointed`, qui se retire après le premier redessin. `DistrictAddedToMap` redessine la case
+  d'un quartier posé. `LuaEvents.TPT_WorldViewIcon_Rebuild` est prévu pour TopPanel Extension Pro,
+  qui ne l'appelle pas.
+- **Défauts :**
+  - **`Initialize` du jeu appelé deux fois** : une fois à la fin du fichier inclus, une fois par
+    `BASE_Initialize()`. Tous les écouteurs du fichier sont doublés (`PlotVisibilityChanged`,
+    `ResourceVisibilityChanged`…), et une recherche passe par les deux `OnResearchCompleted`.
+  - **Rien au chargement.** La table commence vide et n'est remplie qu'à la fin du premier tour :
+    après un chargement ou un retour en partie, les ressources des coéquipiers manquent pendant ce
+    tour.
+  - **Sans joueur local**, `Players[Game.GetLocalPlayer()]:GetTeam()` lève une erreur à chaque
+    recherche de n'importe quel joueur.
+  - **Hotseat** : `LocalPlayerChanged` n'est pas suivi, la table reste celle du joueur précédent.
+  - **Première ressource seulement** : `return` après le premier `PrereqTech` trouvé. Sans effet dans
+    le jeu de base (une ressource par technologie), mais pas garanti avec BBG ou d'autres mods.
+  - **Redessin inutile** : une technologie d'un coéquipier qui débloque une amélioration redessine
+    toute la carte, alors que l'infobulle « requiert » ne regarde que le joueur local.
 
 ## Ce que le proxy sait déjà faire, et ce qui manque
 
@@ -435,6 +468,34 @@ reçoit.
   partie « reçoit » de la destination dans l'en-tête montre déjà cet or, il apparaît des deux côtés.
 - Test hors jeu : `lua proxy/tests/test_mods_routes_choix.lua`.
 
+### `ui_ressources_equipe` : Team Resource Visibility Sharing
+
+[proxy/src/mods/ressources_equipe.lua](../proxy/src/mods/ressources_equipe.lua), ajouté à la fin de
+`WorldViewIconsManager.lua` (celui du jeu, ou celui de BSM), après son `Initialize()`.
+
+- **Le mod est neutralisé** : `WorldViewIconsManager_STR.lua`, reconnu à `m_TeamVisibleResources`,
+  devient `include("WorldViewIconsManager")`. Le contexte charge alors la chaîne du jeu ou de BSM une
+  seule fois, avec notre bloc.
+- **`GetNonEmptyAt` est enveloppée, pas recopiée** : la fonction du fichier fait son travail, puis, si
+  elle n'a pas montré de ressource sur la case, le bloc montre celle d'un coéquipier en icône pâle.
+  Mêmes conditions que le jeu : pas sous un quartier ni une ville, capacité
+  `CAPABILITY_DISPLAY_MINIMAP_RESOURCES`. BSM reste intact (un spectateur est seul dans son équipe).
+- **La table ne fait que grandir** (remise à zéro au changement de joueur local). Une ressource que le
+  joueur finit par voir lui-même repasse par la branche du jeu, en icône pleine. Le bloc ne redessine
+  que pour une ressource nouvelle que le joueur ne voit pas.
+- **Lue** :
+  - au chargement (`LoadGameViewStateDone`, et tout de suite si le contexte est rechargé en partie) ;
+  - au début et à la fin de chaque tour du joueur, pour toutes les autres sources de révélation (le
+    mod n'avait que les gouverneurs) ;
+  - à chaque technologie ou dogme d'un coéquipier : toutes les ressources de ce `PrereqTech` /
+    `PrereqCivic`, sans attendre le cache de l'interface, puis une relecture par `IsResourceVisible`.
+- **`DistrictAddedToMap`** redessine la case, comme le mod, seulement si la table n'est pas vide.
+- **Pas de second `Initialize`**, et rien sans joueur local ni coéquipier.
+- Rien n'est écrit dans la partie : sans effet sur la synchro, pas de correctif POL.
+- **Tests** : `cargo test` (`ressources_equipe`, `mods_neutralises`, sur les vrais fichiers du jeu, de
+  BSM et du mod) et `lua proxy/tests/test_mods_ressources_equipe.lua` (chargement, technologie d'un
+  coéquipier ou d'un adversaire, quartier, sans joueur local, sans coéquipier, hotseat, début de tour).
+
 ### RMA : les effets mal calculés
 
 RMA (`CalculateModifierEffect`) décode chaque modificateur de la carte : son `EffectType`, ses
@@ -497,6 +558,7 @@ BetterGameExperience (`PROXY_REGLAGES` de `options_proxy.lua`, que vérifie `cle
 | `ui_rapports=on\|off` | `-UiRapports` | on |
 | `ui_notifications=on\|off` | `-UiNotifications` | on |
 | `ui_charges=on\|off` | `-UiCharges` | on |
+| `ui_ressources_equipe=on\|off` | `-UiRessourcesEquipe` | on |
 
 Défaut on : les reprises corrigent les défauts des mods, et chacun peut couper celles qu'il ne veut pas. Un réglage actif prime
 sur le mod du même rôle ; inactif, il laisse le mod tel quel. Interface seule, donc sans effet sur la
@@ -504,7 +566,7 @@ synchronisation, et sans rien à annoncer dans le salon.
 
 ## Crédits
 
-Le code des mods est repris, avec ses corrections, et leurs auteurs sont crédités. Aucun des cinq n'a
+Le code des mods est repris, avec ses corrections, et leurs auteurs sont crédités. Aucun des six n'a
 de licence, l'usage du Workshop de Civ6 étant le partage. Les en-têtes d'origine (auteurs, dates)
 restent dans les fichiers embarqués.
 
@@ -522,6 +584,7 @@ restent dans les fichiers embarqués.
 | Better Report Screen, RLL et RMA | Infixo | Greg Miller (onglets Unités et Accords d'origine), nightfearer, Tyolan, copysoul, RohBang, Gorlod, Zergus, Rac, Aristos |
 | NotificationClear | 336tarot | – |
 | Better Builder Charges Tracking | wltk | DeepLogic, 小小雨10101 |
+| Team Resource Visibility Sharing | 号码菌 | – |
 
 ## À vérifier en jeu
 
@@ -550,6 +613,9 @@ drapeaux ont leurs tests Lua. Restent à voir en jeu :
 6. **Avec les mods encore actifs** : la version du proxy doit s'afficher seule (un seul bouton de
    notifications, pas de double bandeau, l'écran des rapports du proxy).
 7. **Les crédits**, en bas de l'onglet BetterGameExperience.
+8. **Les ressources des coéquipiers** (hotseat 2v2) : A1 découvre le Travail du bronze, A2 voit le fer
+   en icône pâle tout de suite ; après un rechargement, dès le chargement ; avec BSM, et avec le mod
+   du Workshop actif (journal : `Team Resource Visibility Sharing neutralisé`).
 
 **Pertes connues sans le mod** : le raccourci F8 de l'écran des rapports, et les 15 icônes de police de
 BRS (quelques quartiers dans l'onglet des villes).

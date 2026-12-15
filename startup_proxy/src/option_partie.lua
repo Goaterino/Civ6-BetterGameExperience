@@ -106,10 +106,44 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 		end
 	end
 
+	-- Bans de MPH : BAN_1 à BAN_10 (paramètres de partie cachés) valent LEADER_NONE par défaut, et le
+	-- salon de MPH les y remet à chaque image (QuickRefresh, formats de ban 0 et 1). Mais leur domaine,
+	-- la requête BansQuery, ne rend LEADER_NONE que par une ligne Players de domaine PLAYER_NONE
+	-- qu'aucun mod ne fournit : à chaque rafraîchissement, l'hôte voit LEADER_NONE invalide, écrit le
+	-- premier dirigeant de la liste à la place, et cette écriture relance un second rafraîchissement
+	-- complet (~95 ms par clic dans le salon). Ajouter LEADER_NONE aux valeurs du domaine, comme MPH
+	-- le voulait. Vérifié une fois par état de la base (DB.ConfigurationChanges).
+	local bansVu = nil;
+	local function AjouterBans()
+		local etat = DB.ConfigurationChanges and DB.ConfigurationChanges();
+		if etat ~= nil and etat == bansVu then return; end
+		local function Fini()
+			bansVu = DB.ConfigurationChanges and DB.ConfigurationChanges();
+		end
+		local q = DB.ConfigurationQuery("SELECT SQL FROM Queries WHERE QueryId = 'BansQuery'");
+		if q == nil or q[1] == nil or not string.find(tostring(q[1].SQL), "PLAYER_NONE", 1, true) then return Fini(); end
+		local function Present()
+			local dv = DB.ConfigurationQuery("SELECT Value FROM DomainValues WHERE Domain = 'BansQuery' AND Value = 'LEADER_NONE'");
+			local pl = DB.ConfigurationQuery("SELECT LeaderType FROM Players WHERE Domain = 'PLAYER_NONE' AND LeaderType = 'LEADER_NONE'");
+			return (dv ~= nil and #dv > 0) or (pl ~= nil and #pl > 0);
+		end
+		if Present() then return Fini(); end
+		pcall(DB.ConfigurationQuery, "INSERT INTO DomainValues (Domain, Value, Name, SortIndex) "
+			.. "VALUES ('BansQuery', 'LEADER_NONE', 'LOC_LEADER_NONE_NAME', 0)");
+		if Present() then
+			QueryCache = {};
+			J("bans : LEADER_NONE ajoutée aux valeurs de BansQuery");
+		else
+			J("bans : écriture refusée, LEADER_NONE absente de BansQuery");
+		end
+		Fini();
+	end
+
 	local function Ajouter()
 		for _, o in ipairs(OPTIONS) do
 			AjouterUne(o);
 		end
+		pcall(AjouterBans);
 	end
 
 	-- Options grisées chez un hôte dont BetterGameExperience est désactivé (actif=off, ou proxy de

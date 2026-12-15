@@ -781,7 +781,7 @@ réglage `ui_rendements=on|off` (`-UiRendements`), on par défaut. Analyse et tr
 ## Mods d'interface repris
 
 [src/mods_ui.rs](src/mods_ui.rs) et [src/mods](src/mods). Analyse, choix et diagnostic de RMA :
-[mods_ui/README.md](../mods_ui/README.md). Cinq mods du Workshop, repris avec leurs défauts corrigés,
+[mods_ui/README.md](../mods_ui/README.md). Six mods du Workshop, repris avec leurs défauts corrigés,
 plus les tours des routes commerciales.
 
 | réglage | défaut | effet |
@@ -792,6 +792,7 @@ plus les tours des routes commerciales.
 | `ui_bandeau=on\|off` (`-UiBandeau`) | on | nourriture, production, population, activités moyennes par ville et luxes dans le bandeau (TopPanel Extension Pro, 号码菌 / Azukii) |
 | `ui_politiques=on\|off` (`-UiPolitiques`) | on | effet chiffré des cartes de politique (Extended Policy Cards, Aristos), avec RMA corrigé |
 | `ui_rapports=on\|off` (`-UiRapports`) | on | écran des rapports de Better Report Screen (Infixo), avec RMA corrigé |
+| `ui_ressources_equipe=on\|off` (`-UiRessourcesEquipe`) | on | ressources vues par un coéquipier, en icône pâle sur la carte (Team Resource Visibility Sharing, 号码菌), ajoutées par [src/mods/ressources_equipe.lua](src/mods/ressources_equipe.lua) à `WorldViewIconsManager.lua` ; test hors jeu : `lua proxy/tests/test_mods_ressources_equipe.lua` |
 
 - **Le proxy prime.** Réglage actif, les fichiers du mod sont neutralisés quand l'exe les compile ou
   les lit, reconnus par leur nom et une marque de leur contenu. Réglage inactif, le mod reste tel quel.
@@ -851,7 +852,8 @@ plus les tours des routes commerciales.
   - Extended Policy Cards : Aristos ;
   - TopPanel Extension Pro : 号码菌 (Azukii) ; remerciements : JNNR ;
   - NotificationClear : 336tarot ;
-  - Better Builder Charges Tracking : wltk ; remerciements : DeepLogic, 小小雨10101.
+  - Better Builder Charges Tracking : wltk ; remerciements : DeepLogic, 小小雨10101 ;
+  - Team Resource Visibility Sharing : 号码菌.
 
 ## Défauts d'interface corrigés (raccourcis, émissaires, colon, déplacements)
 
@@ -1001,6 +1003,26 @@ répond « non ». Correctif POL, parties réseau seulement.
 - Vérifié hors jeu par `check_hooks.py` sur les GameCore .58, du 2024-06-26 et .74 ; pas encore
   essayé en partie.
 
+## Villes à convertir plus calculées pour les humains (POL)
+
+[conversions](src/conversions.rs). `AI::Religious` est l'archive de synchro la plus réparée : dans
+les rapports, 1 575 des 1 583 variables désynchronisées de cette archive sont `m_conversionInfo`
+(`+0x1c8`), la liste des villes que l'IA veut convertir. Elle est recalculée une fois par tour
+pour toute grande civilisation, humains compris, par une tâche d'analyse que
+`Player::Processor::Update` lance hors du tour du joueur, à un moment propre à chaque machine. Seule
+l'IA la lit (`Homeland.cpp`, unités religieuses).
+
+- **Le détour.** `1804ec440` (`1804eb680` en .74) : sous POL, pour un joueur humain (`1802f9820`),
+  l'octet « déjà calculé ce tour » (`+0x2b8`) est mis à 1 le temps de l'appel ; la fonction sort par
+  son propre chemin et la liste reste celle de la sauvegarde, la même partout. Un joueur joué par
+  l'IA garde le calcul.
+- **Gain attendu.** Presque plus de réparation de cette archive et un journal de réparation qui ne
+  sature plus. En temps de calcul, négligeable (estimé à moins d'1 ms par joueur et par tour).
+- **Correctif POL, sans réglage.** Non porté sous macOS (sans effet sur la partie : un humain sur
+  Mac garde le calcul et ses réparations). Un détour non posé ne retire pas `ST_POL`.
+- **Tests.** `cargo test` (signatures dans les GameCore .58 et .74 de `binaires_jeu`),
+  `check_hooks.py` sur les trois GameCore ; pas encore essayé en partie.
+
 ## Mouvements des absents laissés au jeu, Multiplayer Helper (POL)
 
 Rapports BGE-804165 et BGE-407E6F : un joueur parti pendant le chargement revient au T1 avec un
@@ -1025,8 +1047,9 @@ Ce qui change et ce qui reste :
 - Sans cette protection (un joueur sans BGE, ou sur une version d'un autre niveau des départs),
   l'IA reprend le joueur et MPH fait comme avant, ajout compris : un départ et un retour de part et d'autre d'un début de tour donnent
   encore trop de PM.
-- Un joueur expulsé est repris par l'IA même avec cette protection. Ses unités ne sont plus immobilisées : l'IA
-  peut les jouer dès le tour de l'expulsion (avec MPH, elle ne les jouait qu'au tour suivant).
+- Depuis le niveau 2 des départs, un joueur expulsé garde lui aussi un emplacement humain : aucune
+  IA ne le reprend, l'hôte finit ses tours comme pour un départ (`drop_slot_regle::decide`). Au
+  niveau 1, l'IA le reprenait et pouvait jouer ses unités dès le tour de l'expulsion.
 - Les ordres déjà donnés continuent : quand l'hôte finit le tour d'un absent (`absent_turn`),
   l'automatisation de fin de tour de GameCore fait avancer ses unités en déplacement sur plusieurs
   tours ou en exploration automatique, dans le message `PlayerTurnComplete`, donc chez tout le

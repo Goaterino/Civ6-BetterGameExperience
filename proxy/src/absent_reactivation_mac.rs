@@ -1,7 +1,7 @@
 //! The turn of a player who left, ended by another machine, stays ended, sous macOS : le pendant
 //! d'absent_reactivation.rs (voir son en-tête : le bogue BGE-4EB5B0, le marqueur, le correctif).
-//! Correctif POL, en partie réseau seulement. Règle commune avec Windows
-//! (absent_reactivation_regle.rs).
+//! Protection des départs (`pol::departs`, comme `drop_slot`), en partie réseau seulement. Règle
+//! commune avec Windows (absent_reactivation_regle.rs).
 //!
 //! Retrouvé dans GameCore_XP2 arm64 (Civ6 Aspyr 1.4.6), adresses relatives à l'image :
 //! - réception `0x848528(émetteur, flux)` (`Messages_Manager`, chaîne « GameCore RECV (%i): %s ») :
@@ -144,7 +144,7 @@ unsafe extern "C" fn hook_reception(sender: i32, stream: usize) -> u64 {
 unsafe extern "C" fn hook_fin_de_tour(msg: *const u8) -> u64 {
     let original: unsafe extern "C" fn(*const u8) -> u64 = std::mem::transmute(T_FIN_DE_TOUR.load(Ordering::Relaxed));
     let player = std::ptr::read_unaligned(msg.add(MSG_JOUEUR).cast::<i32>());
-    if !keeps_ended(SENDER.get(), player, pol::actifs(), partie_reseau()) {
+    if !keeps_ended(SENDER.get(), player, pol::departs(), partie_reseau()) {
         return original(msg);
     }
     let previous = REFUSED.replace(Some(player));

@@ -69,6 +69,10 @@ mod absent_reactivation;
 mod unites_promises;
 #[path = "unites_promises_regle.rs"]
 mod unites_promises_regle;
+#[path = "progression_unites_mac.rs"]
+mod progression_unites;
+#[path = "progression_unites_regle.rs"]
+mod progression_unites_regle;
 #[path = "partie_chargee_mac.rs"]
 mod partie_chargee;
 #[path = "spectateurs_calcul.rs"]
@@ -118,6 +122,14 @@ pub extern "C" fn BgdCongres() -> u32 {
         | (congres::pose() as u32) << 1
         | (spectateurs::lua_actif() as u32) << 2
         | (congres::actif() as u32) << 3
+}
+
+/// Lu par le chargeur pour MP_helper.lua de MPH (startup_proxy/src/macos_mph.rs) : bit 0, détours
+/// de `drop_slot` posés ; bit 1, slot d'un joueur parti gardé humain (`drop_slot::garde`, la
+/// décision de Windows, `Civ6RolloverProxy_SlotGarde`).
+#[no_mangle]
+pub extern "C" fn BgdSlotGarde() -> u32 {
+    drop_slot::pose() as u32 | (drop_slot::garde() as u32) << 1
 }
 
 #[no_mangle]
@@ -191,7 +203,7 @@ unsafe fn poser_correctifs() {
     };
     // Le bit ST_POL n'est levé que si tous les correctifs portés sont posés : sinon la machine
     // annoncerait des règles qu'elle n'applique pas.
-    let correctifs: [(&str, unsafe fn(usize) -> Result<String, String>); 14] = [
+    let correctifs: [(&str, unsafe fn(usize) -> Result<String, String>); 15] = [
         ("citoyens", citoyens::installer),
         ("fin de tour", fin_tour::installer),
         ("ports", ports::installer),
@@ -206,6 +218,7 @@ unsafe fn poser_correctifs() {
         ("échange d'unités", echange::installer),
         ("vision après une guerre", vision_guerre::installer),
         ("unités promises", unites_promises::installer),
+        ("progression des unités", progression_unites::installer),
         ("partie chargée", partie_chargee::installer),
         ("départ simultané", depart::installer),
     ];

@@ -9,6 +9,7 @@ mod coalesce;
 mod congres;
 mod congres_regle;
 mod congres_texte;
+mod conversions;
 mod debordement;
 mod delaunay;
 mod depart;
@@ -24,7 +25,9 @@ mod fin_tour;
 mod forward;
 mod improvements;
 mod journal_chokepoints;
+mod bsm_texte;
 mod mods_ui;
+mod mph_texte;
 mod noms;
 mod patch;
 mod pe;
@@ -34,6 +37,7 @@ mod ports;
 mod production_calcul;
 mod production_modifiers;
 mod progression_unites;
+mod progression_unites_regle;
 mod relecture;
 mod rendements;
 mod rendements_empire;
@@ -269,6 +273,9 @@ pub(crate) fn read_config() {
         if let Some(v) = line.trim().strip_prefix("ui_rapports=") {
             mods_ui::set_rapports(v.trim() != "off");
         }
+        if let Some(v) = line.trim().strip_prefix("ui_ressources_equipe=") {
+            mods_ui::set_ressources_equipe(v.trim() != "off");
+        }
         if let Some(v) = line.trim().strip_prefix("journal_chokepoints=") {
             journal_chokepoints::set_journal(v.trim() == "on");
         }
@@ -346,6 +353,7 @@ const NOUVEAUTES_UI: &[(&str, fn())] = &[
     ("ui_bandeau", || mods_ui::set_bandeau(false)),
     ("ui_politiques", || mods_ui::set_politiques(false)),
     ("ui_rapports", || mods_ui::set_rapports(false)),
+    ("ui_ressources_equipe", || mods_ui::set_ressources_equipe(false)),
 ];
 
 /// `ui_nouveautes=off` : les ajouts d'interface absents du fichier sont coupés. Quand le joueur
@@ -393,6 +401,7 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, reserve
             fin_tour::on_proxy_unload();
             drop_slot::on_proxy_unload();
             absent_reactivation::on_proxy_unload();
+            conversions::on_proxy_unload();
             empilement::on_proxy_unload();
             vision_guerre::on_proxy_unload();
             echange::on_proxy_unload();

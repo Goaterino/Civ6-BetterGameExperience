@@ -75,6 +75,21 @@ unsafe extern "C" fn loadbuffer(l: *mut c_void, buff: *const c_char, size: usize
         super::salon::SCRIPT => (super::salon::staging_lua(l, source), "salon : annonce de version ajoutée"),
         super::recherche_dirigeants::SCRIPT_SOLO => (super::recherche_dirigeants::patch_lua_solo(source), "configuration solo : recherche de dirigeants ajoutée"),
         super::salon::SCRIPT_PARTIE => (super::depart::partie(l, super::salon::partie_lua(l, source)), "partie : relais du verdict et départ simultané ajoutés"),
+        super::mph::SCRIPT => match super::mph::lua(l, source) {
+            Some(Ok(t)) => (t, super::mph::QUOI),
+            Some(Err(e)) => {
+                log(&format!("mph : {chunk} laissé tel quel : {e}"));
+                return hks(l, reglages, buff, size, name);
+            }
+            None => return hks(l, reglages, buff, size, name),
+        },
+        nom if super::bsm::concerne(&chunk, nom) => match super::bsm::lua(&chunk, nom, source) {
+            Ok((t, quoi)) => (t, quoi),
+            Err(e) => {
+                log(&format!("bsm : {chunk} laissé tel quel : {e}"));
+                return hks(l, reglages, buff, size, name);
+            }
+        },
         nom => match super::congres::lua(l, nom, source).or_else(|| super::depart::lua(l, nom, source)) {
             Some(Ok((t, quoi))) => (t, quoi),
             Some(Err(e)) => {

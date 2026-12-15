@@ -20,7 +20,10 @@
 //! recharge rien : la période devient une pause, annoncée une fois dans le chat avec le tour de
 //! reprise. Si un chargement recréait lui-même la divergence, on ne rechargerait donc pas en boucle.
 //! Un rechargement déjà en cours (un autre joueur, ou le chemin des objets d'un seul côté) n'est ni
-//! compté ni gêné. Le tour vient de `partie.lua` (`Civ6Proxy_ResyncVolume(tour)`) ; un tour plus
+//! compté ni gêné. Pas de rechargement non plus au tour où un joueur est parti (BGE-9AAB65,
+//! `reload_all::note_left`) : le contrôle tardif d'un client qui n'avait pas encore vu le départ
+//! différait sur les unités du joueur parti, et le rechargement lancé pendant que les connexions
+//! changeaient encore a fait exploser le salon. Le tour vient de `partie.lua` (`Civ6Proxy_ResyncVolume(tour)`) ; un tour plus
 //! petit que celui du dernier rechargement (autre partie, sauvegarde plus ancienne) remet la garde
 //! à zéro.
 
@@ -140,6 +143,10 @@ pub fn apres_controle(joueur: i32, archives: u32, octets: u64) {
     }
     // Un rechargement en cours, ou impossible maintenant : ni compté, ni gêné.
     let etat = unsafe { crate::reload_all::state_for(tour, joueur) };
+    if etat == crate::reload_all::PLAYER_LEFT {
+        log(&format!("resync volume: player {joueur}: {archives} archive(s), {ko} KB repaired at turn {tour}; a player left during this turn: no reload of everyone"));
+        return;
+    }
     if etat != crate::reload_all::CAN_START {
         log(&format!("resync volume: player {joueur}: {archives} archive(s), {ko} KB repaired; reload of everyone not possible now (state {etat})"));
         return;

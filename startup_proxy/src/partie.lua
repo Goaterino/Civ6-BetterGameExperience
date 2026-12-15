@@ -12,6 +12,8 @@
 --   Civ6Proxy_RelinkStart(partner, steamID) -> 1 if the direct link attempt started
 --   Civ6Proxy_RelinkState(partner) -> 0 in progress, 1 linked directly, 2 failed
 --   Civ6Proxy_RelayForgetPair(a, b) -> removes the pair from the local relay table (see below)
+--   Civ6Proxy_RelinkDropTest() -> diagnostic builds: closes the direct link to the `relink_drop`
+--                                player once (see below)
 --   Civ6Proxy_SyncNotes()     -> major objects repaired for a client at a turn end (host, see below)
 --
 -- Un joueur qui rejoint la partie en cours, ou s'y reconnecte, passe par le salon : il tire un
@@ -357,6 +359,16 @@ if Civ6Proxy_RelayedPairs ~= nil and Civ6Proxy_RelinkStart ~= nil and Civ6Proxy_
 			BGD_PartieJournal("relink: error: " .. tostring(err));
 		end
 	end);
+
+	-- A direct link lost during the game no longer drops the player: the pair goes through the host
+	-- (relink.rs, with the fixes on), and the next simultaneous turn start rebuilds it as above.
+	-- Diagnostic builds: `relink_drop=<player>` in rollover_proxy.cfg closes our direct link to that
+	-- player at our next turn, to try it without waiting for a real failure.
+	if Civ6Proxy_RelinkDropTest ~= nil then
+		Events.LocalPlayerTurnBegin.Add(function()
+			pcall(Civ6Proxy_RelinkDropTest);
+		end);
+	end
 end
 
 -- Desyncs (sync_notes.rs, reload_all.rs). At a turn-end sync check, a client whose game has objects
@@ -372,9 +384,11 @@ end
 --   Civ6Proxy_ReloadAllState(turn, player) -> for that player's request: 0 not now (no turn-end sync
 --                            running), 1 can start, 2 the player is in the running reload, 3 this
 --                            turn's reloads did not hold, 4 others still load the last copy,
---                            5 not every player has this version of BGE
+--                            5 not every player has this version of BGE, 6 a player left during
+--                            this turn
 --   Civ6Proxy_ReloadAllStart(turn, player) -> same values; 1 when started
---   Civ6Proxy_ReloadAllRecheck() -> a player left: the host stops waiting for it
+--   Civ6Proxy_ReloadAllRecheck(turn, player) -> a player left: the host stops waiting for it, and
+--                            reloads nobody in that turn
 --   Civ6Proxy_RejoinKeepCheck() -> the next load keeps its sync check
 if Civ6Proxy_SyncNotes ~= nil then
 	local RELOAD = ".bgd_reload ";
@@ -444,6 +458,10 @@ if Civ6Proxy_SyncNotes ~= nil then
 			BGD_PartieJournal("sync: player " .. playerID .. " reloads alone (not every player has this version of BGE)");
 			return;
 		end
+		if state == 6 then
+			BGD_PartieJournal("sync: player " .. playerID .. " reloads alone (a player left during turn " .. turn .. ")");
+			return;
+		end
 		if state == 4 then
 			BGD_PartieJournal("sync: player " .. playerID .. " differs after its load while others still load; it reloads alone");
 			return;
@@ -466,10 +484,10 @@ if Civ6Proxy_SyncNotes ~= nil then
 		end
 	end));
 
-	-- Host: the sync round does not wait for a player that left.
-	Events.MultiplayerPrePlayerDisconnected.Add(Safely(function()
+	-- Host: the sync round does not wait for a player that left, and nobody is reloaded in that turn.
+	Events.MultiplayerPrePlayerDisconnected.Add(Safely(function(playerID)
 		if IsHost() and Civ6Proxy_ReloadAllRecheck ~= nil then
-			Civ6Proxy_ReloadAllRecheck();
+			Civ6Proxy_ReloadAllRecheck(string.format("%.0f", Game.GetCurrentGameTurn()), string.format("%.0f", tonumber(playerID) or -1));
 		end
 	end));
 
@@ -524,6 +542,10 @@ end
 -- the game's AI no longer plays for it, so nobody ends its turn. The host does, once every
 -- connected human has ended its own. Without that fix a dropped player's slot is a computer's and
 -- nothing here applies.
+-- A major who died is treated the same way, connected or not: its own client can make its turn
+-- active again (a PlayerTurnUnready sent with its EXECUTE_SCRIPT at the start of the next turn),
+-- GameCore accepts it, and the game turn then waits for a player who can no longer play
+-- (BGE-63F2C4, BGE-19488F).
 --   Civ6Proxy_EndTurnFor(player) -> 1 if the player's turn was active and its end was sent
 if Civ6Proxy_EndTurnFor ~= nil then
 	local ended = {};  -- player -> game turn whose end was sent, until that turn is active again
@@ -533,11 +555,16 @@ if Civ6Proxy_EndTurnFor ~= nil then
 			or GameConfiguration.IsPlayByCloud() or GameConfiguration.IsPaused() then
 			return;
 		end
-		local absent, waiting = {}, false;
-		for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do
+		local absent, dead, waiting = {}, {}, false;
+		local majors = PlayerManager.GetWasEverAliveMajorIDs ~= nil and PlayerManager.GetWasEverAliveMajorIDs()
+			or PlayerManager.GetAliveMajorIDs();
+		for _, id in ipairs(majors) do
 			local pc, p = PlayerConfigurations[id], Players[id];
 			if pc ~= nil and p ~= nil and pc:GetSlotStatus() == SlotStatus.SS_TAKEN and p:IsTurnActive() then
-				if Network.IsPlayerConnected(id) then
+				if not p:IsAlive() then
+					table.insert(absent, id);
+					dead[id] = true;
+				elseif Network.IsPlayerConnected(id) then
 					waiting = true;
 				else
 					table.insert(absent, id);
@@ -552,7 +579,8 @@ if Civ6Proxy_EndTurnFor ~= nil then
 			if ended[id] ~= turn then
 				ended[id] = turn;
 				local sent = Civ6Proxy_EndTurnFor(id);
-				BGD_PartieJournal("absent: turn " .. turn .. ", player " .. id .. " is not connected: its turn "
+				BGD_PartieJournal("absent: turn " .. turn .. ", player " .. id
+					.. (dead[id] and " is dead" or " is not connected") .. ": its turn "
 					.. (sent == 1 and "was ended by the host" or "could not be ended"));
 			end
 		end

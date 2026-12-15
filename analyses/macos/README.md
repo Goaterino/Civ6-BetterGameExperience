@@ -226,9 +226,10 @@ Conclusions, qui remplacent celles tirées de la CI :
    - **Salon** ([startup_proxy/src/macos_salon.rs](../../startup_proxy/src/macos_salon.rs)) : les
      blocs de Windows (`salon.lua`, `partie.lua`, `chargement.lua`, le BGE Check dans
      `StagingRoom.xml`), communs ([salon_texte.rs](../../startup_proxy/src/salon_texte.rs)), avec des
-     natives à une seule chaîne et une cale Lua. Tant que tous les correctifs POL ne sont pas
-     portés, le Mac annonce `<version>-macos-partiel` : seul (ou entre Mac), verdict 1 et correctifs
-     portés actifs ; avec un PC, versions différentes, POL coupé pour tous. Vérifié dans le jeu
+     natives à une seule chaîne et une cale Lua. Le Mac annonce la même version que le PC depuis
+     le 2026-12-10 (`macos_pol`, on par défaut) ; avec `macos_pol=off`, il annonce
+     `<version>-macos-partiel` : seul (ou entre Mac), verdict 1 et correctifs portés actifs ; avec
+     un PC, versions différentes, POL coupé pour tous. Vérifié dans le jeu
      (2026-11-17, partie multijoueur seul, salon de MPH) : annonce, verdict 1, POL actifs, relais
      du verdict ajouté à `InGame.lua`. Le test a révélé une boucle du salon commune aux deux
      systèmes : sans médias des signaux, `BGD_MEDIAS` vide relu `nil` relançait la publication à
@@ -288,7 +289,15 @@ Conclusions, qui remplacent celles tirées de la CI :
      citoyens, fin du choix dans `x19`), ou rejoue l'instruction. Le choix du jeu, reproduit
      (`choix_du_jeu`, nœuds de `0x28` octets comparés en `0x2bfd50`), sert au journal des écarts.
      Posé dans le jeu, tours joués (2026-11-18) ; aucun écart journalisé pendant ce test.
-   - Reste : départ simultané ; puis x86_64. Quand tout est porté, le suffixe `-macos-partiel` disparaît.
+   - **Progression des unités** ([proxy/src/progression_unites_mac.rs](../../proxy/src/progression_unites_mac.rs)) :
+     porté (arm64 et x86_64). La conversion d'une unité en son amélioration (`str` puis `sub` sur le
+     tableau `file+0x230`) n'apparaît qu'une fois : `0x2ab988` (x86_64 `0x2911f0`), l'équivalent de
+     `180105850`, seule appelée par l'aiguillage du tour de production. Élément : genre `+0x2c`,
+     unité `+0xc` (Windows `+0x30`, `+0x10`) ; propriétaire `ville+0xe0`. Reconnaissance commune
+     avec Windows ([progression_unites_regle.rs](../../proxy/src/progression_unites_regle.rs)). Pas
+     encore essayé en partie.
+   - Correctifs POL portés le 2026-12-09 : le suffixe `-macos-partiel` n'est plus annoncé par
+     défaut depuis le 2026-12-10, seulement avec `macos_pol=off` (macos_salon.rs).
 5. Distribution : installation sous macOS, signature ad hoc des dylibs (obligatoire en arm64),
    compilation et tests sur une machine macOS de la CI, journal et réglages hors de `%LOCALAPPDATA%`.
    **Le lanceur est fait** ([updater/README.md](../../updater/README.md#macos)) : il pose les deux

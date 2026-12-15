@@ -50,11 +50,15 @@ Aucun fichier du jeu n'est remplacé, et Steam ne retire donc pas les proxys :
 - [citoyens](citoyens/README.md) : choix des cases travaillées qui préfère une 2/1 à une 2/2,
   corrigé dans le proxy (premier correctif POL, actif si tous les joueurs ont le proxy) ;
 - [mods_ui](mods_ui/README.md) : mods d'interface du Workshop (Better Report Screen, Extended Policy
-  Cards, TopPanel Extension Pro, NotificationClear, Better Builder Charges Tracking) repris dans le
+  Cards, TopPanel Extension Pro, NotificationClear, Better Builder Charges Tracking, Team Resource
+  Visibility Sharing) repris dans le
   proxy, corrigés (RMA) et prioritaires sur le mod ; tours restants des routes commerciales
   et or de Poundmaker dans l'écran de choix des routes ;
 - [pantheon](analyses/pantheon/README.md) : joueur désigné pour le panthéon, égalités et restriction d'un tour
   (analyse statique) ;
+- [cites_etats_production](analyses/cites_etats_production/README.md) : bonus de production des
+  cités-États (−50 % partout, +200 % bâtisseurs, murailles et unités militaires sous 10 unités,
+  +500 % port et quartier de spécialité) relevés dans les données du jeu ;
 - [congres](congres/README.md) : congrès mondial en multijoueur, triplets divergents, tours passés et
   votes ignorés ; retour au vote après la fin de tour (correctif POL, pas encore essayé en
   partie) ;
@@ -127,6 +131,8 @@ Aucun fichier du jeu n'est remplacé, et Steam ne retire donc pas les proxys :
 - [macos](analyses/macos/README.md) : portage macOS, binaires du jeu inspectés (Mach-O universels,
   hardened runtime, GameCore chargé par `dlopen`) et essai de patch du code sur les machines macOS
   de la CI (passe, mais SIP y est désactivé : à refaire sur un Mac ordinaire) ;
+- [epic](analyses/epic/README.md) : version Epic Games (1.0.12.54, transport EOS seul), correctifs
+  réseau qui s'y retrouvent ou non, et détection d'une installation Epic par l'installeur ;
 - [docs/gamecore_xp2](docs/gamecore_xp2/README.md) : carte des fichiers source de GameCore_XP2.
 
 ## Installation

@@ -2,6 +2,75 @@
 
 [English](../CHANGELOG.md) · otros idiomas: ver el [registro en inglés](../CHANGELOG.md).
 
+## BetterGameExperience 0.16.0
+
+En multijugador, todos los jugadores humanos deben tener la 0.16.0 para las correcciones
+**[todos los jugadores]**: una sala que mezcla 0.15.0 y 0.16.0 las desactiva.
+
+### Instalación y actualizaciones
+- **macOS (versión preliminar)**: BetterGameExperience ya funciona en Mac, con Apple Silicon e Intel.
+  La aplicación de instalación (`BetterGameExperience_V0.16.0_macOS.zip`) encuentra el juego en tus
+  bibliotecas de Steam, descarga la versión, comprueba su firma y configura las opciones de
+  lanzamiento de Steam del juego (ver el README). Todas las correcciones **[todos los jugadores]**
+  están adaptadas, así que jugadores de Mac y de Windows pueden jugar juntos con ellas activas. La
+  pestaña BetterGameExperience está en las opciones del juego; la mayoría de los añadidos de interfaz
+  son por ahora solo para Windows. Contribución de theflogat.
+- **Instalador de Windows en un zip**: el instalador se publica ahora como
+  `BetterGameExperience_V0.16.0_Windows.zip`, para que los navegadores ya no bloqueen la descarga.
+  Descomprímelo y ejecuta el instalador que contiene.
+
+### Correcciones multijugador [todos los jugadores]
+- **Unidad mejorada en la cola de producción**: cuando el juego sustituía la unidad al frente de la
+  cola de una ciudad por su mejora, la unidad antigua quedaba con progreso negativo. Ese resto ahora se
+  borra, y un progreso negativo ya presente en una partida guardada se pone a cero.
+
+### Multijugador
+- **Desconexiones entre versiones**: un jugador que se desconecta conserva ahora un puesto humano
+  (ninguna IA juega sus unidades, el anfitrión termina sus turnos) aunque los jugadores tengan
+  versiones distintas de BetterGameExperience, siempre que todas gestionen las desconexiones igual.
+  Vale a partir de la 0.16.0: con la 0.15.0 o anteriores, todos siguen necesitando la misma versión.
+  Contribución de OzrielTheLost.
+- **Movimientos duplicados tras una desconexión (Multiplayer Helper)**: MPH ponía a 0 los movimientos
+  de un jugador que se iba y se los devolvía al volver, sumados a los de un nuevo turno: un jugador que
+  se cayó durante la carga volvía con un colono de 4 movimientos. Cuando el puesto sigue siendo humano,
+  MPH ya no toca esas unidades.
+- **Conexión perdida entre dos jugadores**: cuando dos jugadores perdían su conexión directa mientras
+  ambos seguían alcanzando al anfitrión, el anfitrión los expulsaba. Sus mensajes pasan ahora por el
+  anfitrión hasta el siguiente inicio de turno, que los vuelve a conectar. Solo Windows por ahora, y aún
+  no visto en una partida real: cuéntanos lo que observes.
+- **Sin recarga para todos en un turno con salida**: cuando un jugador se fue durante el turno, el
+  anfitrión ya no recarga la partida para todos en ese turno; solo se repara o recarga al jugador
+  afectado.
+- **Recarga para todos bloqueada**: el anfitrión podía esperar indefinidamente tras una recarga para
+  todos. Contribución de yodha.
+- **Turno de un ausente y Congreso Mundial**: el turno de un ausente reabierto por el Congreso Mundial
+  en el mismo turno se vuelve a terminar. Contribución de yodha.
+- **Inicio simultáneo**: un jugador que sigue esperando reenvía su señal de listo cada 10 s, y un
+  anfitrión que ya empezó vuelve a responder, lo que también cubre una señal de inicio perdida.
+- **Regalos en el primer turno tras una recarga**: la protección de acuerdos rechazaba regalos durante
+  todo el primer turno tras una recarga, porque el temporizador estaba agotado aunque ese turno nunca
+  termina solo. Ahora solo bloquea cuando el juego va realmente a terminar el turno.
+- **Mismos cálculos en todas las partidas**: el ajuste que hace que todos los procesadores calculen
+  igual se aplica ahora en todas las partidas, incluso con las correcciones **[todos los jugadores]**
+  desactivadas. Los jugadores de Mac ya no desactivan las correcciones por este motivo.
+- **Elección de líder más rápida en la sala**: elegir un líder tardaba de 540 a 600 ms por clic, ahora
+  unos 100 ms (Windows).
+
+### Interfaz
+- **Búsqueda de líder**: un campo de búsqueda arriba de las listas de líderes, en la configuración de
+  un jugador y en las salas multijugador, con o sin Multiplayer Helper. Ignora mayúsculas y acentos.
+  Contribución de Rettend.
+- **Saltar los logotipos de inicio**: el juego va directo al menú principal, sin los dos vídeos de
+  logotipos. Activado por defecto en Windows y Linux, desactivado en Mac; surte efecto tras reiniciar.
+  Contribución de Rettend.
+- **Lujos no intercambiables en los acuerdos**: en la pantalla de acuerdos, un lujo que un jugador
+  posee pero no puede intercambiar (recibido de otro acuerdo o de una ciudad-estado) aparece en gris en
+  la columna de disponibles, y su descripción indica de dónde vienen las copias. Activado por defecto.
+  Contribución de huchenlei.
+- **Recursos del equipo**: un recurso que un compañero de equipo ve pero tú todavía no aparece en el
+  mapa con un icono atenuado. Integrado a partir de Team Resource Visibility Sharing de 号码菌; el mod
+  del Workshop se desactiva mientras el ajuste está activo. Activado por defecto.
+
 ## BetterGameExperience 0.15.0
 
 En multijugador, todos los jugadores humanos deben tener la 0.15.0 para las correcciones

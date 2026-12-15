@@ -1,7 +1,6 @@
 //! Rule of `absent_reactivation`, shared by Windows (absent_reactivation.rs) and macOS
 //! (absent_reactivation_mac.rs): every machine where the drop protection is on must decide alike
-//! (`on`: `pol::departs` on Windows, the POL fixes on macOS). See absent_reactivation.rs for the
-//! marker and the fix.
+//! (`on`: `pol::departs` on both). See absent_reactivation.rs for the marker and the fix.
 
 /// Whether a `PlayerTurnComplete` for `player`, received from `sender` (`None`: not received through
 /// GameCore's receive function), keeps the player's turn ended.

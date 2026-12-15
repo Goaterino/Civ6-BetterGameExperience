@@ -80,7 +80,6 @@ const OPTI_BLOCK: &str = include_str!("ui_epingles_opti.lua");
 const MERVEILLES_BLOCK: &str = include_str!("ui_merveilles.lua");
 const RENDEMENTS_BLOCK: &str = include_str!("ui_rendements.lua");
 const PAUSE_BLOCK: &str = include_str!("ui_pause.lua");
-const MPH_PM_BLOCK: &str = include_str!("ui_mph_pm.lua");
 const MPH_PM_DONE: &str = "mouvements des absents laissés au jeu quand leur slot reste humain (protection des départs)";
 const DIAG_ACCORDS_BLOCK: &str = include_str!("ui_diag_accords.lua");
 const ACCORD_OR_BLOCK: &str = include_str!("ui_accord_or.lua");
@@ -1051,6 +1050,9 @@ pub fn patch_avancement(src: &[u8]) -> Result<Vec<u8>, String> {
     Ok(append_blocks(src, &[AVANCEMENT_BLOCK]))
 }
 
+pub(crate) use crate::mph_texte::patch_mph_pm;
+#[cfg(test)]
+use crate::mph_texte::MPH_PM_BLOCK;
 pub(crate) use crate::congres_texte::{patch_congres, patch_congres_attente, patch_congres_attente_xml, patch_congres_cibles, patch_congres_intro};
 #[cfg(test)]
 use crate::congres_texte::{ATTENTE_BLOCK, CIBLES_BLOCK, CONGRES_BLOCK, INTRO_BLOCK, VOTE_BLOCK};
@@ -1075,30 +1077,6 @@ pub fn patch_pause(src: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// data/MP_helper.lua de Multiplayer Helper (script de gameplay) suivi de `ui_mph_pm.lua` : quand
-/// le slot d'un joueur parti reste humain (POL), OnDrop n'immobilise plus ses unités et OnConnect ne
-/// leur ajoute plus rien. Correctif de bug, sans réglage (BGE-804165, BGE-407E6F).
-pub fn patch_mph_pm(src: &[u8]) -> Result<Vec<u8>, String> {
-    let has = |pat: &str| src.windows(pat.len()).any(|w| w == pat.as_bytes());
-    if has("Civ6RolloverProxy (src/ui_mph_pm.lua)") {
-        return Err("déjà corrigé".into());
-    }
-    for pat in [
-        "CPL Helper Gameplay Script",
-        "function OnDrop(",
-        "function OnConnect(",
-        "LuaEvents.UICPLPlayerDrop.Add( OnDrop )",
-        "LuaEvents.UICPLPlayerConnect.Add( OnConnect )",
-    ] {
-        if !has(pat) {
-            return Err(format!("{pat} introuvable"));
-        }
-    }
-    let mut out = src.to_vec();
-    out.extend_from_slice(b"\r\n");
-    out.extend_from_slice(MPH_PM_BLOCK.as_bytes());
-    Ok(out)
-}
 
 type Fix = fn(&[u8]) -> Result<Vec<u8>, String>;
 

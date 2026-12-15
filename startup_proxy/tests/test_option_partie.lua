@@ -276,5 +276,83 @@ do
 	Check("without identities, a personal token on two seats blocks POL settings", not S:Parameter_GetEnabled({ParameterId=depart}));
 end
 
+-- Bans de MPH : LEADER_NONE ajoutée aux valeurs de BansQuery, une fois par état de la base.
+local function NewBans(sqlBans, ligneNone, refuse)
+	local etat, requetes, dv, journal = 100, 0, {}, {};
+	local DB = {
+		ConfigurationChanges = function() return etat; end,
+		ConfigurationQuery = function(sql, ...)
+			requetes = requetes + 1;
+			if sql:find("INSERT INTO DomainValues", 1, true) then
+				if refuse then error("attempt to write a readonly database"); end
+				table.insert(dv, { Domain = sql:match("VALUES %('(%w+)'"), Value = sql:match("VALUES %('%w+', '([%w_]+)'"),
+					Name = sql:match("'(LOC_[%w_]+)'"), SortIndex = tonumber(sql:match("(%d+)%)$")) });
+				etat = etat + 1;
+				return {};
+			end
+			if sql:find("FROM Queries", 1, true) then
+				return sqlBans and { { SQL = sqlBans } } or {};
+			end
+			if sql:find("FROM DomainValues", 1, true) then
+				local r = {};
+				for _, v in ipairs(dv) do
+					if v.Domain == "BansQuery" and v.Value == "LEADER_NONE" then r[#r + 1] = v; end
+				end
+				return r;
+			end
+			if sql:find("FROM Players", 1, true) then
+				return ligneNone and { { LeaderType = "LEADER_NONE" } } or {};
+			end
+			-- Options BGE : déjà là.
+			if sql:find("^SELECT") then return { { ParameterId = (...), DefaultValue = 1, ChangeableAfterGameStart = 1 } }; end
+			return {};
+		end,
+	};
+	local S = {};
+	function S:Data_DiscoverParameters() return "liste"; end
+	local env = {
+		pcall = pcall, print = function() end, tostring = tostring, tonumber = tonumber, type = type, string = string, ipairs = ipairs,
+		DB = DB, SetupParameters = S, QueryCache = { vieux = true },
+		Locale = { GetCurrentLanguage = function() return { Type = "fr_FR" }; end },
+		Civ6Proxy_Journal = function(t) table.insert(journal, t); end,
+	};
+	assert(load(BLOC, "@option_partie.lua", "t", env))();
+	return env, dv, journal, function() return requetes; end, function() etat = etat + 1; end;
+end
+
+local SQL_MPH = "SELECT 'BansQuery' AS Domain, LeaderType AS Value FROM Players WHERE (Domain='Players:Expansion2_Players') OR Domain='PLAYER_NONE' ";
+do
+	local env, dv, journal, requetes, changer = NewBans(SQL_MPH);
+	env.SetupParameters.Data_DiscoverParameters({});
+	Check("bans : LEADER_NONE ajoutée, en tête, nom de MPH", #dv == 1 and dv[1].Domain == "BansQuery" and dv[1].Value == "LEADER_NONE"
+		and dv[1].Name == "LOC_LEADER_NONE_NAME" and dv[1].SortIndex == 0);
+	Check("bans : cache vidé, journal", next(env.QueryCache) == nil and journal[#journal] == "option : bans : LEADER_NONE ajoutée aux valeurs de BansQuery");
+	local n = requetes();
+	env.SetupParameters.Data_DiscoverParameters({});
+	env.SetupParameters.Data_DiscoverParameters({});
+	local apres = requetes() - n;
+	env.SetupParameters.Data_DiscoverParameters({});
+	Check("bans : pas revérifiée tant que la base ne change pas", #dv == 1 and requetes() - n == apres * 3 / 2);
+	changer();
+	env.SetupParameters.Data_DiscoverParameters({});
+	Check("bans : base changée, valeur présente : pas de doublon", #dv == 1);
+end
+
+do
+	local env, dv = NewBans(nil);
+	env.SetupParameters.Data_DiscoverParameters({});
+	Check("bans : sans MPH, rien", #dv == 0);
+	env, dv = NewBans("SELECT 'BansQuery' AS Domain FROM Players WHERE Domain='Players:Expansion2_Players'");
+	env.SetupParameters.Data_DiscoverParameters({});
+	Check("bans : requête sans PLAYER_NONE (autre version de MPH), rien", #dv == 0);
+	env, dv = NewBans(SQL_MPH, true);
+	env.SetupParameters.Data_DiscoverParameters({});
+	Check("bans : ligne PLAYER_NONE fournie par un mod, rien", #dv == 0);
+	local journal;
+	env, dv, journal = NewBans(SQL_MPH, false, true);
+	Check("bans : écriture refusée, lecture rendue quand même", env.SetupParameters.Data_DiscoverParameters({}) == "liste"
+		and #dv == 0 and journal[#journal] == "option : bans : écriture refusée, LEADER_NONE absente de BansQuery");
+end
+
 print(failures == 0 and "tout est bon" or (failures .. " échec(s)"));
 os.exit(failures == 0 and 0 or 1);

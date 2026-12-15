@@ -332,6 +332,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RAPPORTS_AIDE" Language="ko_KR">
 			<Text>Better Report Screen(Infixo) 기반. 거래, 유닛, 정책, 도시국가, 도시 탭이 있는 새 보고서 화면으로, 각 정책과 도시국가의 효과를 카드와 같이 수정해 보여 줍니다. 모드가 켜져 있으면 모드를 대체합니다.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_NOM" Language="ko_KR">
+			<Text>팀원의 자원을 지도에 표시</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="ko_KR">
+			<Text>Team Resource Visibility Sharing(号码菌) 기반. 팀원은 볼 수 있지만 아직 내가 볼 수 없는 자원을 지도에 흐린 아이콘으로 표시합니다. 표시 전용: 게임에는 아무것도 바뀌지 않습니다. 해당 모드가 활성화되어 있으면 대체합니다.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="ko_KR">
 			<Text>불러온 스크립트와 XML 기록</Text>
 		</Row>

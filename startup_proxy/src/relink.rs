@@ -38,6 +38,33 @@
 //! The Lua side (`partie.lua`) picks the moment: the simultaneous turn start (orders held, nobody
 //! plays, nothing in flight between the two). It says in the chat that it found a link through the
 //! host and is fixing it, then the result, and holds the "ready" signal until the attempt is over.
+//!
+//! **A direct link lost during the game** (BGE-9AAB65, reverse on the DX12 1.0.12.72 exe, functions
+//! found in the four exes by their bytes). Civ6 handles it in `ConnectionClosed`: the player leaves
+//! our game at once (`140813940`, departure published), then we send `NetCloseConnection(player)`
+//! to the host, which closes that player everywhere without checking its own link to it. One
+//! machine with a bad link has every player it lost kicked out; in BGE-9AAB65, two clients lost the
+//! same three players in the same second and the host, still linked to all of them, kicked them.
+//! With the fixes on (`pol_actifs`: every machine has the same BGE):
+//! - `ConnectionClosed` is detoured (inline: the transport reaches it by a path not found). A
+//!   player other than the host, while our own link to the host is alive, is kept: its connection
+//!   leaves the connection → player table, the player keeps none, the pair enters the relay table in
+//!   both directions (`on_closed`, `keep_through_host`). Our messages to it now go through the host,
+//!   which forwards any message carrying a final recipient without looking at its own table; the
+//!   recipient takes the original sender from the message. No departure, nothing to the host;
+//! - we send the partner `NetRelay(us, partner)` through the host (`tell_partner`): its own end of
+//!   the link may not have closed yet. A `NetRelay` that does not come from the host is BGE's (Civ6
+//!   sends it only from the host): the partner keeps us the same way, and Civ6's handling, which
+//!   would resend the introductions, is never called (`partner_kept_us`);
+//! - a player disconnected on purpose (closed by the host, left the game) goes through
+//!   `disconnect` (session + 0xf0, hooked in both session vtables): marked for `DELIBERATE_MS`, its
+//!   link is left to Civ6. So is a link to the host, the host's own links, and everything when our
+//!   link to the host is gone (Civ6 then drops relayed players, as before);
+//! - the pair stays relayed until the next simultaneous turn start, where the re-link above
+//!   rebuilds the direct link.
+//! Messages in flight on the lost link are lost, as before; a desync that follows is handled by the
+//! resync.
+//!
 //! Addresses of both exes of 2026-11-05 (`EXES`), checked byte by byte at startup.
 
 use crate::{log, win};
@@ -72,6 +99,16 @@ struct Exe {
     map_slot: u64,
     relay_erase: u64,
     relay_contains: u64,
+    /// Lost links (see "Keeping a pair through the host"): `ConnectionClosed`, the two session vtables
+    /// (Steam and EOS: their + 0x108 is the `ConnectionClosed` thunk, their + 0xf0 `disconnect`),
+    /// the relay table's insert (key → partner list) and the list's push, the erase of the
+    /// connection → player table.
+    closed: u64,
+    sessions: [u64; 2],
+    disconnect: u64,
+    relay_insert: u64,
+    relay_push: u64,
+    map_erase: u64,
 }
 
 /// First bytes of the called functions, the same in both exes, in this order: queue_front,
@@ -85,6 +122,48 @@ const PROLOGUES: [(&str, [u8; 12]); 8] = [
     ("connection table slot", [0x48, 0x83, 0xec, 0x58, 0x44, 0x8b, 0x02, 0x33, 0xd2, 0x44, 0x8b, 0x49]),
     ("relayed player erase", [0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x6c, 0x24, 0x10, 0x48, 0x89]),
     ("relayed pair?", [0x48, 0x83, 0xec, 0x18, 0x44, 0x8b, 0x51, 0x10, 0x44, 0x8b, 0xca, 0x4c]),
+];
+
+/// First bytes of `ConnectionClosed(session, player, notify)`, the same in the four exes: up to the
+/// call of the player's ID getter, no relative operand. The detour copies the first
+/// `CLOSED_PROLOGUE` bytes (`mov [rsp+18h],r8b ; push rbp/rsi/rdi/r13/r14/r15`) into its trampoline.
+const CLOSED_BYTES: [u8; 74] = [
+    0x44, 0x88, 0x44, 0x24, 0x18, 0x55, 0x56, 0x57, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8d, 0xac, 0x24, 0xf8, 0xfd, 0xff, 0xff,
+    0x48, 0x81, 0xec, 0x08, 0x03, 0x00, 0x00, 0x33, 0xf6, 0x48, 0xc7, 0x44, 0x24, 0x68, 0x0f, 0x00, 0x00, 0x00, 0x40, 0x32, 0xff, 0x48,
+    0x89, 0x74, 0x24, 0x60, 0x40, 0x88, 0xbd, 0x58, 0x02, 0x00, 0x00, 0x4c, 0x8b, 0xfa, 0x40, 0x88, 0x74, 0x24, 0x50, 0x4c, 0x8b, 0xf1,
+    0x48, 0x85, 0xd2, 0x74, 0x0a, 0x48, 0x8b, 0xca,
+];
+const CLOSED_PROLOGUE: usize = 14;
+/// `mov r8b,1 ; jmp ConnectionClosed`, 0x10 bytes before it: the entry + 0x108 of both session
+/// vtables (`notify` = 1).
+const CLOSED_THUNK: [u8; 4] = [0x41, 0xb0, 0x01, 0xe9];
+/// `disconnect(session, player)` (session + 0xf0): its start, and at + 0x6a the tail call of
+/// `ConnectionClosed` for a relayed player (`jmp [r8+108h]`) followed by the read of the transport
+/// (`mov rcx,[r14+28h]`), which closes the link of a player linked directly.
+const DISCONNECT_BYTES: [u8; 43] = [
+    0x40, 0x55, 0x53, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8d, 0xac, 0x24, 0x48, 0xfe, 0xff, 0xff, 0x48, 0x81, 0xec, 0xb8, 0x02, 0x00, 0x00,
+    0x48, 0x8b, 0x01, 0x44, 0x8b, 0xfa, 0x4c, 0x8b, 0xf1, 0xff, 0x90, 0x70, 0x02, 0x00, 0x00, 0x48, 0x8b, 0xc8, 0x41, 0x8b, 0xd7,
+];
+const DISCONNECT_TAIL: (u64, [u8; 11]) = (0x6a, [0x49, 0xff, 0xa0, 0x08, 0x01, 0x00, 0x00, 0x49, 0x8b, 0x4e, 0x28]);
+/// Session entries used: send to a player (+ 0xa8, routed through the relay table) and "leaving"
+/// (+ 0x2b8, `movzx eax,byte [rcx+81h] ; ret`).
+const SESSION_SEND: usize = 0xa8;
+const SEND_BYTES: [u8; 49] = [
+    0x48, 0x89, 0x5c, 0x24, 0x18, 0x55, 0x56, 0x57, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8d, 0xac, 0x24, 0x70, 0xfe, 0xff, 0xff, 0x48, 0x81,
+    0xec, 0x90, 0x02, 0x00, 0x00, 0x48, 0x8b, 0x01, 0x41, 0x0f, 0xb6, 0xf1, 0x45, 0x8b, 0xf0, 0x48, 0x8b, 0xfa, 0x48, 0x8b, 0xd9, 0xff,
+    0x90, 0x70, 0x02, 0x00, 0x00,
+];
+const SESSION_LEAVING: usize = 0x2b8;
+const SESSION_LEAVING_FLAG: usize = 0x81;
+const LEAVING_BYTES: [u8; 8] = [0x0f, 0xb6, 0x81, 0x81, 0x00, 0x00, 0x00, 0xc3];
+const SESSION_DISCONNECT: usize = 0xf0;
+const SESSION_CLOSED: usize = 0x108;
+/// Relay table insert, partner list push, erase of the connection → player table.
+const RELAY_INSERT_BYTES: [u8; 16] = [0x40, 0x53, 0x48, 0x83, 0xec, 0x60, 0x44, 0x8b, 0x02, 0x48, 0x8b, 0xd9, 0x44, 0x8b, 0x49, 0x10];
+const RELAY_PUSH_BYTES: [u8; 16] = [0x48, 0x89, 0x5c, 0x24, 0x08, 0x57, 0x48, 0x83, 0xec, 0x20, 0x48, 0x8b, 0x41, 0x08, 0x48, 0x8b];
+const MAP_ERASE_BYTES: [u8; 32] = [
+    0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10, 0x48, 0x89, 0x7c, 0x24, 0x18, 0x41, 0x56, 0x48, 0x83, 0xec, 0x20, 0x8b,
+    0x71, 0x14, 0x48, 0x8b, 0xf9, 0x8b, 0x0a, 0x4c, 0x8b, 0xf2,
 ];
 
 /// The DX11 addresses were found function by function as for the network message guard (same bytes
@@ -110,6 +189,12 @@ const EXES: [Exe; 4] = [
         map_slot: 0x1_4081_2930,
         relay_erase: 0x1_4084_fcb0,
         relay_contains: 0x1_4084_f6c0,
+        closed: 0x1_4083_bda0,
+        sessions: [0x1_4105_2598, 0x1_4105_50e8],
+        disconnect: 0x1_4083_a4e0,
+        relay_insert: 0x1_4084_f110,
+        relay_push: 0x1_40b5_0400,
+        map_erase: 0x1_4081_4160,
     },
     Exe {
         name: "DX11 1.0.12.74",
@@ -131,6 +216,12 @@ const EXES: [Exe; 4] = [
         map_slot: 0x1_4081_1950,
         relay_erase: 0x1_4084_d8e0,
         relay_contains: 0x1_4084_d2f0,
+        closed: 0x1_4083_9c00,
+        sessions: [0x1_4104_3038, 0x1_4104_5b88],
+        disconnect: 0x1_4083_8340,
+        relay_insert: 0x1_4084_cd40,
+        relay_push: 0x1_40b4_1c00,
+        map_erase: 0x1_4081_3320,
     },
     Exe {
         name: "DX12 1.0.12.58",
@@ -152,6 +243,12 @@ const EXES: [Exe; 4] = [
         map_slot: 0x1_4080_d1b0,
         relay_erase: 0x1_4084_9220,
         relay_contains: 0x1_4084_8c30,
+        closed: 0x1_4083_54d0,
+        sessions: [0x1_4104_d2d8, 0x1_4104_fe28],
+        disconnect: 0x1_4083_3c10,
+        relay_insert: 0x1_4084_8570,
+        relay_push: 0x1_4084_9370,
+        map_erase: 0x1_4080_ea50,
     },
     Exe {
         name: "DX11 1.0.12.58",
@@ -173,6 +270,12 @@ const EXES: [Exe; 4] = [
         map_slot: 0x1_4080_c970,
         relay_erase: 0x1_4084_8e50,
         relay_contains: 0x1_4084_8860,
+        closed: 0x1_4083_5040,
+        sessions: [0x1_4103_cdb8, 0x1_4103_f908],
+        disconnect: 0x1_4083_3780,
+        relay_insert: 0x1_4084_82b0,
+        relay_push: 0x1_4084_8fa0,
+        map_erase: 0x1_4080_e210,
     },
 ];
 
@@ -201,6 +304,17 @@ const MSG_STEAM: usize = 0x3c;
 const MSG_RELAY_EXISTING: usize = 0x3c;
 /// Size of the made-up `NetPeerInfoSteam` message (its handler only reads + 0x38 to + 0x44).
 const MSG_SIZE: usize = 0x80;
+/// Player manager: the host's player ID. Network player: its ID (the getter `mov eax,[rcx+14h]`
+/// called at the start of `ConnectionClosed`).
+const PLAYERS_HOST: usize = 0x04;
+const PLAYER_ID: usize = 0x14;
+/// Network message: the original sender, set on arrival (`NetRelay` sent by a client and
+/// forwarded by the host: the client).
+const MSG_SENDER: usize = 0x24;
+/// `NetRelay`: message type (the same in the four exes, read in the factory that sets its vtable)
+/// and size (the factory allocates 0x40 bytes).
+const RELAY_TYPE: u32 = 0x4b5;
+const RELAY_SIZE: usize = 0x40;
 
 /// An attempt is given up after this delay, answer or not (the transport gives up at 20 s).
 pub const ATTEMPT_MAX_MS: u64 = 45_000;
@@ -271,6 +385,7 @@ pub fn new_game() {
     *ATTEMPT.lock().unwrap_or_else(|e| e.into_inner()) = None;
     RELINKED.store(0, Ordering::Relaxed);
     RECENT.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    KEPT.store(0, Ordering::Relaxed);
 }
 
 /// The sessions the network manager lists (table: buckets at + 0x10, their number at + 0x18; entry:
@@ -515,6 +630,7 @@ unsafe fn relink(msg: usize, s: usize) -> bool {
     remove_pair(s, me, player);
     if (0..64).contains(&player) {
         RELINKED.fetch_or(1u64 << player, Ordering::Relaxed);
+        KEPT.fetch_and(!(1u64 << player), Ordering::Relaxed);
     }
     {
         let mut recent = RECENT.lock().unwrap_or_else(|e| e.into_inner());
@@ -538,10 +654,270 @@ unsafe extern "C-unwind" fn relay(msg: *mut u8, s: *mut c_void) {
             log(&format!("relink: NetRelay {a}-{b} already known, ignored"));
             return;
         }
+        if partner_kept_us(msg as usize, s, a, b) {
+            return;
+        }
         log(&format!("relink: NetRelay {a}-{b} (direct link failed, relayed through the host)"));
     }
     let orig: Process = std::mem::transmute(ORIG_RELAY.load(Ordering::Relaxed));
     orig(msg, s as *mut c_void)
+}
+
+// ---- Keeping a pair through the host when its direct link is lost (BGE-9AAB65) ----
+
+/// How long a player stays marked as disconnected on purpose: the link it closes is reported
+/// closed a moment later, by the transport.
+const DELIBERATE_MS: u64 = 60_000;
+
+/// Players disconnected on purpose (`disconnect`), and until when.
+static DELIBERATE: Mutex<Vec<(i32, u64)>> = Mutex::new(Vec::new());
+/// Bit n: player n was kept through the host by BGE (`keep_through_host`) and is still relayed.
+static KEPT: AtomicU64 = AtomicU64::new(0);
+static TRAMP_CLOSED: AtomicUsize = AtomicUsize::new(0);
+static ORIG_DISCONNECT: AtomicUsize = AtomicUsize::new(0);
+
+type Closed = unsafe extern "C-unwind" fn(usize, usize, u8);
+type Disconnect = unsafe extern "C-unwind" fn(usize, i32);
+
+/// What `ConnectionClosed` sees, for `on_closed`.
+#[derive(Clone, Copy, Debug)]
+pub struct Closing {
+    /// The fixes that require BGE on every machine are on (the host's verdict).
+    pub pol: bool,
+    /// Our session is closing (we leave the game).
+    pub leaving: bool,
+    pub notify: bool,
+    pub me: i32,
+    pub host: i32,
+    pub player: i32,
+    /// Our network player for the host has a connection.
+    pub host_linked: bool,
+    /// The player was disconnected on purpose (`disconnect`) less than `DELIBERATE_MS` ago.
+    pub deliberate: bool,
+    pub relayed: bool,
+    /// The pair was relayed by BGE (`keep_through_host`), not by Civ6.
+    pub kept: bool,
+    /// The player's connection (0: none).
+    pub connection: u32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum OnClosed {
+    /// Civ6's handling: the player leaves our game.
+    Civ6(&'static str),
+    /// The direct link failed: the pair goes through the host, the player stays.
+    KeepThroughHost,
+    /// The transport reports the old link of a player already kept through the host: nothing to do.
+    Ignore,
+}
+
+/// Civ6 drops a player as soon as its direct link with us closes, then asks the host to close
+/// that player everywhere (`NetCloseConnection`): one machine with a bad link has every player it
+/// lost kicked out (BGE-9AAB65: two clients lost three players in the same second, the host, still
+/// linked to them, kicked all three). Instead, while the host is still linked to us, the pair goes
+/// through the host, as Civ6 itself does for a link that fails when a player arrives.
+pub fn on_closed(c: Closing) -> OnClosed {
+    if !c.pol {
+        return OnClosed::Civ6("fixes off");
+    }
+    if c.leaving || !c.notify {
+        return OnClosed::Civ6("leaving");
+    }
+    if c.player < 0 || c.player == c.me {
+        return OnClosed::Civ6("not another player");
+    }
+    if c.me == c.host || c.player == c.host {
+        return OnClosed::Civ6("host");
+    }
+    if c.deliberate {
+        return OnClosed::Civ6("disconnected on purpose");
+    }
+    if !c.host_linked {
+        return OnClosed::Civ6("no link to the host");
+    }
+    if c.relayed {
+        return if c.kept { OnClosed::Ignore } else { OnClosed::Civ6("relayed") };
+    }
+    if c.connection == 0 {
+        return OnClosed::Civ6("no connection");
+    }
+    OnClosed::KeepThroughHost
+}
+
+/// Marks the player disconnected on purpose; true if it was (and the mark is consumed).
+fn deliberate(player: i32, mark: bool) -> bool {
+    let now = now_ms();
+    let mut d = DELIBERATE.lock().unwrap_or_else(|e| e.into_inner());
+    d.retain(|&(_, until)| until > now);
+    if mark {
+        d.retain(|&(p, _)| p != player);
+        d.push((player, now + DELIBERATE_MS));
+        return true;
+    }
+    let was = d.iter().any(|&(p, _)| p == player);
+    d.retain(|&(p, _)| p != player);
+    was
+}
+
+fn kept(player: i32) -> bool {
+    (0..64).contains(&player) && KEPT.load(Ordering::Relaxed) & (1u64 << player) != 0
+}
+
+/// Adds `b` to the partners of `a` in the relay table, if it is not there.
+unsafe fn add_partner(r: usize, a: i32, b: i32) {
+    let Some(t) = table() else { return };
+    let contains: unsafe extern "C-unwind" fn(usize, u32, i32) -> u8 = std::mem::transmute(image(t.relay_contains));
+    if contains(r, a as u32, b) != 0 {
+        return;
+    }
+    let insert: unsafe extern "C-unwind" fn(usize, *const u32) -> usize = std::mem::transmute(image(t.relay_insert));
+    let push: unsafe extern "C-unwind" fn(usize, *const i32) = std::mem::transmute(image(t.relay_push));
+    let key = a as u32;
+    let list = insert(r, &key);
+    if list != 0 {
+        push(list, &b);
+    }
+}
+
+/// The pair (us, `player`) goes through the host: the player's connection is dropped from the
+/// connection → player table, the player keeps no connection (as a relayed player), the pair enters
+/// the relay table in both directions. The network player stays: no departure is published.
+unsafe fn keep_through_host(s: usize, me: i32, player: i32, np: usize) -> bool {
+    let Some(t) = table() else { return false };
+    let (Some(pm), Some(r)) = (object(s, SESSION_PLAYERS), object(s, SESSION_RELAYS)) else { return false };
+    let conn: u32 = read(np + PLAYER_CONNECTION);
+    if conn != 0 {
+        let erase: unsafe extern "C-unwind" fn(usize, *const u32) -> i32 = std::mem::transmute(image(t.map_erase));
+        erase(pm + PLAYERS_CONNECTIONS, &conn);
+        *((np + PLAYER_CONNECTION) as *mut u32) = 0;
+    }
+    add_partner(r, me, player);
+    add_partner(r, player, me);
+    if (0..64).contains(&player) {
+        KEPT.fetch_or(1u64 << player, Ordering::Relaxed);
+    }
+    relayed(s, me, player)
+}
+
+/// A `NetRelay(us, player)` to the player, through the host (the pair is relayed): it keeps us
+/// through the host too, even if its own end of the link has not closed yet. Built like the host's
+/// (`NetPeerFailure` handler): base fields, flags 0x0101, new peer, existing peer.
+unsafe fn tell_partner(s: usize, me: i32, player: i32) {
+    let Some(t) = table() else { return };
+    #[repr(C, align(8))]
+    struct Msg([u8; RELAY_SIZE]);
+    let mut m = Msg([0; RELAY_SIZE]);
+    let p = m.0.as_mut_ptr();
+    let put32 = |o: usize, v: u32| std::ptr::write_unaligned(p.add(o) as *mut u32, v);
+    std::ptr::write_unaligned(p as *mut usize, image(t.relay.0));
+    std::ptr::write_unaligned(p.add(8) as *mut u16, 0x0101);
+    put32(0x18, RELAY_TYPE);
+    put32(0x1c, u32::MAX);
+    put32(0x20, u32::MAX);
+    put32(0x24, u32::MAX);
+    put32(0x30, 1);
+    put32(MSG_PLAYER, me as u32);
+    put32(MSG_RELAY_EXISTING, player as u32);
+    let vt: usize = read(s);
+    let send: unsafe extern "C-unwind" fn(usize, *mut u8, i32, u8) = std::mem::transmute(read::<usize>(vt + SESSION_SEND));
+    send(s, p, player, 1);
+}
+
+/// Hooked `ConnectionClosed(session, network player, notify)` (inline detour: the transport reaches
+/// it by a path not found in Ghidra).
+unsafe extern "C-unwind" fn closed(s: usize, np: usize, notify: u8) {
+    if matches!(closed_here(s, np, notify), Some(OnClosed::KeepThroughHost | OnClosed::Ignore)) {
+        return;
+    }
+    let orig: Closed = std::mem::transmute(TRAMP_CLOSED.load(Ordering::Relaxed));
+    orig(s, np, notify)
+}
+
+/// The decision for this `ConnectionClosed`, carried out when it is not Civ6's; None when the call is
+/// not one we read (no session, no player).
+unsafe fn closed_here(s: usize, np: usize, notify: u8) -> Option<OnClosed> {
+    if np == 0 || !session_valid(s) {
+        return None;
+    }
+    let t = table()?;
+    let pm = object(s, SESSION_PLAYERS)?;
+    let me: i32 = read(pm + PLAYERS_LOCAL);
+    let host: i32 = read(pm + PLAYERS_HOST);
+    let player: i32 = read(np + PLAYER_ID);
+    let find: unsafe extern "C-unwind" fn(usize, u32) -> usize = std::mem::transmute(image(t.player_find));
+    let hp = if host >= 0 { find(pm, host as u32) } else { 0 };
+    let c = Closing {
+        pol: crate::salon::pol_actifs(),
+        leaving: read::<u8>(s + SESSION_LEAVING_FLAG) != 0,
+        notify: notify != 0,
+        me,
+        host,
+        player,
+        host_linked: hp != 0 && read::<u32>(hp + PLAYER_CONNECTION) != 0,
+        deliberate: deliberate(player, false),
+        relayed: relayed(s, me, player),
+        kept: kept(player),
+        connection: read(np + PLAYER_CONNECTION),
+    };
+    let d = on_closed(c);
+    match d {
+        OnClosed::Civ6(why) => {
+            if c.pol && player != me && player >= 0 {
+                log(&format!("relink: link to player {player} closed, Civ6 drops it ({why})"));
+            }
+            KEPT.fetch_and(!(1u64 << (player & 63)), Ordering::Relaxed);
+        }
+        OnClosed::Ignore => log(&format!("relink: old link to player {player} closed, already through the host")),
+        OnClosed::KeepThroughHost => {
+            SESSION.store(s, Ordering::Relaxed);
+            if keep_through_host(s, me, player, np) {
+                tell_partner(s, me, player);
+                log(&format!("relink: direct link to player {player} lost (connection {}): kept through the host, pair {me}-{player} relayed", c.connection));
+            } else {
+                log(&format!("relink: direct link to player {player} lost, could not relay the pair: Civ6 drops it"));
+                return Some(OnClosed::Civ6("relay failed"));
+            }
+        }
+    }
+    Some(d)
+}
+
+/// Hooked `disconnect(session, player)`: the player is being disconnected on purpose (closed by the
+/// host, left the game…); its link, closed by the transport a moment later, must not be kept.
+unsafe extern "C-unwind" fn disconnect(s: usize, player: i32) {
+    deliberate(player, true);
+    let orig: Disconnect = std::mem::transmute(ORIG_DISCONNECT.load(Ordering::Relaxed));
+    orig(s, player)
+}
+
+/// A `NetRelay` that does not come from the host is BGE's (Civ6 sends it only from the host, in
+/// its `NetPeerFailure` handler): the player who lost its link to us (`tell_partner`). We keep that
+/// player through the host too, if it is still linked directly with us. Never handed to Civ6: its
+/// handling would resend our introductions, and the sender would replace our player (departure
+/// published). True if it was BGE's.
+unsafe fn partner_kept_us(msg: usize, s: usize, a: i32, b: i32) -> bool {
+    let Some(t) = table() else { return false };
+    let Some(pm) = object(s, SESSION_PLAYERS) else { return false };
+    let me: i32 = read(pm + PLAYERS_LOCAL);
+    let host: i32 = read(pm + PLAYERS_HOST);
+    let sender: i32 = read(msg + MSG_SENDER);
+    if sender < 0 || sender == host {
+        return false;
+    }
+    if !crate::salon::pol_actifs() || b != me || sender != a {
+        log(&format!("relink: NetRelay {a}-{b} from player {sender}, not for us: ignored"));
+        return true;
+    }
+    let find: unsafe extern "C-unwind" fn(usize, u32) -> usize = std::mem::transmute(image(t.player_find));
+    let np = find(pm, a as u32);
+    if np == 0 || read::<u32>(np + PLAYER_CONNECTION) == 0 {
+        log(&format!("relink: NetRelay from player {a}, who is not linked directly with us: ignored"));
+        return true;
+    }
+    if keep_through_host(s, me, a, np) {
+        log(&format!("relink: player {a} lost its direct link to us: kept through the host, pair {me}-{a} relayed"));
+    }
+    true
 }
 
 /// A repeated message (`REPEATED[i]`) that arrived on a re-linked connection less than
@@ -744,6 +1120,37 @@ fn fingerprint<'a>(t: &Exe, read: impl Fn(u64, usize) -> &'a [u8], entry: impl F
             return Err(format!("{name}: unexpected bytes at {address:#x}"));
         }
     }
+    // Lost links: `ConnectionClosed`, its thunk in both session vtables, `disconnect`, the session
+    // entries called, the relay table and connection table functions.
+    let checks: [(&str, u64, &[u8]); 6] = [
+        ("ConnectionClosed", t.closed, &CLOSED_BYTES),
+        ("disconnect", t.disconnect, &DISCONNECT_BYTES),
+        ("disconnect (tail)", t.disconnect + DISCONNECT_TAIL.0, &DISCONNECT_TAIL.1),
+        ("relay insert", t.relay_insert, &RELAY_INSERT_BYTES),
+        ("relay list push", t.relay_push, &RELAY_PUSH_BYTES),
+        ("connection table erase", t.map_erase, &MAP_ERASE_BYTES),
+    ];
+    for (name, address, bytes) in checks {
+        if read(address, bytes.len()) != bytes {
+            return Err(format!("{name}: unexpected bytes at {address:#x}"));
+        }
+    }
+    let thunk = t.closed - 0x10;
+    let tb = read(thunk, 8);
+    if tb.len() < 8 || tb[..4] != CLOSED_THUNK || (thunk + 8).wrapping_add_signed(i64::from(i32::from_le_bytes(tb[4..8].try_into().unwrap()))) != t.closed {
+        return Err(format!("ConnectionClosed thunk missing at {thunk:#x}"));
+    }
+    for vt in t.sessions {
+        if entry(vt + SESSION_CLOSED as u64) != thunk || entry(vt + SESSION_DISCONNECT as u64) != t.disconnect {
+            return Err(format!("session: unexpected vtable at {vt:#x}"));
+        }
+        if read(entry(vt + SESSION_SEND as u64), SEND_BYTES.len()) != SEND_BYTES {
+            return Err(format!("session send: unexpected bytes ({vt:#x})"));
+        }
+        if read(entry(vt + SESSION_LEAVING as u64), LEAVING_BYTES.len()) != LEAVING_BYTES {
+            return Err(format!("session leaving: unexpected bytes ({vt:#x})"));
+        }
+    }
     // `mov rcx,[rip+d]` in the introduction handler: it reads the network manager.
     let at = t.intro.1[PROCESS] + t.net_manager_read_at;
     let m = read(at, 7);
@@ -768,7 +1175,12 @@ unsafe fn verify(module: usize, t: &Exe) -> Result<(), String> {
 
 /// Replaces the "process" entry of a message vtable with `hook`, keeping the original in `orig`.
 unsafe fn hook_slot(module: usize, vtable: u64, hook: usize, orig: &AtomicUsize) -> Result<(), String> {
-    let slot = (module + (vtable - BASE) as usize + 8 * PROCESS) as *mut usize;
+    hook_entry(module, vtable, 8 * PROCESS, hook, orig)
+}
+
+/// Replaces the vtable entry at `offset` with `hook`, keeping the original in `orig`.
+unsafe fn hook_entry(module: usize, vtable: u64, offset: usize, hook: usize, orig: &AtomicUsize) -> Result<(), String> {
+    let slot = (module + (vtable - BASE) as usize + offset) as *mut usize;
     let mut old = 0u32;
     if win::VirtualProtect(slot as *mut c_void, 8, win::PAGE_EXECUTE_READWRITE, &mut old) == 0 {
         return Err("VirtualProtect failed".into());
@@ -776,6 +1188,18 @@ unsafe fn hook_slot(module: usize, vtable: u64, hook: usize, orig: &AtomicUsize)
     orig.store(*slot, Ordering::Relaxed);
     *slot = hook;
     win::VirtualProtect(slot as *mut c_void, 8, old, &mut old);
+    Ok(())
+}
+
+/// Lost links: `disconnect` in both session vtables (the same function, checked), then the detour
+/// of `ConnectionClosed`.
+unsafe fn install_lost_links(module: usize, t: &Exe) -> Result<(), String> {
+    for vt in t.sessions {
+        hook_entry(module, vt, SESSION_DISCONNECT, disconnect as Disconnect as usize, &ORIG_DISCONNECT)?;
+    }
+    let at = module + (t.closed - BASE) as usize;
+    let tramp = crate::patch::install_at("ConnectionClosed", at, &CLOSED_BYTES[..CLOSED_PROLOGUE], at + CLOSED_PROLOGUE, closed as Closed as usize)?;
+    TRAMP_CLOSED.store(tramp, Ordering::Relaxed);
     Ok(())
 }
 
@@ -792,6 +1216,47 @@ static ORIG_PEER_INFO: AtomicUsize = AtomicUsize::new(0);
 const STATE_ABANDONED: i32 = 10;
 #[cfg(feature = "diag")]
 const PENDING_IS_HOST: usize = 0x58;
+
+/// `relink_drop=<player>` (diagnostic builds): at our next turn, our direct link to that player is
+/// closed by the transport, as when it fails: the pair must go through the host. Once per launch.
+#[cfg(feature = "diag")]
+static DROP_TARGET: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+/// The session's transport (+ 0x28) and its "close link" entry (+ 0x10), as `disconnect` uses them.
+#[cfg(feature = "diag")]
+const SESSION_TRANSPORT: usize = 0x28;
+
+/// The `relink_drop` setting (last occurrence wins).
+#[cfg_attr(not(feature = "diag"), allow(dead_code))]
+pub fn drop_target(cfg: &str) -> Option<i32> {
+    cfg.lines().filter_map(|l| l.trim().strip_prefix("relink_drop=")).last().and_then(|v| v.trim().parse().ok()).filter(|&p| p >= 0)
+}
+
+/// `Civ6Proxy_RelinkDropTest()`: closes our direct link to the `relink_drop` player, once. Does
+/// nothing outside diagnostic builds.
+pub(crate) unsafe extern "C-unwind" fn lua_drop_test(_l: *mut c_void) -> i32 {
+    #[cfg(feature = "diag")]
+    {
+        let target = DROP_TARGET.load(Ordering::Relaxed);
+        if target < 0 {
+            return 0;
+        }
+        let (Some(t), Some(s)) = (table(), session()) else { return 0 };
+        let Some(pm) = object(s, SESSION_PLAYERS) else { return 0 };
+        let find: unsafe extern "C-unwind" fn(usize, u32) -> usize = std::mem::transmute(image(t.player_find));
+        let np = find(pm, target as u32);
+        let conn: u32 = if np != 0 { read(np + PLAYER_CONNECTION) } else { 0 };
+        let transport: usize = read(s + SESSION_TRANSPORT);
+        if conn == 0 || transport == 0 {
+            log(&format!("relink: test: no direct link to player {target} to close"));
+            return 0;
+        }
+        DROP_TARGET.store(-1, Ordering::Relaxed);
+        log(&format!("relink: test: closing the direct link to player {target} (connection {conn})"));
+        let close: unsafe extern "C-unwind" fn(usize, u32, u8) = std::mem::transmute(read::<usize>(read::<usize>(transport) + 0x10));
+        close(transport, conn, 0);
+    }
+    0
+}
 
 /// The `relink_test` setting (last occurrence wins): the player whose link must fail.
 #[cfg_attr(not(feature = "diag"), allow(dead_code))]
@@ -857,6 +1322,15 @@ pub unsafe fn install() {
             log(&format!("relink: {e}, re-link not installed"));
             return;
         }
+    }
+    match install_lost_links(module, t) {
+        Ok(()) => log("relink: a lost direct link goes through the host (with the fixes on)"),
+        Err(e) => log(&format!("relink: {e}, lost links not kept")),
+    }
+    #[cfg(feature = "diag")]
+    if let Some(target) = drop_target(&cfg) {
+        DROP_TARGET.store(target, Ordering::Relaxed);
+        log(&format!("relink: test: the direct link to player {target} will be closed at our next turn"));
     }
     #[cfg(feature = "diag")]
     if let Some(target) = test_target(&cfg) {
@@ -951,6 +1425,16 @@ mod tests {
     }
 
     #[test]
+    fn drop_setting() {
+        assert_eq!(drop_target(""), None);
+        assert_eq!(drop_target("relink_drop=2
+"), Some(2));
+        assert_eq!(drop_target("relink_drop=2
+relink_drop=
+"), None, "emptied: no more test");
+    }
+
+    #[test]
     fn pairs_as_text() {
         assert_eq!(pairs_text(&[]), "");
         assert_eq!(pairs_text(&[(6, 8), (7, 8)]), "6-8,7-8");
@@ -963,6 +1447,64 @@ mod tests {
         assert_eq!(v, vec![3]);
         assert_eq!(remove_from(&mut v, 5), 1, "missing: nothing changes");
         assert_eq!(remove_from(&mut v, 3), 0);
+    }
+
+    fn closing() -> Closing {
+        Closing {
+            pol: true,
+            leaving: false,
+            notify: true,
+            me: 3,
+            host: 7,
+            player: 2,
+            host_linked: true,
+            deliberate: false,
+            relayed: false,
+            kept: false,
+            connection: 12,
+        }
+    }
+
+    #[test]
+    fn lost_link_goes_through_the_host() {
+        // BGE-9AAB65: player 3 loses its link to player 2, still linked to the host.
+        assert_eq!(on_closed(closing()), OnClosed::KeepThroughHost);
+    }
+
+    #[test]
+    fn lost_link_left_to_civ6() {
+        let c = closing();
+        assert_eq!(on_closed(Closing { pol: false, ..c }), OnClosed::Civ6("fixes off"), "a machine without BGE would not follow");
+        assert_eq!(on_closed(Closing { leaving: true, ..c }), OnClosed::Civ6("leaving"));
+        assert_eq!(on_closed(Closing { notify: false, ..c }), OnClosed::Civ6("leaving"));
+        assert_eq!(on_closed(Closing { player: 3, ..c }), OnClosed::Civ6("not another player"));
+        assert_eq!(on_closed(Closing { player: -1, ..c }), OnClosed::Civ6("not another player"));
+        // The host lost a player: it really left. We lost the host: Civ6's host migration.
+        assert_eq!(on_closed(Closing { me: 7, ..c }), OnClosed::Civ6("host"));
+        assert_eq!(on_closed(Closing { player: 7, ..c }), OnClosed::Civ6("host"));
+        // Closed by the host, left the game: its link closes because of it.
+        assert_eq!(on_closed(Closing { deliberate: true, ..c }), OnClosed::Civ6("disconnected on purpose"));
+        assert_eq!(on_closed(Closing { deliberate: true, relayed: true, kept: true, ..c }), OnClosed::Civ6("disconnected on purpose"));
+        // Nothing to go through: our own link to the host is gone too.
+        assert_eq!(on_closed(Closing { host_linked: false, ..c }), OnClosed::Civ6("no link to the host"));
+        // A pair relayed by Civ6 (arrival): `disconnect` of a relayed player calls ConnectionClosed itself.
+        assert_eq!(on_closed(Closing { relayed: true, connection: 0, ..c }), OnClosed::Civ6("relayed"));
+        assert_eq!(on_closed(Closing { connection: 0, ..c }), OnClosed::Civ6("no connection"));
+    }
+
+    #[test]
+    fn old_link_of_a_kept_player_is_ignored() {
+        let c = Closing { relayed: true, kept: true, connection: 0, ..closing() };
+        assert_eq!(on_closed(c), OnClosed::Ignore);
+        assert_eq!(on_closed(Closing { host_linked: false, ..c }), OnClosed::Civ6("no link to the host"), "host gone: Civ6 drops relayed players");
+    }
+
+    #[test]
+    fn deliberate_marks_are_consumed() {
+        assert!(!deliberate(40, false));
+        deliberate(40, true);
+        assert!(deliberate(40, false));
+        assert!(!deliberate(40, false), "consumed");
     }
 
     #[test]

@@ -2,6 +2,71 @@
 
 [English](../CHANGELOG.md) · inne języki: zobacz [listę zmian po angielsku](../CHANGELOG.md).
 
+## BetterGameExperience 0.16.0
+
+W grze wieloosobowej wszyscy ludzcy gracze muszą mieć 0.16.0, aby działały poprawki
+**[wszyscy gracze]**: poczekalnia, w której są 0.15.0 i 0.16.0, je wyłącza.
+
+### Instalacja i aktualizacje
+- **macOS (wersja zapoznawcza)**: BetterGameExperience działa teraz na Macu, z Apple Silicon i Intel.
+  Aplikacja instalacyjna (`BetterGameExperience_V0.16.0_macOS.zip`) znajduje grę w twoich
+  bibliotekach Steam, pobiera wydanie, sprawdza jego podpis i ustawia opcje uruchamiania gry w Steam
+  (zob. README). Wszystkie poprawki **[wszyscy gracze]** zostały przeniesione, więc gracze na Macu
+  i Windows mogą grać razem z włączonymi poprawkami. Karta BetterGameExperience jest w opcjach gry;
+  większość dodatków do interfejsu jest na razie tylko na Windows. Wkład: theflogat.
+- **Instalator Windows w pliku zip**: instalator jest teraz publikowany jako
+  `BetterGameExperience_V0.16.0_Windows.zip`, żeby przeglądarki nie blokowały już pobierania.
+  Rozpakuj go i uruchom instalator ze środka.
+
+### Poprawki gry wieloosobowej [wszyscy gracze]
+- **Jednostka ulepszona w kolejce produkcji**: gdy gra zastępowała jednostkę na początku kolejki
+  miasta jej ulepszeniem, stara jednostka zostawała z ujemnym postępem. Ta pozostałość jest teraz
+  usuwana, a ujemny postęp zapisany już w zapisie gry jest zerowany.
+
+### Tryb wieloosobowy
+- **Rozłączenia między wersjami**: gracz, który się rozłączy, zachowuje teraz ludzkie miejsce (żadna
+  SI nie gra jego jednostkami, gospodarz kończy jego tury) nawet wtedy, gdy gracze mają różne wersje
+  BetterGameExperience, o ile wszystkie obsługują rozłączenia tak samo. Działa od 0.16.0: z 0.15.0
+  lub starszą wszyscy nadal muszą mieć tę samą wersję. Wkład: OzrielTheLost.
+- **Podwojone ruchy po rozłączeniu (Multiplayer Helper)**: MPH zerował ruchy gracza, który odchodził,
+  i oddawał je po powrocie, dodając do ruchów nowej tury: gracz, który wypadł podczas wczytywania,
+  wracał z osadnikiem mającym 4 ruchy. Gdy miejsce pozostaje ludzkie, MPH nie rusza już tych jednostek.
+- **Utracone połączenie między dwoma graczami**: gdy dwaj gracze tracili bezpośrednie połączenie, choć
+  obaj nadal łączyli się z gospodarzem, gospodarz ich wyrzucał. Ich wiadomości idą teraz przez
+  gospodarza aż do następnego początku tury, który znów ich łączy. Na razie tylko Windows i jeszcze nie
+  widziane w prawdziwej grze: napisz nam, co zauważysz.
+- **Bez wczytywania dla wszystkich w turze z odejściem**: gdy gracz odszedł w trakcie tury, gospodarz
+  nie wczytuje już gry ponownie dla wszystkich w tej turze; naprawiany lub wczytywany jest tylko ten
+  gracz.
+- **Zablokowane wczytanie dla wszystkich**: gospodarz mógł czekać bez końca po ponownym wczytaniu dla
+  wszystkich. Wkład: yodha.
+- **Tura nieobecnego i Kongres Światowy**: tura nieobecnego gracza ponownie otwarta przez Kongres
+  Światowy w tej samej turze jest znów kończona. Wkład: yodha.
+- **Równoczesny start**: gracz, który nadal czeka, co 10 s ponownie wysyła sygnał gotowości, a
+  gospodarz, który już wystartował, odpowiada ponownie, co obejmuje też utracony sygnał startu.
+- **Prezenty w pierwszej turze po wczytaniu**: blokada umów odrzucała prezenty przez całą pierwszą turę
+  po ponownym wczytaniu, bo licznik tury upłynął, choć ta tura nigdy nie kończy się sama. Teraz blokuje
+  tylko wtedy, gdy gra naprawdę zaraz zakończy turę.
+- **Te same obliczenia w każdej grze**: ustawienie, dzięki któremu każdy procesor liczy tak samo,
+  działa teraz w każdej grze, nawet gdy poprawki **[wszyscy gracze]** są wyłączone. Gracze na Macu
+  nie wyłączają już z tego powodu poprawek.
+- **Szybszy wybór przywódcy w poczekalni**: wybór przywódcy trwał 540–600 ms na kliknięcie, teraz
+  około 100 ms (Windows).
+
+### Interfejs
+- **Wyszukiwanie przywódcy**: pole wyszukiwania na górze list przywódców, w ustawieniach gry
+  jednoosobowej i w poczekalniach wieloosobowych, z Multiplayer Helper lub bez. Ignoruje wielkość liter
+  i akcenty. Wkład: Rettend.
+- **Pomijanie logo przy starcie**: gra przechodzi od razu do menu głównego, bez dwóch filmów z logo.
+  Domyślnie włączone na Windows i Linuksie, wyłączone na Macu; działa po ponownym uruchomieniu.
+  Wkład: Rettend.
+- **Luksusy, których nie można wymienić, w umowach**: na ekranie umowy luksus, który gracz ma, ale nie
+  może go wymienić (otrzymany z innej umowy lub od miasta-państwa), jest wyszarzony w kolumnie
+  dostępnych, a jego podpowiedź mówi, skąd pochodzą egzemplarze. Domyślnie włączone. Wkład: huchenlei.
+- **Zasoby drużyny**: zasób, który widzi członek drużyny, ale ty jeszcze nie, jest pokazany na mapie
+  bladą ikoną. Wbudowane na podstawie Team Resource Visibility Sharing autorstwa 号码菌; mod z Warsztatu
+  jest wyłączany, gdy to ustawienie jest włączone. Domyślnie włączone.
+
 ## BetterGameExperience 0.15.0
 
 W grze wieloosobowej wszyscy ludzcy gracze muszą mieć 0.15.0, aby działały poprawki
