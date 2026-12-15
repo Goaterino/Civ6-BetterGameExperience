@@ -25,6 +25,10 @@
 //! - `ui_epingles=on|off` (on) : ajoute `ui_epingles_opti.lua` à MapPinManager.lua et
 //!   MapPinListPanel.lua. Plus de reconstruction quand aucune épingle n'a changé, une seule lecture
 //!   de GetMapPins par joueur et par reconstruction, liste fermée reconstruite à son ouverture ;
+//! - `ui_epingles_touches=on|off` (on) : adds `ui_epingles_touches.lua` to MapPinManager.lua, and
+//!   the double click of `ui_epingles_fenetre.lua` (a fix of MapPinPopup.lua, in `FIXES`).
+//!   Shift+A opens the map pin popup on the plot under the cursor, Shift+D deletes the local
+//!   player's pin there, Shift+S hides or shows the pins (the keys of Detailed Map Tacks) ;
 //! - `ui_merveilles=on|off` (on) : ajoute `ui_merveilles.lua` à ProductionHelper.lua. Une merveille
 //!   retirée de la file par un échange (wonder_queue/README.md) est remise en tête par des commandes
 //!   du jeu, rejouées à l'identique par tous les joueurs, proxy ou non ;
@@ -77,6 +81,11 @@ const LUA_BLOCK: &str = include_str!("ui_boutons.lua");
 const XML_BLOCK: &str = include_str!("ui_boutons.xml");
 const MESURE_BLOCK: &str = include_str!("ui_epingles.lua");
 const OPTI_BLOCK: &str = include_str!("ui_epingles_opti.lua");
+/// Block of the `ui_epingles_touches` setting (MapPinManager.lua). It shows no text.
+const TOUCHES_BLOCK: &str = include_str!("ui_epingles_touches.lua");
+/// Fix of MapPinPopup.lua (Enter, keyboard focus), with the double click of `ui_epingles_touches`.
+/// It shows no text.
+const FENETRE_BLOCK: &str = include_str!("ui_epingles_fenetre.lua");
 const MERVEILLES_BLOCK: &str = include_str!("ui_merveilles.lua");
 const RENDEMENTS_BLOCK: &str = include_str!("ui_rendements.lua");
 const PAUSE_BLOCK: &str = include_str!("ui_pause.lua");
@@ -112,6 +121,7 @@ static RECENTRAGE: AtomicBool = AtomicBool::new(false);
 static JOURNAL: AtomicBool = AtomicBool::new(false);
 static MESURE: AtomicBool = AtomicBool::new(false);
 static OPTI: AtomicBool = AtomicBool::new(true);
+static TOUCHES: AtomicBool = AtomicBool::new(true);
 static MERVEILLES: AtomicBool = AtomicBool::new(true);
 static DIAG_ACCORDS: AtomicBool = AtomicBool::new(false);
 static MESURE_MOUVEMENTS: AtomicBool = AtomicBool::new(false);
@@ -156,6 +166,10 @@ pub fn set_mesure_mouvements(on: bool) {
 
 pub fn set_epingles(on: bool) {
     OPTI.store(on, Ordering::Relaxed);
+}
+
+pub fn set_epingles_touches(on: bool) {
+    TOUCHES.store(on, Ordering::Relaxed);
 }
 
 pub fn set_banniere_annuler(on: bool) {
@@ -205,6 +219,7 @@ fn active() -> bool {
         || JOURNAL.load(Ordering::Relaxed)
         || MESURE.load(Ordering::Relaxed)
         || OPTI.load(Ordering::Relaxed)
+        || TOUCHES.load(Ordering::Relaxed)
         || MERVEILLES.load(Ordering::Relaxed)
         || DIAG_ACCORDS.load(Ordering::Relaxed)
         || ANNULER.load(Ordering::Relaxed)
@@ -881,15 +896,62 @@ unsafe fn publish_slot_garde(l: *mut c_void) -> bool {
     r == 0
 }
 
-/// Le script suivi du bloc d'optimisation (`opti`), puis du bloc de mesure (`mesure`), chacun
-/// précédé de son contexte (`EpinglesOpti_Ctx`, `MesureEpingles_Ctx`). La mesure vient en dernier :
-/// elle enveloppe les fonctions déjà optimisées. Octets laissés tels quels : les fichiers du jeu ne
-/// sont pas tous en UTF-8.
-pub fn patch_epingles(src: &[u8], ctx: &str, opti: bool, mesure: bool) -> Vec<u8> {
+/// The map pin hotkeys go into the game's MapPinManager.lua, which mods such as DMT and CQUI
+/// include, unless the file sets an input handler of its own: ours would replace it.
+const TOUCHES_SCRIPT: &str = "mappinmanager.lua";
+
+fn sets_input_handler(src: &[u8]) -> bool {
+    const PAT: &[u8] = b"SetInputHandler";
+    src.windows(PAT.len()).any(|w| w == PAT)
+}
+
+/// What `ui_epingles_fenetre.lua` uses in MapPinPopup.lua: a file local and globals it wraps or calls.
+const FENETRE_NAMES: [&str; 5] = [
+    "local g_iconOptionEntries",
+    "function PopulateIconOptions(",
+    "function KeyHandler(",
+    "function OnIconOption(",
+    "function OnOk(",
+];
+
+/// MapPinPopup.lua followed by `ui_epingles_fenetre.lua`, in the same chunk so the block reads the
+/// file's locals. `double_clic` (`ui_epingles_touches`) also lets a double click on an icon confirm.
+pub fn patch_epingles_fenetre(src: &[u8], double_clic: bool) -> Result<Vec<u8>, String> {
+    let has = |pat: &str| src.windows(pat.len()).any(|w| w == pat.as_bytes());
+    if let Some(missing) = FENETRE_NAMES.iter().find(|n| !has(n)) {
+        return Err(format!("{missing} introuvable"));
+    }
+    if has("Civ6RolloverProxy (src/ui_epingles_fenetre.lua)") {
+        return Err("déjà corrigé".into());
+    }
+    // The block sets the hide handler that drops the name box's focus: it would replace another.
+    if has("SetHideHandler") {
+        return Err("SetHideHandler déjà posé".into());
+    }
+    let mut out = src.to_vec();
+    out.extend_from_slice(format!("\r\nlocal EpinglesFenetre_DoubleClic = {double_clic};\r\n").as_bytes());
+    out.extend_from_slice(FENETRE_BLOCK.as_bytes());
+    Ok(out)
+}
+
+/// The `FIXES` entry of MapPinPopup.lua (DMT includes the game's file).
+fn patch_map_pin_popup(src: &[u8]) -> Result<Vec<u8>, String> {
+    patch_epingles_fenetre(src, TOUCHES.load(Ordering::Relaxed))
+}
+
+/// Le script suivi du bloc d'optimisation (`opti`), des raccourcis (`touches`), puis du bloc de
+/// mesure (`mesure`), chacun précédé de son contexte (`EpinglesOpti_Ctx`, `MesureEpingles_Ctx`). La
+/// mesure vient en dernier : elle enveloppe les fonctions déjà optimisées. Octets laissés tels
+/// quels : les fichiers du jeu ne sont pas tous en UTF-8.
+pub fn patch_epingles(src: &[u8], ctx: &str, opti: bool, touches: bool, mesure: bool) -> Vec<u8> {
     let mut out = src.to_vec();
     if opti {
         out.extend_from_slice(format!("\r\nlocal EpinglesOpti_Ctx = \"{ctx}\";\r\n").as_bytes());
         out.extend_from_slice(OPTI_BLOCK.as_bytes());
+    }
+    if touches {
+        out.extend_from_slice(b"\r\n");
+        out.extend_from_slice(TOUCHES_BLOCK.as_bytes());
     }
     if mesure {
         out.extend_from_slice(format!("\r\nlocal MesureEpingles_Ctx = \"{ctx}\";\r\n").as_bytes());
@@ -1081,7 +1143,7 @@ pub fn patch_pause(src: &[u8]) -> Result<Vec<u8>, String> {
 type Fix = fn(&[u8]) -> Result<Vec<u8>, String>;
 
 /// Corrections appliquées dès que l'accroche Lua est posée : fichier, correction, journal.
-const FIXES: [(&str, Fix, &str); 13] = [
+const FIXES: [(&str, Fix, &str); 14] = [
     ("MPHOptions.lua", patch_popup_mph, POPUP_MPH_DONE),
     ("VotePanel.lua", patch_popup_mph, POPUP_MPH_DONE),
     ("DiplomacyActionView.lua", patch_diplomacy_action_view, DIPLOMATIE_DONE),
@@ -1095,6 +1157,7 @@ const FIXES: [(&str, Fix, &str); 13] = [
     ("ProductionPanel.lua", patch_production_panel, "production en cours affichée au changement de ville, retirée au clic droit"),
     ("GreatPeoplePopup.lua", patch_great_people, "effet d'Imhotep à la vitesse de la partie"),
     ("CivilopediaPage_GreatPerson.lua", patch_pedia_great_person, "effet d'Imhotep à la vitesse de la partie"),
+    ("MapPinPopup.lua", patch_map_pin_popup, "fenêtre d'épingle : Entrée valide sans finir le tour, clavier rendu à la fermeture"),
 ];
 
 /// Les cadres que les calques de ui_boutons.xml reproduisent : sans eux, les boutons déplacés ne
@@ -1148,19 +1211,25 @@ unsafe fn patch_ui(l: *mut c_void, chunk: &str, src: &[u8], what: &mut Vec<Strin
     let ctx = script_name(chunk);
     let opti = OPTI.load(Ordering::Relaxed) && OPTIMIZED.contains(&ctx.as_str());
     let mesure = MESURE.load(Ordering::Relaxed) && measured(chunk).is_some();
-    if opti || mesure {
+    let mut touches = TOUCHES.load(Ordering::Relaxed) && ctx == TOUCHES_SCRIPT;
+    if touches && sets_input_handler(src) {
+        log(&format!("ui : {chunk} : raccourcis des épingles non ajoutés, le fichier a son propre gestionnaire d'entrée"));
+        touches = false;
+    }
+    if opti || touches || mesure {
         if mesure {
             publish_clock(l);
         }
-        what.push(
-            match (opti, mesure) {
-                (true, true) => "épingles allégées et mesurées",
-                (true, false) => "épingles allégées",
-                _ => "mesure des épingles ajoutée",
-            }
-            .into(),
-        );
-        return Some(patch_epingles(src, &ctx, opti, mesure));
+        match (opti, mesure) {
+            (true, true) => what.push("épingles allégées et mesurées".into()),
+            (true, false) => what.push("épingles allégées".into()),
+            (false, true) => what.push("mesure des épingles ajoutée".into()),
+            (false, false) => {}
+        }
+        if touches {
+            what.push("raccourcis des épingles (Maj+A, Maj+D, Maj+S)".into());
+        }
+        return Some(patch_epingles(src, &ctx, opti, touches, mesure));
     }
     if ESPIONS.load(Ordering::Relaxed) && ctx == "espionagesupport.lua" {
         what.push("taux de succès des espions avec l'évasion".into());
@@ -1756,15 +1825,51 @@ mod tests {
         assert!(measured("C:/x/DiplomacyRibbon.xml").is_none());
         assert!(measured(r"C:\x\Base\Assets\UI\DiplomacyRibbonSupport.lua").is_none());
         assert_eq!(measured(r"C:\x\diplomacyribbon_spec.lua").as_deref(), Some("diplomacyribbon_spec.lua"));
-        let out = patch_epingles(b"x = 1", "mappinmanager.lua", false, true);
+        let out = patch_epingles(b"x = 1", "mappinmanager.lua", false, false, true);
         assert!(out.starts_with(b"x = 1\r\nlocal MesureEpingles_Ctx = \"mappinmanager.lua\";\r\n"));
         assert!(out.ends_with(MESURE_BLOCK.as_bytes()));
         // Optimisation d'abord, mesure ensuite : la mesure enveloppe les fonctions optimisées.
-        let both = String::from_utf8(patch_epingles(b"x = 1", "mappinlistpanel.lua", true, true)).unwrap();
+        let both = String::from_utf8(patch_epingles(b"x = 1", "mappinlistpanel.lua", true, false, true)).unwrap();
         let (o, m) = (both.find("local EpinglesOpti_Ctx = \"mappinlistpanel.lua\";").unwrap(), both.find("local MesureEpingles_Ctx").unwrap());
         assert!(o < m && both.ends_with(MESURE_BLOCK));
-        assert_eq!(patch_epingles(b"x = 1", "a.lua", false, false), b"x = 1");
+        assert_eq!(patch_epingles(b"x = 1", "a.lua", false, false, false), b"x = 1");
         assert!(!OPTIMIZED.contains(&script_name(r"C:\x\DiplomacyRibbon.lua").as_str()));
+    }
+
+    #[test]
+    fn raccourcis_des_epingles() {
+        // Hotkeys after the optimisation, before the measurement.
+        let all = String::from_utf8(patch_epingles(b"x = 1", TOUCHES_SCRIPT, true, true, true)).unwrap();
+        let (o, t, m) = (all.find(OPTI_BLOCK).unwrap(), all.find(TOUCHES_BLOCK).unwrap(), all.find(MESURE_BLOCK).unwrap());
+        assert!(o < t && t < m);
+        let only = patch_epingles(b"x = 1", TOUCHES_SCRIPT, false, true, false);
+        assert_eq!(only, [&b"x = 1\r\n"[..], TOUCHES_BLOCK.as_bytes()].concat());
+        assert!(sets_input_handler(b"ContextPtr:SetInputHandler(OnInputHandler, true);"));
+        if let Some(src) = read(format!(r"{GAME}\Base\Assets\UI\MapPinManager.lua")) {
+            assert_eq!(script_name(r"C:\x\Base\Assets\UI\MapPinManager.lua"), TOUCHES_SCRIPT);
+            assert!(!sets_input_handler(&src), "the game's MapPinManager.lua sets no input handler");
+            assert!(String::from_utf8_lossy(&src).contains("Controls.MapPinFlags"));
+        }
+    }
+
+    #[test]
+    fn fenetre_des_epingles() {
+        let src = FENETRE_NAMES.join("\n");
+        for on in [true, false] {
+            let out = patch_epingles_fenetre(src.as_bytes(), on).unwrap();
+            let head = format!("{src}\r\nlocal EpinglesFenetre_DoubleClic = {on};\r\n");
+            assert_eq!(out, [head.as_bytes(), FENETRE_BLOCK.as_bytes()].concat());
+            assert_eq!(patch_epingles_fenetre(&out, on).unwrap_err(), "déjà corrigé");
+        }
+        assert!(patch_epingles_fenetre(b"function OnOk()", true).unwrap_err().contains("introuvable"));
+        let hide = format!("{src}\nContextPtr:SetHideHandler(OnHide);");
+        assert_eq!(patch_epingles_fenetre(hide.as_bytes(), true).unwrap_err(), "SetHideHandler déjà posé");
+        // A fix: applied whatever the settings, to the game's file that DMT includes.
+        assert!(FIXES.iter().any(|(file, _, _)| is_file(r"C:\x\Base\Assets\UI\Popups\MapPinPopup.lua", file)));
+        assert!(FIXES.iter().any(|(file, _, _)| is_file("mappinpopup.lua", file)));
+        if let Some(src) = read(format!(r"{GAME}\Base\Assets\UI\Popups\MapPinPopup.lua")) {
+            assert!(patch_epingles_fenetre(&src, false).is_ok(), "the game's MapPinPopup.lua has what the block uses");
+        }
     }
 
     #[test]
