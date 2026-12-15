@@ -108,7 +108,7 @@ mod tests {
     use super::*;
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
-    const FILES: [&str; 4] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
+    const FILES: [&str; 6] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
 
     /// File offset of a virtual address, from the PE section table.
     fn offset(file: &[u8], address: u64) -> Option<usize> {
@@ -140,8 +140,9 @@ mod tests {
                     assert!(r.is_err(), "the {} address must not match {name}", exe.name);
                 }
             }
+            // 1.0.12.54 (Epic): no Steam transport, so no such comparison and no entry.
             let count = file.windows(EXPECTED.len()).filter(|w| *w == EXPECTED).count();
-            assert_eq!(count, 1, "the comparison bytes must be unique in {name}");
+            assert_eq!(count, usize::from(i < EXES.len()), "the comparison bytes must be unique in {name} ({i})");
         }
     }
 

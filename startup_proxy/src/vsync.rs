@@ -265,12 +265,14 @@ mod tests {
 
     #[test]
     fn motifs_uniques_dans_l_exe_dx12() {
-        let Ok(exe) = std::fs::read(r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam\CivilizationVI_DX12.exe")
-        else {
-            return;
-        };
-        assert_eq!(motifs::trouver(&exe, &motifs::motif(SITE_PRESENT)).len(), 1);
-        assert_eq!(motifs::trouver(&exe, &motifs::motif(DEBUT)).len(), 2, "départagées par la chaîne");
-        assert_eq!(motifs::trouver(&exe, &motifs::motif(FIN)).len(), 1);
+        // Le jeu installé, et l'exe 1.0.12.54 (Epic) gardé dans `binaires_jeu`.
+        for dossier in [r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier\'s Civilization VI\Base\Binaries\Win64Steam", concat!(env!("CARGO_MANIFEST_DIR"), r"\..\binaires_jeu\1.0.12.54")] {
+            let Ok(exe) = std::fs::read(format!(r"{dossier}\CivilizationVI_DX12.exe")) else {
+                continue;
+            };
+            assert_eq!(motifs::trouver(&exe, &motifs::motif(SITE_PRESENT)).len(), 1, "{dossier}");
+            assert_eq!(motifs::trouver(&exe, &motifs::motif(DEBUT)).len(), 2, "départagées par la chaîne ({dossier})");
+            assert_eq!(motifs::trouver(&exe, &motifs::motif(FIN)).len(), 1, "{dossier}");
+        }
     }
 }

@@ -624,10 +624,11 @@ mod tests {
     }
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
-    const FILES: [&str; 4] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
+    const FILES: [&str; 6] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
 
     /// Les entrées de `EXES` sur leurs exes (1.0.12.74 installé ou `CIV6_EXE_74_DIR`, 1.0.12.58
-    /// par `CIV6_EXE_58_DIR`), et aucune autre entrée sur chacun.
+    /// par `CIV6_EXE_58_DIR`), et aucune autre entrée sur chacun. Les exes 1.0.12.54 (Epic, sans
+    /// transport Steam) n'ont pas d'entrée : aucune ne doit leur correspondre.
     #[test]
     fn chunk_table_on_its_exes() {
         for (i, name) in FILES.iter().enumerate() {
@@ -635,9 +636,11 @@ mod tests {
             let img = crate::pe::Image::file(&file).unwrap();
             let read = |a: u64, n: usize| img.at((a - BASE) as u32, n).map(<[u8]>::to_vec).unwrap_or_default();
             let own = i;
-            assert_eq!(fingerprint(&EXES[own], &read), Ok(()), "{}", EXES[own].name);
+            if let Some(entry) = EXES.get(own) {
+                assert_eq!(fingerprint(entry, &read), Ok(()), "{}", entry.name);
+            }
             for (_, other) in EXES.iter().enumerate().filter(|&(k, _)| k != own) {
-                assert!(fingerprint(other, &read).is_err(), "{} matches {}", other.name, EXES[own].name);
+                assert!(fingerprint(other, &read).is_err(), "{} matches {name} ({own})", other.name);
             }
         }
     }
@@ -664,6 +667,11 @@ mod tests {
                 .collect();
             let recvs: Vec<u64> = crate::pe::find_pattern(code, &crate::pe::pattern(RECV)).into_iter().map(at).collect();
             eprintln!("{path}: setter {setter:#x}, reset {resets:x?}, global {global:#x}, recv_lea {recvs:x?}");
+            // 1.0.12.54 (Epic) : transport EOS seul, pas de tampon de réception Steam, pas d'entrée.
+            if i >= 4 {
+                assert_eq!((resets.len(), recvs.len()), (1, 0), "{path}");
+                continue;
+            }
             assert_eq!((resets.len(), recvs.len()), (1, 1), "{path}");
             let found = Exe { name: "", setter, reset: resets[0], global, recv_lea: recvs[0] };
             assert_eq!(fingerprint(&found, &read), Ok(()), "{path}");

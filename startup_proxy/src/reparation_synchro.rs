@@ -747,11 +747,13 @@ mod tests {
     /// Gestionnaire, appel du delta et création du constructeur attendus dans chaque exe, dans
     /// l'ordre de `crate::test_exe` (1.0.12.74, 1.0.12.58) : ceux des tables de `sync_notes`,
     /// dont ce module reprend les appels.
-    const EXPECTED: [(&str, usize, usize, usize); 4] = [
+    const EXPECTED: [(&str, usize, usize, usize); 6] = [
         ("CivilizationVI_DX12.exe", 0x1_407f_65e0, 0x1_407f_71ad, 0x1_407f_88f0),
         ("CivilizationVI.exe", 0x1_407f_53d0, 0x1_407f_5f9d, 0x1_407f_76e0),
         ("CivilizationVI_DX12.exe", 0x1_407f_0b70, 0x1_407f_173d, 0x1_407f_2e80),
         ("CivilizationVI.exe", 0x1_407f_0630, 0x1_407f_11fd, 0x1_407f_2940),
+        ("CivilizationVI_DX12.exe", 0x1_407c_9510, 0x1_407c_a0dd, 0x1_407c_b820),
+        ("CivilizationVI.exe", 0x1_407c_67a0, 0x1_407c_736d, 0x1_407c_8ab0),
     ];
 
     /// Les signatures dans chaque exe connu qui est là : uniques, et menant aux adresses
