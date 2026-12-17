@@ -20,6 +20,12 @@
 //! | appelant | `0x10139a668` (`bl`) | `0x10144304c` (`call`) |
 //! | prologue recopié | 16 octets (`stp` × 4) | 20 octets (jusqu'au `sub rsp`) |
 //!
+//! Le bit 2 est respecté ensuite comme sous Windows (7 fonctions) : 11 tests de `+0xf90 & 2` dans
+//! 7 fonctions en x86_64 (`0x101433d80`, `0x1014350d0`, `0x101435ea0`, `0x1014372a0`,
+//! `0x101437a00`, `0x101437be0`, `0x101437c60`), 11 dans 6 en arm64 (`0x10138d5fc`, `0x10138e614`,
+//! `0x1013903ec`, `0x101390ae0`, `0x101390cbc`, `0x101390d4c`) : après-chargement, mise à jour et
+//! fermeture ne touchent pas la WorldView jamais construite.
+//!
 //! Pas de compteur de chargements sous macOS (vsync.rs sous Windows) : l'armement n'est jeté que
 //! par son âge.
 
