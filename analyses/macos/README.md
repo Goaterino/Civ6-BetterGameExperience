@@ -179,6 +179,50 @@ Conclusions, qui remplacent celles tirées de la CI :
 - Le patch choisit donc sa méthode par architecture, et vérifie l'effet (relire l'octet ne suffit
   pas sous Rosetta).
 
+## Inventaire des fonctionnalités (2026-12-17)
+
+Passe faite sur Civ6 Aspyr 1.4.6 (build 376653.178), binaires fournis dans
+`Civ6_mac_1.4.6_binaires.zip` (mêmes empreintes que le jeu installé ; GameCore identique à
+`binaires/GameCore_XP2.dll`).
+
+**Adresses existantes revérifiées.** Les 172 empreintes `Fonction { adresse, taille, empreinte }` des
+modules macOS (proxy de GameCore et chargeur) correspondent toutes aux tranches arm64 et x86_64 du
+zip, et chaque module a ses relevés dans les deux tranches. Les signatures du chargeur
+(`luaL_loadbuffer`, `load_file`, `parse`, `lua_pushlstring`) sont uniques dans les deux tranches
+de `Civ6_Exe_Child`. Les mentions « porté (arm64) » et « x86_64 : signatures à relever » de l'étape
+3 et de l'étape 4 ci-dessus datent d'avant ces relevés : tout est porté dans les deux
+architectures.
+
+**Fonctionnalités Windows et leur pendant macOS.** « Binaire » : où est le détour sous Windows (GC :
+GameCore, exe : l'exe du jeu).
+
+| Windows | Binaire | POL | macOS | Suite |
+|---|---|---|---|---|
+| les 15 correctifs POL de GameCore (citoyens… départ simultané) | GC | oui | portés, arm64 et x86_64 | — |
+| `conversions` | GC | oui | **porté le 2026-12-17** (conversions_mac.rs) | essai en partie |
+| `ui` (boutons d'attaque, congrès, MPH, BSM, correctifs en texte seul) | Lua/XML | non | portés (macos_ui, macos_congres, macos_mph, macos_bsm) | — |
+| `mods_ui` (reprises des mods du Workshop) | Lua/XML | non | portés (macos_mods) | — |
+| `avancement`, `debordement`, badge des quartiers | GC | non | portés (avancement_mac.rs) | — |
+| salon, options, rapport, logos, version au menu | exe | — | portés (macos_salon, macos_options, macos_rapport, macos_logos) | — |
+| `absent_turn`, `rejoin`, `reload_all`, `snapshots`, `debit_steam` | exe | — | portés (macos_absent, macos_reload, macos_debit) | — |
+| `tours` (`tours_production`) | GC | non | absent | à porter : quatre appels de `Cache_City_BuildQueue` |
+| `rendements_empire` (`ui_rendements`) | GC | non | absent | à porter |
+| `coalesce` (instantanés de l'interface regroupés) | GC | non | absent | à porter |
+| `carte` (`ui_carte_entiere`) | exe | non | absent | à porter, signature dans l'exe |
+| `wmd` (frappe accélérée) | exe | non | absent | à porter, signature dans l'exe |
+| `messages` (bornes du désérialiseur, gel du 2026-11-09) | exe | non | absent | à évaluer : même désérialiseur dans l'exe macOS ? |
+| `flush` (file entrante après un chargement) | exe | non | absent | à évaluer, comme `messages` |
+| `relecture`, `relecture_sur_place`, `reparation_synchro` | GC, exe | non | absents | réparation de synchro : un client Mac répare comme le jeu d'origine |
+| `cache_synchro`, `resynchro_volume`, `sync_notes` | exe | non | absents (hôte seulement ; `Civ6Proxy_SyncNotes` rend `""`) | un hôte Mac fait comme le jeu d'origine |
+| `executions` (compteur pour `cache_synchro`) | GC | non | absent | suit `cache_synchro` |
+| `relink` (paires relayées par l'hôte) | exe | non | absent | réseau à trois joueurs ou plus |
+| `pings`, `medias` (signaux d'équipe), pings à « 0 ms » | GC, exe | non | absents | interface et transport Steam du chat |
+| `remap`, `remap_leger` (remap de MPH) | exe | non | absents | MPH : remap d'origine sur Mac |
+| `maths_communes` | exe (ucrtbase) | non | sans objet | le Mac a sa bibliothèque mathématique |
+| `rendements`, `improvements`, `delaunay`, `journal_chokepoints` | GC | non | absents | performance de l'IA et de la génération de carte, hors interface |
+| `vsync`, `pool`, `assets`, `bdd`, `config_gardee`, `localisation`, `fin_chargement`, `ramasse_miettes`, `zones` | exe | non | absents | performance du chargement de l'exe DX11/DX12, propre à Windows |
+| `relais`, `wine`, `win`, `pe`, `maj`, `http`, `chargeur` | exe | — | sans objet | plomberie Windows ; le lanceur macOS fait la mise à jour |
+
 ## Plan
 
 1. ~~Refaire l'essai sur un Mac dont SIP est actif~~ : fait, voir plus haut.
@@ -296,6 +340,10 @@ Conclusions, qui remplacent celles tirées de la CI :
      unité `+0xc` (Windows `+0x30`, `+0x10`) ; propriétaire `ville+0xe0`. Reconnaissance commune
      avec Windows ([progression_unites_regle.rs](../../proxy/src/progression_unites_regle.rs)). Pas
      encore essayé en partie.
+   - **Conversions** ([proxy/src/conversions_mac.rs](../../proxy/src/conversions_mac.rs)) : porté
+     (arm64 et x86_64) le 2026-12-17. Tâche `0xaa4160` (x86_64 `0xaa9b80`), octet « déjà calculé »
+     `+0x2c0`, joueur `+0xa0` ; « joueur humain » `0x9bed74` (`0x9b5e40`). Hors du compte de
+     `ST_POL`, comme sous Windows. Pas encore essayé en partie.
    - Correctifs POL portés le 2026-12-09 : le suffixe `-macos-partiel` n'est plus annoncé par
      défaut depuis le 2026-12-10, seulement avec `macos_pol=off` (macos_salon.rs).
 5. Distribution : installation sous macOS, signature ad hoc des dylibs (obligatoire en arm64),

@@ -17,7 +17,8 @@
 //! - « joueur humain » (`1802f9820`) est `0x9bed74` (x86_64 `0x9b5e40`) : numéro du joueur en
 //!   `+0xe0` (Windows `+0xd8`), configuration par `0x383328([0x1390240], id)` (x86_64
 //!   `0x3743b0([0x13dc0d8], id)`, les mêmes que spectateurs_mac.rs), puis saut à `0x38b4a8`
-//!   (`0x37c350`), qui lit la clé de `SLOT_STATUS` (`[0x13901c4]`, celle de drop_slot_mac.rs) et
+//!   (`0x37c350`), qui lit la clé de `SLOT_STATUS` (`[0x13901c4]`, x86_64 `[0x13dc05c]`, celles du
+//!   setter de drop_slot_mac.rs) et
 //!   rend « état == 3 ». Ses voisines appellent la même cible puis inversent le résultat
 //!   (`0x9bed9c`, `0x9bedcc`), ou visent d'autres clés.
 //!
