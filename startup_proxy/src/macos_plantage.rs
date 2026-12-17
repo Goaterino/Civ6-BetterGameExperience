@@ -143,36 +143,42 @@ pub unsafe fn installer(quand: &str) {
 mod tests {
     use super::*;
 
-    extern "C" {
-        fn fork() -> c_int;
-        fn waitpid(pid: c_int, status: *mut c_int, options: c_int) -> c_int;
-        fn _exit(code: c_int) -> !;
-    }
-
     #[inline(never)]
     unsafe fn fautif(p: *const u64) -> u64 {
         std::ptr::read_volatile(p)
     }
 
-    /// Dans un processus fils : gestionnaire posé, lecture à l'adresse 8. Le journal (dossier
-    /// temporaire) dit le signal, l'adresse et la pile, et le fils meurt bien du signal.
+    /// Le côté qui plante, lancé seulement par `plantage_journalise` (variable BGE_TEST_PLANTAGE) :
+    /// gestionnaire posé, lecture à l'adresse 8.
+    #[test]
+    fn plantage_enfant() {
+        if std::env::var_os("BGE_TEST_PLANTAGE").is_none() {
+            return;
+        }
+        unsafe {
+            installer("test");
+            fautif(8 as *const u64);
+        }
+    }
+
+    /// Le binaire de test relancé dans un processus neuf (un `fork` d'un processus à plusieurs fils
+    /// peut rester bloqué sur un verrou pris ailleurs) : le journal (dossier temporaire) dit le
+    /// signal, l'adresse et la pile, et le processus meurt bien du signal.
     #[test]
     fn plantage_journalise() {
+        use std::os::unix::process::ExitStatusExt;
         let dir = std::env::temp_dir().join(format!("bge_plantage_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("dylib")).unwrap();
-        unsafe {
-            let pid = fork();
-            if pid == 0 {
-                std::env::set_var("BGE_DYLIBS", dir.join("dylib"));
-                installer("test");
-                fautif(8 as *const u64);
-                _exit(0);
-            }
-            let mut statut = 0;
-            waitpid(pid, &mut statut, 0);
-            assert_eq!(statut & 0x7f, 11, "mort par SIGSEGV (statut {statut:#x})");
-        }
+        let statut = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "macos::plantage::tests::plantage_enfant", "--test-threads=1", "--nocapture"])
+            .env("BGE_TEST_PLANTAGE", "1")
+            .env("BGE_DYLIBS", dir.join("dylib"))
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .unwrap();
+        assert_eq!(statut.signal(), Some(11), "mort par SIGSEGV ({statut:?})");
         let journal = std::fs::read_to_string(dir.join("RolloverProxy.log")).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         assert!(journal.contains("gestionnaire posé test"), "{journal}");

@@ -99,6 +99,8 @@ mod wmd;
 mod hachage_sites;
 #[path = "avancement_mac.rs"]
 mod avancement;
+#[path = "executions_mac.rs"]
+mod executions;
 #[path = "spectateurs_calcul.rs"]
 mod spectateurs_calcul;
 
@@ -319,6 +321,12 @@ unsafe fn poser_correctifs() {
     match wmd::installer(base, &cfg) {
         Ok(m) => log(&format!("wmd : {m}")),
         Err(e) => log(&format!("wmd : {e}")),
+    }
+    // Compteur des messages exécutés, pour le cache des contrôles de synchro de l'hôte (chargeur) :
+    // ne change rien au jeu, hors correctifs POL.
+    match executions::installer(base) {
+        Ok(m) => log(&format!("executions : {m}")),
+        Err(e) => log(&format!("executions : {e}")),
     }
     // Lecture seule, pour l'interface (compteur d'avancement) : hors correctifs POL.
     match avancement::installer(base) {

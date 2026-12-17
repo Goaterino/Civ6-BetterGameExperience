@@ -89,9 +89,9 @@ Avec `macos_pol=off` dans `rollover_proxy.cfg` (à côté de `RolloverProxy.log`
 
 Correctifs POL portés (2026-12-09) : les 15 du proxy de GameCore, et les deux retouches de Better
 Spectator Mod (`Spectator.lua`, `Spectator_UI.lua`, macos_bsm.rs). Non portés, sans effet sur la
-simulation : le compteur des messages exécutés
-(`executions`, cache de l'hôte au contrôle de synchro), la reliaison des paires relayées (`relink`,
-réseau à trois joueurs ou plus). `conversions` (ajouté sous Windows après le 2026-12-09) est porté
+simulation : la reliaison des paires relayées (`relink`, réseau à trois joueurs ou plus). Le
+compteur des messages exécutés (`executions`) et le cache de l'hôte au contrôle de synchro
+(`cache_synchro`) sont portés depuis le 2026-12-17. `conversions` (ajouté sous Windows après le 2026-12-09) est porté
 depuis le 2026-12-17 (conversions_mac.rs), hors du compte des 15 : non posé, il ne coupe pas les
 correctifs POL, l'humain sur Mac garde alors le calcul et l'hôte répare comme avant.
 
@@ -108,6 +108,20 @@ simultané à deux. Points les plus fragiles : la réécriture en ligne de la r�
 détours Steam si le client Steam signait ses pointeurs (arm64e). Depuis le 2026-12-17, un hôte Mac
 explique le rechargement dans le chat (`sync_notes`) : à vérifier avec une désynchro provoquée d'un
 client, la ligne `sync notes: installed` au journal et la note dans le chat.
+
+Portés aussi le 2026-12-17, côté hôte Mac, à vérifier de la même façon (une désynchro provoquée d'un
+client, Mac hôte) :
+
+- `reparation_synchro` : `sync repair: installed (macOS, …)` au chargement, puis pour une archive
+  qui ne converge pas `sync repair: <type>#<clé> out of sync … -> FullDelta` et, au contrôle
+  suivant, plus de ligne pour elle ;
+- `resynchro_volume` : un client qui reçoit plus de 500 Ko ou 30 archives à un contrôle fait
+  recharger tout le monde (`resync volume: … the host reloads everyone` et le message du chat) ;
+  `resynchro_volume_ko=1` pour le provoquer ;
+- `cache_synchro` : `sync hash cache: installed, mode On` (chargeur) et `executions : messages
+  exécutés par GameCore comptés` (proxy de GameCore), puis à chaque contrôle `sync hash cache: N
+  reused, M computed; closed by …`. Avec `cache_synchro=verify`, aucune ligne `verify: archive …
+  kept …, computed …` ne doit apparaître.
 
 `maths_communes` (le PC calcule `exp`/`pow` sans FMA3) n'est plus un correctif POL : il s'applique
 dans toutes les parties. Le Mac calcule avec sa propre bibliothèque, comme dans le jeu d'origine,
