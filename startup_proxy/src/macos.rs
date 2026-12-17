@@ -65,6 +65,18 @@ mod congres_texte;
 mod depart;
 #[path = "macos_mph.rs"]
 mod mph;
+#[path = "macos_ui.rs"]
+mod ui;
+#[path = "macos_mods.rs"]
+mod mods;
+#[path = "macos_plantage.rs"]
+mod plantage;
+#[path = "../../proxy/src/mods_texte.rs"]
+#[allow(dead_code)]
+mod mods_texte;
+#[path = "../../proxy/src/ui_texte.rs"]
+#[allow(dead_code)]
+mod ui_texte;
 #[path = "macos_bsm.rs"]
 mod bsm;
 #[path = "../../proxy/src/bsm_texte.rs"]
@@ -77,6 +89,10 @@ mod reload;
 mod debit;
 #[path = "macos_logos.rs"]
 mod logos;
+#[path = "rapport_texte.rs"]
+mod rapport_texte;
+#[path = "macos_rapport.rs"]
+mod rapport;
 
 use journal::log;
 
@@ -195,6 +211,7 @@ unsafe fn ouvrir_proxy(original: &str, mode: c_int) -> Option<*mut c_void> {
     STATUS.fetch_or(ST_PROXY, Ordering::Relaxed);
     salon::PROXY.store(h as usize, Ordering::Relaxed);
     log(&format!("chargeur : {original} demandé, {} chargé à sa place", noms::MAC_GAMECORE_PROXY));
+    plantage::installer("au chargement de GameCore");
     Some(h)
 }
 
@@ -248,7 +265,10 @@ extern "C" fn demarrage() {
         return;
     }
     log(&format!("démarrage : chargeur macOS chargé dans {}, BetterGameExperience {} ({})", exe.display(), version::VERSION, std::env::consts::ARCH));
-    unsafe { installer() };
+    unsafe {
+        plantage::installer("au démarrage");
+        installer();
+    }
 }
 
 /// Constructeur de la dylib, appelé par dyld au chargement.

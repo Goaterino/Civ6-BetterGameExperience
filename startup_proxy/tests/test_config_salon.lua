@@ -273,6 +273,32 @@ do
 	check(lobby.diffusions == 1, "renvoyée après l'arrivée");
 end
 
+-- Les options de BGE comptent même là où Parameters ne les a pas (macOS) : un hôte PC qui a les
+-- lignes et un client Mac qui ne les a pas ont la même empreinte ; leurs valeurs restent comparées.
+do
+	local PC = { { ConfigurationGroup = "Game", ConfigurationId = "BGD_DEPART_SIMULTANE" },
+		{ ConfigurationGroup = "Game", ConfigurationId = "BGD_INDICATEURS_OFF" },
+		{ ConfigurationGroup = "Game", ConfigurationId = "BGD_TEAM_PINGS" },
+		{ ConfigurationGroup = "Game", ConfigurationId = "CITY_STATE_COUNT" },
+		{ ConfigurationGroup = "Map", ConfigurationId = "MAP_SIZE" } };
+	local lobby = NewLobby(2);
+	lobby.machines[0].env.DB.ConfigurationQuery = function() return PC; end
+	lobby.open();
+	lobby.pret(0, true);
+	lobby.tic(6);
+	check(#Rouges(lobby) == 0, "PC hôte, Mac client : mêmes réglages");
+	check((lobby.machines[1].log or ""):find("same settings as the host") ~= nil, "Mac : même empreinte que l'hôte PC");
+
+	-- Une valeur d'option BGE différente (configuration perdue) est toujours vue.
+	lobby.machines[0].game.BGD_TEAM_PINGS = 1;
+	lobby.perdue = true;
+	lobby.pret(0, false);
+	lobby.pret(0, true);
+	lobby.tic(6);
+	check(#Rouges(lobby) == 1, "option BGE différente : signalée");
+	check((lobby.machines[1].log or ""):find("BGD_TEAM_PINGS=nnil;Game%.CITY_STATE_COUNT=") ~= nil, "ordre de la requête gardé");
+end
+
 if failures == 0 then
 	print("config salon : tous les tests passent");
 else

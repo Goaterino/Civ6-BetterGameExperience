@@ -67,40 +67,69 @@ unsafe extern "C" fn loadbuffer(l: *mut c_void, buff: *const c_char, size: usize
     if name.is_null() || buff.is_null() {
         return hks(l, reglages, buff, size, name);
     }
+    // Le jeu peut poser ses propres gestionnaires de signaux après nous : le nôtre est remis.
+    super::plantage::installer("à la compilation d'un script");
     let chunk = CStr::from_ptr(name).to_string_lossy();
-    let source = std::slice::from_raw_parts(buff as *const u8, size);
-    let (texte, quoi) = match super::options_texte::script_name(&chunk).as_str() {
-        "options.lua" => (super::options::options_lua(l, source), "options : onglet BetterGameExperience et limiteur d'images ajoutés"),
-        super::pol::SCRIPT_CHARGEMENT => (super::pol::chargement_lua(l, source), "chargement : correctifs POL des parties locales ajoutés"),
-        super::salon::SCRIPT => (super::salon::staging_lua(l, source), "salon : annonce de version ajoutée"),
-        super::recherche_dirigeants::SCRIPT_SOLO => (super::recherche_dirigeants::patch_lua_solo(source), "configuration solo : recherche de dirigeants ajoutée"),
-        super::salon::SCRIPT_PARTIE => (super::depart::partie(l, super::salon::partie_lua(l, source)), "partie : relais du verdict et départ simultané ajoutés"),
+    let original = std::slice::from_raw_parts(buff as *const u8, size);
+    // Reprises de mods, étape 1 : le texte entier remplacé (fichier du mod neutralisé…).
+    let entree_bandeau = super::mods::prendre_entree_bandeau();
+    let remplace = super::mods::remplacer(&chunk, original);
+    if remplace.is_some() {
+        super::mods::apres_remplacement(l);
+    }
+    let source: &[u8] = remplace.as_ref().map_or(original, |r| &r.0[..]);
+    let nom_script = super::options_texte::script_name(&chunk);
+    let corrige: Option<(Vec<u8>, &str)> = match nom_script.as_str() {
+        "options.lua" => Some((super::options::options_lua(l, source), "options : onglet BetterGameExperience et limiteur d'images ajoutés")),
+        super::pol::SCRIPT_CHARGEMENT => Some((super::pol::chargement_lua(l, source), "chargement : correctifs POL des parties locales ajoutés")),
+        super::salon::SCRIPT => Some((super::salon::staging_lua(l, source), "salon : annonce de version ajoutée")),
+        super::recherche_dirigeants::SCRIPT_SOLO => Some((super::recherche_dirigeants::patch_lua_solo(source), "configuration solo : recherche de dirigeants ajoutée")),
+        super::salon::SCRIPT_PARTIE => Some((
+            super::depart::partie(l, super::rapport::suivi_lua(l, super::salon::partie_lua(l, source))),
+            "partie : relais du verdict, suivi des rapports de bug et départ simultané ajoutés",
+        )),
+        super::rapport::SCRIPT => Some((super::rapport::menu_lua(l, source), "rapport : bouton « Signaler un bug » du menu Échap ajouté")),
+        super::rapport::SCRIPT_MENU => Some((super::rapport::menu_principal(l, source), "menu principal : version de BGE ajoutée")),
         super::mph::SCRIPT => match super::mph::lua(l, source) {
-            Some(Ok(t)) => (t, super::mph::QUOI),
+            Some(Ok(t)) => Some((t, super::mph::QUOI)),
             Some(Err(e)) => {
                 log(&format!("mph : {chunk} laissé tel quel : {e}"));
-                return hks(l, reglages, buff, size, name);
+                None
             }
-            None => return hks(l, reglages, buff, size, name),
+            None => None,
         },
         nom if super::bsm::concerne(&chunk, nom) => match super::bsm::lua(&chunk, nom, source) {
-            Ok((t, quoi)) => (t, quoi),
+            Ok((t, quoi)) => Some((t, quoi)),
             Err(e) => {
                 log(&format!("bsm : {chunk} laissé tel quel : {e}"));
-                return hks(l, reglages, buff, size, name);
+                None
             }
         },
-        nom => match super::congres::lua(l, nom, source).or_else(|| super::depart::lua(l, nom, source)) {
-            Some(Ok((t, quoi))) => (t, quoi),
+        nom => match super::congres::lua(l, nom, source).or_else(|| super::depart::lua(l, nom, source)).or_else(|| super::ui::lua(l, nom, source)) {
+            Some(Ok((t, quoi))) => Some((t, quoi)),
             Some(Err(e)) => {
-                log(&format!("congrès : {chunk} laissé tel quel : {e}"));
-                return hks(l, reglages, buff, size, name);
+                log(&format!("interface : {chunk} laissé tel quel : {e}"));
+                None
             }
+            None => None,
+        },
+    };
+    // Dernière passe de l'interface (correctifs enchaînés, équipes), sur tout script.
+    let (texte, quoi): (Vec<u8>, String) = match (super::ui::finir(l, &chunk, &nom_script, source, corrige.as_ref().map(|c| &c.0[..]), entree_bandeau), corrige) {
+        (Some((t, notes)), Some((_, q))) => (t, format!("{q} ; {}", notes.join(" ; "))),
+        (Some((t, notes)), None) => (t, format!("ui : {}", notes.join(" ; "))),
+        (None, Some((t, q))) => (t, q.to_string()),
+        (None, None) => match &remplace {
+            Some((t, q)) => (t.clone(), format!("mods : {q}")),
             None => return hks(l, reglages, buff, size, name),
         },
     };
+    let quoi = match &remplace {
+        Some((_, q)) if !quoi.starts_with("mods : ") => format!("{quoi} ; {q}"),
+        _ => quoi,
+    };
     let r = hks(l, reglages, texte.as_ptr() as *const c_char, texte.len(), name);
-    let (prefixe, reste) = quoi.split_once(" : ").unwrap_or(("", quoi));
+    let (prefixe, reste) = quoi.split_once(" : ").unwrap_or(("", &quoi));
     if r == 0 {
         log(&format!("{prefixe} : {chunk} : {reste}, compilation réussie"));
         return r;
@@ -113,6 +142,14 @@ unsafe extern "C" fn loadbuffer(l: *mut c_void, buff: *const c_char, size: usize
     let r2 = hks(l, reglages, buff, size, name);
     log(&format!("{prefixe} : {chunk} : compilation en échec ({r} : {erreur}) ; original compilé ({r2})"));
     r2
+}
+
+/// Compile `texte` par le `luaL_loadbuffer` de HavokScript (sans nos correctifs) : la fonction, ou
+/// le message d'erreur, reste sur la pile de `l`. Rend le code de HavokScript (0 si compilé).
+pub(crate) unsafe fn compiler(l: *mut c_void, texte: &[u8], nom: &CStr) -> c_int {
+    let hks: HksLoadbuffer = std::mem::transmute(HKS_LOADBUFFER.load(Ordering::Relaxed));
+    let global = *((l as *const u8).add(0x10) as *const usize);
+    hks(l, (global + REGLAGES) as *const c_void, texte.as_ptr() as *const c_char, texte.len(), nom.as_ptr())
 }
 
 pub unsafe fn installer(mh: *const macho::MachHeader64, slide: isize) -> Result<(), String> {

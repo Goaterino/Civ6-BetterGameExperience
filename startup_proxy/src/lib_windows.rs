@@ -21,6 +21,7 @@ mod options_texte;
 mod salon_texte;
 mod recherche_dirigeants;
 mod xml_texte;
+mod rapport_texte;
 mod http;
 mod wine;
 mod relais;
