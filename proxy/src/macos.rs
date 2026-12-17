@@ -87,6 +87,8 @@ mod improvements;
 mod rendements;
 #[path = "delaunay_mac.rs"]
 mod delaunay;
+#[path = "tours_mac.rs"]
+mod tours;
 #[path = "hachage_sites.rs"]
 mod hachage_sites;
 #[path = "avancement_mac.rs"]
@@ -280,6 +282,11 @@ unsafe fn poser_correctifs() {
     match delaunay::installer(base, &cfg) {
         Ok(m) => log(&format!("delaunay : {m}")),
         Err(e) => log(&format!("delaunay : {e}")),
+    }
+    // Interface : tours de production affichés (lecture seule pour la partie).
+    match tours::installer(base, &cfg) {
+        Ok(m) => log(&format!("tours : {m}")),
+        Err(e) => log(&format!("tours : {e}")),
     }
     // Lecture seule, pour l'interface (compteur d'avancement) : hors correctifs POL.
     match avancement::installer(base) {
