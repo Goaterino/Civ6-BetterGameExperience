@@ -21,7 +21,7 @@ second joueur humain ; **PC** = demande un PC Windows.
 Au chargement d'une partie, le journal doit avoir une ligne par correctif, sans erreur :
 citoyens, fin de tour, ports, production, empilement, spectateurs, congrès, départs, absents,
 échange d'unités, vision après une guerre, unités promises, progression des unités, partie chargée,
-départ simultané ;
+départ simultané, conversions ;
 puis `pol : correctifs POL actifs`. Côté chargeur : `absent :`, `xml :`, les scripts du
 congrès, de la partie et du départ `compilation réussie`, `debit steam : tampon de réception de
 131072 octets…`, `reload :` sans erreur. Aucun rapport de crash
@@ -48,6 +48,7 @@ congrès, de la partie et du départ `compilation réussie`, `debit steam : tamp
 | Départs (drop_slot) | un joueur quitte la partie | sa place reste humaine, l'IA ne joue pas pour lui | 2H |
 | Absents | après son départ, l'hôte finit son tour | le tour passe et ne se rouvre pas (BGE-4EB5B0) ; `Civ6Proxy_EndTurnFor` | 2H |
 | Unités promises | partie avec IA jusqu'aux premiers quartiers, sauvegarder, recharger | pas de désynchro au rechargement ; journal du correctif | S puis 2H |
+| Conversions | partie avec une religion fondée, quelques tours | `conversions : villes à convertir non calculées pour le joueur humain …` une fois par humain ; avec un hôte PC, plus de réparation de `AI::Religious` / `m_conversionInfo` | S puis PC |
 | Progression des unités | unité en tête de file rendue obsolète par une technologie (amélioration formable), puis la remettre en file | `progression des unités : … améliorée en file : … remis à 0` ; l'ancienne unité revient sans progression négative | S |
 | Partie chargée | sauvegarder, recharger, continuer quelques tours | pas de désynchro après rechargement (améliorations, écouteurs, préférences d'IA) | S puis 2H |
 | Gros morceaux réseau | deux Mac de cette version, partie en réseau | `morceaux de 16384 octets (1 joueur(s) équipé(s))`, retour à 1166 au départ d'un joueur | 2H (deux Mac) |
@@ -73,8 +74,9 @@ Correctifs POL portés (2026-12-09) : les 15 du proxy de GameCore, et les deux r
 Spectator Mod (`Spectator.lua`, `Spectator_UI.lua`, macos_bsm.rs). Non portés, sans effet sur la
 simulation : les signaux d'équipe (`pings`, interface), le compteur des messages exécutés
 (`executions`, cache de l'hôte au contrôle de synchro), la reliaison des paires relayées (`relink`,
-réseau à trois joueurs ou plus), et `conversions` (ajouté après le 2026-12-09) : un humain sur Mac
-garde le calcul des villes à convertir de son `AI::Religious`, que l'hôte répare comme avant.
+réseau à trois joueurs ou plus). `conversions` (ajouté sous Windows après le 2026-12-09) est porté
+depuis le 2026-12-17 (conversions_mac.rs), hors du compte des 15 : non posé, il ne coupe pas les
+correctifs POL, l'humain sur Mac garde alors le calcul et l'hôte répare comme avant.
 
 Depuis le 2026-12-10, le Mac annonce la version sans `-macos-partiel` par défaut (essayé avec un
 PC le 2026-12-09, alors avec `macos_pol=on`). `macos_pol=off` remet le suffixe. Au salon, le BGE

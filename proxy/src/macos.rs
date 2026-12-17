@@ -75,6 +75,8 @@ mod progression_unites;
 mod progression_unites_regle;
 #[path = "partie_chargee_mac.rs"]
 mod partie_chargee;
+#[path = "conversions_mac.rs"]
+mod conversions;
 #[path = "diag_settle_mac.rs"]
 mod diag_settle;
 #[path = "hachage_mac.rs"]
@@ -242,6 +244,12 @@ unsafe fn poser_correctifs() {
     }
     if tous {
         STATUS.fetch_or(ST_POL, Ordering::Relaxed);
+    }
+    // Correctif POL hors du compte de ST_POL, comme sous Windows (conversions.rs) : non posé, la
+    // machine garde le calcul d'origine et l'hôte répare comme avant.
+    match conversions::installer(base) {
+        Ok(m) => log(&format!("conversions : {m}")),
+        Err(e) => log(&format!("conversions : {e}")),
     }
     let cfg = journal::data_dir().and_then(|d| std::fs::read_to_string(d.join("rollover_proxy.cfg")).ok()).unwrap_or_default();
     // Propre au Mac, hors correctifs POL : posé sauf `hachage_pc=off`.
