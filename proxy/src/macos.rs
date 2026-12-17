@@ -89,6 +89,8 @@ mod rendements;
 mod delaunay;
 #[path = "tours_mac.rs"]
 mod tours;
+#[path = "coalesce_mac.rs"]
+mod coalesce;
 #[path = "hachage_sites.rs"]
 mod hachage_sites;
 #[path = "avancement_mac.rs"]
@@ -287,6 +289,11 @@ unsafe fn poser_correctifs() {
     match tours::installer(base, &cfg) {
         Ok(m) => log(&format!("tours : {m}")),
         Err(e) => log(&format!("tours : {e}")),
+    }
+    // Interface : instantanés des villes et de la diplomatie regroupés (mode=, portee=).
+    match coalesce::installer(base, &cfg, false) {
+        Ok(m) => log(&format!("coalesce : {m}")),
+        Err(e) => log(&format!("coalesce : {e}")),
     }
     // Lecture seule, pour l'interface (compteur d'avancement) : hors correctifs POL.
     match avancement::installer(base) {
