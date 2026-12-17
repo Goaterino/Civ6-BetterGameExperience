@@ -58,6 +58,7 @@ if Civ6Proxy_MacDepart ~= nil and Civ6RolloverProxy_DepartDispo == nil then
 	Civ6RolloverProxy_DepartJournal = function(t) BGD_M("journal", BGD_T(t)); end
 	Civ6RolloverProxy_FinForcer = function() return BGD_Nombres(BGD_M("fin_forcer")); end
 	Civ6RolloverProxy_FinLever = function() BGD_M("fin_lever"); end
+	Civ6RolloverProxy_FinAuto = function() return BGD_Nombres(BGD_M("fin_auto")); end
 	Civ6RolloverProxy_DepartMemoriser = function(s, m) BGD_M("memoriser", BGD_T(s), BGD_N(m)); end
 	Civ6RolloverProxy_DepartMemoire = function(s) return BGD_Nombres(BGD_M("memoire", BGD_T(s))); end
 end
@@ -140,6 +141,11 @@ unsafe fn commande(cmd: &str, a: &str, b: &str) -> String {
             String::new()
         }
         "fin_forcer" => appel_u32("BgdDepartFinForcer").unwrap_or(0).to_string(),
+        // Vide si on ne sait pas : la cale rend alors nil, comme la native Windows.
+        "fin_auto" => match export("BgdDepartFinAuto").map(|f| std::mem::transmute::<usize, unsafe extern "C" fn() -> i32>(f)()) {
+            Some(v @ 0..=1) => v.to_string(),
+            _ => String::new(),
+        },
         "fin_lever" => {
             if let Some(f) = export("BgdDepartFinLever") {
                 std::mem::transmute::<usize, unsafe extern "C" fn()>(f)();
@@ -177,6 +183,16 @@ unsafe fn ajouter(l: *mut c_void, mut texte: Vec<u8>, bloc: &str, quoi: &str) ->
     texte.extend_from_slice(CALE.as_bytes());
     texte.extend_from_slice(bloc.as_bytes());
     texte
+}
+
+/// La cale des natives du départ, pour un autre script (l'écran d'accord : `Civ6RolloverProxy_FinAuto`).
+pub(crate) fn cale() -> &'static str {
+    CALE
+}
+
+/// Pose `Civ6Proxy_MacDepart` dans le contexte de `l` ; faux si elle n'a pas pu l'être.
+pub unsafe fn publier_natives(l: *mut c_void) -> bool {
+    publier(l, &NATIVES)
 }
 
 /// InGame.lua déjà corrigé par le salon (`texte`, qui commence par l'original), suivi du bloc du
@@ -232,6 +248,7 @@ mod tests {
             assert_eq!(commande("etat", "", ""), "0 0 0.000 0");
             assert_eq!(commande("partir", "x", ""), "0");
             assert_eq!(commande("fin_forcer", "", ""), "0");
+            assert_eq!(commande("fin_auto", "", ""), "", "rien sans GameCore");
             assert_eq!(commande("armer", "1", "2"), "");
         }
     }
@@ -252,7 +269,7 @@ mod tests {
         for (i, _) in CALE.match_indices("BGD_M(\"") {
             let cmd: String = CALE[i + 7..].chars().take_while(|c| *c != '"').collect();
             assert!(
-                ["dispo", "armer", "attendre", "partir", "etat", "signaux", "journal", "fin_forcer", "fin_lever", "memoriser", "memoire"].contains(&cmd.as_str()),
+                ["dispo", "armer", "attendre", "partir", "etat", "signaux", "journal", "fin_forcer", "fin_lever", "fin_auto", "memoriser", "memoire"].contains(&cmd.as_str()),
                 "{cmd}"
             );
         }

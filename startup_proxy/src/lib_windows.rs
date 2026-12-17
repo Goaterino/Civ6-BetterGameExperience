@@ -21,6 +21,7 @@ mod options_texte;
 mod salon_texte;
 mod recherche_dirigeants;
 mod xml_texte;
+mod rapport_texte;
 mod http;
 mod wine;
 mod relais;
@@ -49,8 +50,10 @@ mod medias;
 mod rejoin;
 mod flush;
 mod sync_notes;
+mod sync_notes_texte;
 mod coupure_pol;
 mod remap;
+mod remap_texte;
 mod reload_all;
 mod resynchro_volume;
 mod motifs;
@@ -198,6 +201,10 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
         // Hors de l'exe du jeu (tests), on ne pose rien.
         let name = exe.rsplit(['/', '\\']).next().unwrap_or("").to_ascii_lowercase();
         if name.starts_with("civilizationvi") {
+            // Pour l'installeur (updater/src/windows/game.rs) : le jeu tourne. Le handle n'est jamais
+            // fermé, le mutex disparaît avec le processus.
+            let mutex: Vec<u16> = format!("Local\\{}", noms::MUTEX_JEU).encode_utf16().chain([0]).collect();
+            win::CreateMutexW(std::ptr::null_mut(), 0, mutex.as_ptr());
             if let Some(v) = patch::unsupported_game() {
                 // Version du jeu non prise en charge (1.0.12.72 depuis le 2026-11-23) : aucun
                 // correctif. Restent le chargement du proxy de GameCore, qui refuse lui-même cette

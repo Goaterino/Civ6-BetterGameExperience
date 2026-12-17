@@ -37,7 +37,7 @@ chaque fichier depuis `releases/download/v<version>/` et contrôle son SHA-256. 
 répondent que si le dépôt est public. Pour l'installeur, un
 proxy installé est à jour si son SHA-256 est celui du manifeste.
 
-Sur un tag, le workflow grave aussi la version dans les DLL (`BGD_RELEASE`, voir
+Sur un tag, le workflow grave aussi la version dans les DLL, pas dans l'installeur (`BGD_RELEASE`, voir
 [proxy/src/version.rs](../proxy/src/version.rs)) : le proxy de démarrage la compare au manifeste pour
 proposer les mises à jour au menu principal. Une compilation locale n'en a pas, et ne vérifie rien.
 
@@ -110,7 +110,9 @@ depuis le PC, qui :
    `BetterGameExperience_V<version>_Windows.zip` (signtool, SHA-256, horodatage
    `http://time.certum.pl` : la signature reste valide après l'expiration du certificat), puis refait
    le zip avec l'exe signé seul et remplace l'exe livré à côté par cette copie signée (après avoir
-   vérifié qu'il était identique à celui du zip) ;
+   vérifié qu'il était identique à celui du zip). Un installeur identique, hors signature, à celui
+   de la dernière release publiée n'est pas re-signé : la copie signée de cette release est reprise
+   telle quelle, pour garder le même hash auprès des antivirus (updater/README.md, « Hash stable ») ;
 3. recalcule le manifeste (`manifest.py rehash` : taille et SHA-256 changent, version et commit
    non), le re-signe en ed25519 et le vérifie ;
 4. renvoie les fichiers dans le brouillon et retire « (à signer) » du titre.
