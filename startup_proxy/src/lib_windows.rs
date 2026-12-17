@@ -42,6 +42,7 @@ mod medias;
 mod rejoin;
 mod flush;
 mod sync_notes;
+mod sync_notes_texte;
 mod remap;
 mod remap_texte;
 mod reload_all;

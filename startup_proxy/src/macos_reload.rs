@@ -13,7 +13,7 @@
 //!   dernier), et les réponses, vérifications et demandes d'un joueur qui recharge, d'avant sa fin de
 //!   chargement, sont écartées.
 //!
-//! Pas de `sync_notes` sous macOS : `Civ6Proxy_SyncNotes` rend `""` (le bloc de `partie.lua` ne
+//! `Civ6Proxy_SyncNotes` rend les notes de macos_sync_notes.rs, `""` sans elles (le bloc de `partie.lua` ne
 //! tourne qu'en sa présence). Les notes ne servent qu'au message de chat qui dit pourquoi l'hôte
 //! recharge tout ; la décision vient de la demande de copie du client, inchangée. Pas de
 //! `resynchro_volume` non plus (hôte seul, le bloc teste sa présence).
@@ -350,6 +350,7 @@ unsafe extern "C" fn on_snapshot(msg: usize, s: usize) {
 /// L'interface de la partie se charge (InGame.lua) : `rejoin::new_game`.
 pub(crate) fn new_game() {
     rj::new_game();
+    super::sync_notes::new_game();
 }
 
 // ---- rechargement de tous (reload_all.rs)
@@ -567,9 +568,9 @@ fn args(l: *mut c_void) -> Option<(i32, i32)> {
     unsafe { Some((ra::int_text(&argument_n(l, 1))?, ra::int_text(&argument_n(l, 2))?)) }
 }
 
-/// `Civ6Proxy_SyncNotes()` → `""` : pas de notes de synchro sous macOS.
+/// `Civ6Proxy_SyncNotes()` → les notes de synchro de l'hôte (macos_sync_notes.rs), `""` sans elles.
 unsafe extern "C-unwind" fn sync_notes(l: *mut c_void) -> c_int {
-    rendre(l, "")
+    rendre(l, &super::sync_notes::prendre())
 }
 
 /// `Civ6Proxy_MacReloadAllReady()` → `1` si cette machine, comme hôte, recharge tout le monde.

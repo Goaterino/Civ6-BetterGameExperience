@@ -99,6 +99,10 @@ mod signaux;
 mod remap;
 #[path = "remap_texte.rs"]
 mod remap_texte;
+#[path = "macos_sync_notes.rs"]
+mod sync_notes;
+#[path = "sync_notes_texte.rs"]
+mod sync_notes_texte;
 #[path = "../../proxy/src/pings_texte.rs"]
 #[allow(dead_code)]
 mod pings_texte;
@@ -273,6 +277,9 @@ unsafe fn installer() {
     }
     if let Err(e) = remap::installer(mh, slide) {
         log(&format!("remap : {e}"));
+    }
+    if let Err(e) = sync_notes::installer(mh, slide) {
+        log(&format!("sync notes: {e}"));
     }
     if let Err(e) = reload::installer(mh, slide) {
         log(&format!("reload : {e}"));
