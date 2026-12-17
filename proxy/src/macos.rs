@@ -101,6 +101,8 @@ mod hachage_sites;
 mod avancement;
 #[path = "executions_mac.rs"]
 mod executions;
+#[path = "relecture_mac.rs"]
+mod relecture;
 #[path = "spectateurs_calcul.rs"]
 mod spectateurs_calcul;
 
@@ -327,6 +329,12 @@ unsafe fn poser_correctifs() {
     match executions::installer(base) {
         Ok(m) => log(&format!("executions : {m}")),
         Err(e) => log(&format!("executions : {e}")),
+    }
+    // Le client relit fidèlement ce que l'hôte renvoie (deltas, données de création) : hors
+    // correctifs POL, comme sous Windows.
+    match relecture::installer(base, &cfg) {
+        Ok(m) => log(&format!("relecture : {m}")),
+        Err(e) => log(&format!("relecture : {e}")),
     }
     // Lecture seule, pour l'interface (compteur d'avancement) : hors correctifs POL.
     match avancement::installer(base) {

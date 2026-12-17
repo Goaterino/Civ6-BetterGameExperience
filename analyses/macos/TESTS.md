@@ -123,6 +123,14 @@ client, Mac hôte) :
   reused, M computed; closed by …`. Avec `cache_synchro=verify`, aucune ligne `verify: archive …
   kept …, computed …` ne doit apparaître.
 
+Côté client Mac (porté le 2026-12-17) : `relecture : posé` au chargement du GameCore, puis, quand
+l'hôte répare une unité, une IA de recherche ou de culture, `re-read: … released before reading
+them again`, `… emptied before reading it again` ou `… kept the values they read`, et pas de
+nouvelle désynchro de la même archive au contrôle suivant.
+
+`relink` n'est pas porté : avec trois joueurs ou plus dont un Mac, une paire relayée par l'hôte le
+reste, et une liaison directe perdue fait partir le joueur, comme dans le jeu d'origine.
+
 `maths_communes` (le PC calcule `exp`/`pow` sans FMA3) n'est plus un correctif POL : il s'applique
 dans toutes les parties. Le Mac calcule avec sa propre bibliothèque, comme dans le jeu d'origine,
 où PC et Mac jouent ensemble sans désynchro : ce n'est pas une raison de remettre `-macos-partiel`.
