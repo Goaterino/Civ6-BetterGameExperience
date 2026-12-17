@@ -92,9 +92,11 @@ emplacement fixe, il s'appelle `BetterGameExperience.exe`.
   shell (`steam://`). Un `curl.exe` ou un `tasklist` lancé en cachette est l'un des comportements
   que les antivirus prêtent aux logiciels malveillants.
 - **Ressources** ([build.rs](build.rs), [ressources/](ressources/)) : un manifeste (pas d'élévation
-  au lancement, `asInvoker` ; comctl32 v6 ; Windows 7 à 11 ; DPI du système) et les informations de
-  version (Propriétés > Détails : description, éditeur, version de l'installeur, celle de
-  [Cargo.toml](Cargo.toml), et non celle de la release : voir « Hash stable »). La release compile
+  au lancement, `asInvoker` ; comctl32 v6 ; Windows 7 à 11 ; DPI du système), l'icône et les
+  informations de version (Propriétés > Détails : description, éditeur, version de l'installeur, celle de
+  [Cargo.toml](Cargo.toml), et non celle de la release : voir « Hash stable »). L'icône, comme celle
+  du bundle macOS (`macos/BetterGameExperience.icns`), vient du logo `ressources/BetterGameExperience.png`
+  par `python3 updater/ressources/icones.py` ; les deux sont versionnées. La release compile
   l'installeur avec la chaîne MSVC, dont `rc.exe` compile les ressources, CRT liée statiquement
   ([.cargo/config.toml](.cargo/config.toml)) : `cargo +stable-x86_64-pc-windows-msvc build --release`,
   avec les Build Tools de Visual Studio. La chaîne GNU compile aussi l'installeur, sans ressources si
@@ -180,6 +182,9 @@ Différences avec Windows :
   sous Windows, puis lance le jeu avec `DYLD_INSERT_LIBRARIES` sur le chargeur, que les droits du jeu autorisent
   (`allow-dyld-environment-variables`), et `BGE_DYLIBS` sur le dossier des dylibs. Si les deux dylibs
   ne sont pas là (désinstallation), le jeu se lance tel quel.
+  Une ligne `maj_auto=off` dans `~/Library/Application Support/BetterGameExperience/rollover_proxy.cfg`
+  saute la mise à jour du lancement : les dylibs posées à la main (`macos_dylibs.sh`) sont gardées,
+  et toujours injectées.
 - **Steam configuré par le lanceur** : après l'installation, il écrit cette option pour Civilization VI
   (`apps > 289070 > LaunchOptions`) dans `userdata/*/config/localconfig.vdf` de chaque compte Steam
   du Mac, en gardant les options du joueur (le lanceur se place devant `%command%`) et en remplaçant

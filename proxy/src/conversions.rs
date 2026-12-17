@@ -18,10 +18,9 @@
 //! calcul d'origine : le test est refait à chaque appel.
 //!
 //! Correctif POL (`pol::actifs`) : il change le contenu d'une archive de synchro, il faut que
-//! chaque machine fasse de même. Sans réglage, comme les autres correctifs de bug. Non porté sous
-//! macOS : un humain sur Mac garde le calcul et ses réparations, comme avant (pas d'effet sur la
-//! partie, l'IA seule lit la liste). Pour la même raison, un détour non posé ne retire pas
-//! `ST_POL` : la machine garde le calcul d'origine et l'hôte répare comme avant.
+//! chaque machine fasse de même. Sans réglage, comme les autres correctifs de bug. Porté sous macOS
+//! (conversions_mac.rs). Un détour non posé ne retire pas `ST_POL` (pas d'effet sur la partie,
+//! l'IA seule lit la liste) : la machine garde le calcul d'origine et l'hôte répare comme avant.
 //!
 //! **Sites** (GameCore du 2026-11-02, même code et mêmes adresses en 1.0.12.58 ; 1.0.12.74 par
 //! `patch::MOVED`) :

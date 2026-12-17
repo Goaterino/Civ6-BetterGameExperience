@@ -120,6 +120,9 @@ unsafe extern "C" fn hook_nouvelle_partie() -> usize {
     super::messages_retenus::nouvelle_partie();
     reset();
     super::depart::reset();
+    super::improvements::reset();
+    super::rendements_empire::reset();
+    super::wmd::reset();
     let original: unsafe extern "C" fn() -> usize = std::mem::transmute(T_NOUVELLE_PARTIE.load(Ordering::Relaxed));
     original()
 }
