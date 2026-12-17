@@ -18,6 +18,9 @@
 //! | variant : longueur (`DeserializeDataVariant`) | lecture d'un variant | `0x100cdb228` | `0x100da1865` |
 //! | configuration : clés changées | lecture des clés de `NetGameConfig` | `0x1011f7708` | `0x101291ed3` |
 //!
+//! Une huitième lecture de compte (`0x100ce07f4` en arm64 : deux entiers, le second compte
+//! une suite de cartes nommées) n'est pas gardée, pas plus que sous Windows.
+//!
 //! `TypedVariantMap` et `TypedVariantVectorMap` se lisent par `TypedVariantKeyedContainer::Unserialize`
 //! (vtable + 0x1f0) : le format nommé, compte ou mot de drapeaux négatif puis compte. Les variants y
 //! ont leurs drapeaux en + 0xc et leur longueur en + 8, comme sous Windows.
@@ -460,6 +463,9 @@ mod tests {
         let page = ((((adrp >> 5) & 0x7_ffff) << 2 | (adrp >> 29) & 3) as usize) << 12;
         assert_eq!(((ARM.singleton.adresse + 0x10) & !0xfff) + page, ARM.configuration & !0xfff);
         assert_eq!(mot(t, ARM.singleton.adresse + 0x14), 0xf940_32a8, "ldr x8, [x21, #0x60]");
+        // Carte : marqueur de fin en + 0x30, première entrée en + 0x38 (`TypedVariantMap::Copy`).
+        assert_eq!(mot(t, 0x1_00cd_55f0), 0x9100_c29c, "add x28, x20, #0x30");
+        assert_eq!(mot(t, 0x1_00cd_55f4), 0xf940_1e96, "ldr x22, [x20, #0x38]");
         // Les champs des messages, lus par leur traitement.
         assert_eq!(mot(t, 0x1_011f_5d04), 0xb944_6008, "NetGameConfig : ldr w8, [x0, #0x460]");
         assert_eq!(mot(t, 0x1_011f_5d20), 0x9111_c261, "NetGameConfig : add x1, x19, #0x470");
@@ -488,6 +494,8 @@ mod tests {
         assert_eq!(octets(t, at, 3), [0x48, 0x83, 0x3d]);
         let d = i32::from_le_bytes(octets(t, at + 3, 4).try_into().unwrap());
         assert_eq!((at as i64 + 8 + d as i64) as usize, X86.configuration);
+        // Carte : marqueur de fin en + 0x30, première entrée en + 0x38 (`TypedVariantMap::Copy`).
+        assert_eq!(octets(t, 0x1_00d9_bd2f, 8), [0x49, 0x8d, 0x5e, 0x30, 0x4d, 0x8b, 0x6e, 0x38]);
         // Les champs des messages, lus par leur traitement.
         assert_eq!(octets(t, 0x1_0129_043c, 7), [0x83, 0xbf, 0x60, 0x04, 0, 0, 0], "NetGameConfig : cmp [rdi+0x460], 0");
         assert_eq!(octets(t, 0x1_0129_0461, 7), [0x48, 0x8d, 0xb3, 0x70, 0x04, 0, 0], "NetGameConfig : lea rsi, [rbx+0x470]");
