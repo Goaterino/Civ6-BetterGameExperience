@@ -51,6 +51,10 @@
 //!   "available" column of the deal screen, the luxuries a player holds but cannot trade (from
 //!   another deal, a city-state) follow the tradeable ones, greyed out, on both sides ; their
 //!   tooltip names the city-state, or the deal's partner and its turns left ;
+//! - `ui_delegations_equipe=on|off` (on) : ajoute `ui_delegations.lua` à DiplomacyActionView.lua,
+//!   après `ui_diplomatie.lua`. Une délégation envoyée par un coéquipier humain est acceptée sans
+//!   ouvrir l'écran du dirigeant : sa notification est activée comme par un clic, et la déclaration
+//!   qui en sort reçoit la réponse du bouton Accepter ;
 //! - `ui_rendements=on|off` (on, lu par `rendements_empire`) : ajoute `ui_rendements.lua` à
 //!   TopPanel.lua. Le bandeau redessine ses rendements après un gouverneur ou un personnage
 //!   illustre, dont `rendements_empire` refait les instantanés (empire_yields/README.md).
@@ -123,6 +127,7 @@ static LOGEMENT: AtomicBool = AtomicBool::new(true);
 static ESPIONS: AtomicBool = AtomicBool::new(true);
 static ACCORD_QUANTITES: AtomicBool = AtomicBool::new(true);
 static ACCORD_LUXES: AtomicBool = AtomicBool::new(true);
+static DELEGATIONS: AtomicBool = AtomicBool::new(true);
 /// Les calques sont définis dans le dernier CityBannerInstances.xml lu : le bloc Lua, qui s'en
 /// sert, n'est ajouté qu'à cette condition.
 static XML_PATCHED: AtomicBool = AtomicBool::new(false);
@@ -190,6 +195,10 @@ pub fn set_accord_luxes(on: bool) {
     ACCORD_LUXES.store(on, Ordering::Relaxed);
 }
 
+pub fn set_delegations_equipe(on: bool) {
+    DELEGATIONS.store(on, Ordering::Relaxed);
+}
+
 pub fn set_merveilles(on: bool) {
     MERVEILLES.store(on, Ordering::Relaxed);
 }
@@ -215,6 +224,7 @@ fn active() -> bool {
         || ESPIONS.load(Ordering::Relaxed)
         || ACCORD_QUANTITES.load(Ordering::Relaxed)
         || ACCORD_LUXES.load(Ordering::Relaxed)
+        || DELEGATIONS.load(Ordering::Relaxed)
         || crate::debordement::pose()
         || crate::rendements_empire::enabled()
         || crate::mods_ui::any()
@@ -510,6 +520,9 @@ pub fn patch_in_game(src: &[u8]) -> Result<Vec<u8>, String> {
 
 const DIPLOMATIE_BLOCK: &str = include_str!("ui_diplomatie.lua");
 const DIPLOMATIE_DONE: &str = "écran diplomatique refermé si son ouverture échoue";
+/// Bloc du réglage `ui_delegations_equipe` (DiplomacyActionView.lua, après `ui_diplomatie.lua`).
+const DELEGATIONS_BLOCK: &str = include_str!("ui_delegations.lua");
+const DELEGATIONS_DONE: &str = "délégations des coéquipiers humains acceptées";
 
 /// Interface masquée pour toujours après une erreur à l'ouverture de l'écran diplomatique (rapport
 /// BGE-DB5687). `ui_diplomatie.lua`, ajouté à la fin de DiplomacyActionView.lua, referme l'écran.
@@ -522,6 +535,21 @@ pub fn patch_diplomacy_action_view(src: &[u8]) -> Result<Vec<u8>, String> {
         return Err("déjà corrigé".into());
     }
     Ok(append_blocks(src, &[DIPLOMATIE_BLOCK]))
+}
+
+/// DiplomacyActionView.lua suivi de `ui_delegations.lua` (réglage `ui_delegations_equipe`) : la
+/// délégation d'un coéquipier humain est acceptée sans ouvrir l'écran du dirigeant. Le bloc active la
+/// notification de la demande, enveloppe `OnDiplomacyStatement` et répond par
+/// `DiplomacyManager.AddResponse`.
+pub fn patch_delegations(src: &[u8]) -> Result<Vec<u8>, String> {
+    let has = |pat: &str| src.windows(pat.len()).any(|w| w == pat.as_bytes());
+    if !has("\nfunction OnDiplomacyStatement(") {
+        return Err("function OnDiplomacyStatement( introuvable".into());
+    }
+    if has("Civ6RolloverProxy (src/ui_delegations.lua)") {
+        return Err("déjà ajouté".into());
+    }
+    Ok(append_blocks(src, &[DELEGATIONS_BLOCK]))
 }
 
 /// Table qui remplace `Teams` devant `#` : une équipe absente rend une liste vide au lieu de nil.
@@ -1378,6 +1406,18 @@ unsafe fn patch_ui(l: *mut c_void, chunk: &str, src: &[u8], what: &mut Vec<Strin
         if file == "ProductionPanel.lua" {
             return production_extras(l, fixed.as_deref().unwrap_or(src), what).or(fixed);
         }
+        if file == "DiplomacyActionView.lua" && DELEGATIONS.load(Ordering::Relaxed) {
+            return match patch_delegations(fixed.as_deref().unwrap_or(src)) {
+                Ok(text) => {
+                    what.push(DELEGATIONS_DONE.into());
+                    Some(text)
+                }
+                Err(e) => {
+                    log(&format!("ui : {chunk} : délégations des coéquipiers laissées telles quelles : {e}"));
+                    fixed
+                }
+            };
+        }
         if file == "CityPanel.lua" && crate::debordement::pose() && crate::debordement::publier(l) {
             what.push("production en réserve".into());
             return Some(append_blocks(fixed.as_deref().unwrap_or(src), &[DEBORDEMENT_BLOCK]));
@@ -1906,6 +1946,20 @@ mod tests {
         assert!(patch_diplomacy_action_view(&bytes).is_err(), "pas deux fois");
         assert!(!is_file(r"C:\x\DiplomacyActionView_Expansion2.lua", "DiplomacyActionView.lua"));
         assert!(!is_file(r"C:\x\diplomacyactionview_MPH.lua", "DiplomacyActionView.lua"));
+    }
+
+    #[test]
+    fn delegations_des_coequipiers_acceptees() {
+        let src = b"local ms_bIsViewInitialized = false;\r\nfunction OnDiplomacyStatement(fromPlayer, toPlayer, kVariants) end";
+        let out = patch_delegations(src).unwrap();
+        assert!(out.starts_with(src) && out.ends_with(DELEGATIONS_BLOCK.as_bytes()));
+        assert!(patch_delegations(&out).is_err(), "pas deux fois");
+        assert!(patch_delegations(b"function OnShow() end").is_err());
+        // Après le correctif de l'écran diplomatique, sur le vrai fichier : les deux blocs se suivent.
+        let Some(src) = read(format!(r"{GAME}\Base\Assets\UI\DiplomacyActionView.lua")) else { return };
+        let fixed = patch_diplomacy_action_view(&src).unwrap();
+        let both = patch_delegations(&fixed).unwrap();
+        assert!(both.starts_with(&fixed) && both.ends_with(DELEGATIONS_BLOCK.as_bytes()));
     }
 
     #[test]

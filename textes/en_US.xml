@@ -272,6 +272,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_ACCORD_LUXES_AIDE" Language="en_US">
 			<Text>In the deal screen, each player's available luxuries are followed by greyed-out icons for the luxuries that player holds but cannot trade: copies received from another deal, a city-state or another source. A column then shows every luxury its player has: you can see whether the other side already has the one you offer, and whether the copy you give is your last. Without this option, the game only lists what can be traded. Display only: no effect on other players.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_NOM" Language="en_US">
+			<Text>Accept teammates' delegations automatically</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_AIDE" Language="en_US">
+			<Text>A delegation that a human teammate sends you is accepted at once, as if you had accepted it yourself, without opening the leader screen. Delegations from AI players or other teams, and every other request, open the screen as before.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_QUARTIER_REDUCTION" Language="en_US">
 			<Text>District discount: -{1}% (you have fewer of this district than your average).</Text>
 		</Row>

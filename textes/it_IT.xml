@@ -272,6 +272,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_ACCORD_LUXES_AIDE" Language="it_IT">
 			<Text>Nella schermata degli accordi, dopo le risorse di lusso disponibili di ogni giocatore compaiono icone in grigio per quelle che il giocatore possiede ma non può scambiare: copie ricevute da un altro accordo, da una città-stato o da un'altra fonte. Una colonna mostra così tutte le risorse di lusso del suo giocatore: si vede se l'altra parte ha già quella che le offri e se la copia che cedi è l'ultima. Senza questa opzione, il gioco elenca solo ciò che si può scambiare. Solo visualizzazione: nessun effetto sugli altri giocatori.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_NOM" Language="it_IT">
+			<Text>Accetta automaticamente le delegazioni dei compagni</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_AIDE" Language="it_IT">
+			<Text>Una delegazione che ti invia un compagno umano viene accettata subito, come se l'avessi accettata tu, senza aprire la schermata del leader. Le delegazioni dell'IA o di altre squadre, e ogni altra richiesta, aprono la schermata come prima.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_QUARTIER_REDUCTION" Language="it_IT">
 			<Text>Sconto del distretto: -{1}% (hai meno distretti di questo tipo della tua media).</Text>
 		</Row>

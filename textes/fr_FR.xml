@@ -272,6 +272,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_ACCORD_LUXES_AIDE" Language="fr_FR">
 			<Text>Dans l'écran d'accord, les ressources de luxe disponibles de chaque joueur sont suivies d'icônes grisées pour celles que ce joueur possède sans pouvoir les échanger : exemplaires reçus d'un autre accord, d'une cité-état ou d'une autre source. Une colonne montre alors toutes les ressources de luxe de son joueur : on voit si l'autre a déjà celle qu'on lui propose, et si l'exemplaire qu'on donne est le dernier. Sans cette option, le jeu ne liste que ce qui peut être échangé. Affichage seulement : sans effet sur les autres joueurs.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_NOM" Language="fr_FR">
+			<Text>Accepter d'office les délégations des coéquipiers</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_AIDE" Language="fr_FR">
+			<Text>Une délégation qu'un coéquipier humain vous envoie est acceptée aussitôt, comme si vous l'aviez acceptée vous-même, sans ouvrir l'écran du dirigeant. Les délégations d'une IA ou d'une autre équipe, et toutes les autres demandes, ouvrent l'écran comme avant.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_QUARTIER_REDUCTION" Language="fr_FR">
 			<Text>Réduction de quartier : -{1} % (moins de quartiers de ce type que votre moyenne).</Text>
 		</Row>

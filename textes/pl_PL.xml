@@ -272,6 +272,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_ACCORD_LUXES_AIDE" Language="pl_PL">
 			<Text>Na ekranie umowy po dostępnych zasobach luksusowych każdego gracza pojawiają się wyszarzone ikony zasobów luksusowych, które gracz posiada, ale nie może ich wymienić: sztuk otrzymanych z innej umowy, od miasta-państwa lub z innego źródła. Kolumna pokazuje wtedy wszystkie zasoby luksusowe swojego gracza: widać, czy druga strona ma już ten, który oferujesz, i czy oddawana sztuka jest twoją ostatnią. Bez tej opcji gra pokazuje tylko to, co można wymienić. Tylko wyświetlanie: bez wpływu na innych graczy.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_NOM" Language="pl_PL">
+			<Text>Automatyczne przyjmowanie delegacji sojuszników z drużyny</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_AIDE" Language="pl_PL">
+			<Text>Delegacja, którą wysyła ci sojusznik z drużyny sterowany przez człowieka, jest od razu przyjmowana, tak jakbyś przyjął ją sam, bez otwierania ekranu przywódcy. Delegacje od SI lub innych drużyn oraz wszystkie inne prośby otwierają ekran jak dotąd.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_QUARTIER_REDUCTION" Language="pl_PL">
 			<Text>Zniżka dzielnicy: -{1}% (masz mniej dzielnic tego typu niż twoja średnia).</Text>
 		</Row>

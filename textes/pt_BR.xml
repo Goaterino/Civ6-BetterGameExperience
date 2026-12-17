@@ -272,6 +272,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_ACCORD_LUXES_AIDE" Language="pt_BR">
 			<Text>Na tela de acordo, depois dos recursos de luxo disponíveis de cada jogador aparecem ícones em cinza para os que esse jogador possui mas não pode negociar: cópias recebidas de outro acordo, de uma cidade-estado ou de outra fonte. Assim, uma coluna mostra todos os recursos de luxo do seu jogador: dá para ver se o outro lado já tem o que você oferece e se a cópia que você entrega é a última. Sem esta opção, o jogo só lista o que pode ser negociado. Apenas exibição: sem efeito sobre os outros jogadores.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_NOM" Language="pt_BR">
+			<Text>Aceitar automaticamente as delegações dos colegas de equipe</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_AIDE" Language="pt_BR">
+			<Text>Uma delegação que um colega de equipe humano envia a você é aceita na hora, como se você a tivesse aceitado, sem abrir a tela do líder. Delegações da IA ou de outras equipes, e qualquer outro pedido, abrem a tela como antes.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_QUARTIER_REDUCTION" Language="pt_BR">
 			<Text>Desconto de distrito: -{1}% (você tem menos distritos deste tipo que a sua média).</Text>
 		</Row>
