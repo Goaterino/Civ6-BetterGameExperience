@@ -92,9 +92,11 @@ emplacement fixe, il s'appelle `BetterGameExperience.exe`.
   shell (`steam://`). Un `curl.exe` ou un `tasklist` lancé en cachette est l'un des comportements
   que les antivirus prêtent aux logiciels malveillants.
 - **Ressources** ([build.rs](build.rs), [ressources/](ressources/)) : un manifeste (pas d'élévation
-  au lancement, `asInvoker` ; comctl32 v6 ; Windows 7 à 11 ; DPI du système) et les informations de
-  version (Propriétés > Détails : description, éditeur, version de l'installeur, celle de
-  [Cargo.toml](Cargo.toml), et non celle de la release : voir « Hash stable »). La release compile
+  au lancement, `asInvoker` ; comctl32 v6 ; Windows 7 à 11 ; DPI du système), l'icône et les
+  informations de version (Propriétés > Détails : description, éditeur, version de l'installeur, celle de
+  [Cargo.toml](Cargo.toml), et non celle de la release : voir « Hash stable »). L'icône, comme celle
+  du bundle macOS (`macos/BetterGameExperience.icns`), vient du logo `ressources/BetterGameExperience.png`
+  par `python3 updater/ressources/icones.py` ; les deux sont versionnées. La release compile
   l'installeur avec la chaîne MSVC, dont `rc.exe` compile les ressources, CRT liée statiquement
   ([.cargo/config.toml](.cargo/config.toml)) : `cargo +stable-x86_64-pc-windows-msvc build --release`,
   avec les Build Tools de Visual Studio. La chaîne GNU compile aussi l'installeur, sans ressources si

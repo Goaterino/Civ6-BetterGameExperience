@@ -9,6 +9,10 @@
 // 11, DPI du système.
 1 24 "BetterGameExperience.manifest"
 
+// Icône de l'exe (Explorateur, barre des tâches), générée depuis BetterGameExperience.png par
+// icones.py. Premier groupe d'icônes de l'exe : celui que Windows affiche.
+1 ICON "BetterGameExperience.ico"
+
 1 VERSIONINFO
 FILEVERSION VER_MAJOR, VER_MINOR, VER_PATCH, 0
 PRODUCTVERSION VER_MAJOR, VER_MINOR, VER_PATCH, 0
