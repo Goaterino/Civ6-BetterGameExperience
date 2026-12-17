@@ -547,7 +547,7 @@ extern "C" {
 }
 
 /// Pose `valeur` dans une case de vtable (des données : `__DATA_CONST` en arm64, `__DATA` en x86_64).
-unsafe fn poser_case(case: usize, valeur: usize) -> bool {
+pub(crate) unsafe fn poser_case(case: usize, valeur: usize) -> bool {
     const PROT_READ: c_int = 1;
     const PROT_WRITE: c_int = 2;
     const VM_PROT_COPY: c_int = 0x10;

@@ -85,6 +85,8 @@ mod bsm_texte;
 mod mph_texte;
 #[path = "macos_reload.rs"]
 mod reload;
+#[path = "macos_messages.rs"]
+mod messages;
 #[path = "macos_debit.rs"]
 mod debit;
 #[path = "macos_logos.rs"]
@@ -241,6 +243,9 @@ unsafe fn installer() {
     }
     if let Err(e) = absent::installer(mh, slide) {
         log(&format!("absent : {e}"));
+    }
+    if let Err(e) = messages::installer(mh, slide) {
+        log(&format!("messages : {e}"));
     }
     if let Err(e) = reload::installer(mh, slide) {
         log(&format!("reload : {e}"));
