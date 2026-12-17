@@ -89,7 +89,7 @@ Avec `macos_pol=off` dans `rollover_proxy.cfg` (à côté de `RolloverProxy.log`
 
 Correctifs POL portés (2026-12-09) : les 15 du proxy de GameCore, et les deux retouches de Better
 Spectator Mod (`Spectator.lua`, `Spectator_UI.lua`, macos_bsm.rs). Non portés, sans effet sur la
-simulation : les signaux d'équipe (`pings`, interface), le compteur des messages exécutés
+simulation : le compteur des messages exécutés
 (`executions`, cache de l'hôte au contrôle de synchro), la reliaison des paires relayées (`relink`,
 réseau à trois joueurs ou plus). `conversions` (ajouté sous Windows après le 2026-12-09) est porté
 depuis le 2026-12-17 (conversions_mac.rs), hors du compte des 15 : non posé, il ne coupe pas les
@@ -105,8 +105,9 @@ Reste à confirmer, avec deux Mac puis avec un PC de la même version : partie c
 provoquée (rechargement de tous, Mac client puis Mac hôte), un joueur qui part, le départ
 simultané à deux. Points les plus fragiles : la réécriture en ligne de la réception de
 `reload` (`0x100c11038`), l'écriture des vtables de messages (`__DATA_CONST` en arm64), et les
-détours Steam si le client Steam signait ses pointeurs (arm64e). Un hôte Mac recharge tout le
-monde sans le message de chat explicatif (`sync_notes` non porté).
+détours Steam si le client Steam signait ses pointeurs (arm64e). Depuis le 2026-12-17, un hôte Mac
+explique le rechargement dans le chat (`sync_notes`) : à vérifier avec une désynchro provoquée d'un
+client, la ligne `sync notes: installed` au journal et la note dans le chat.
 
 `maths_communes` (le PC calcule `exp`/`pow` sans FMA3) n'est plus un correctif POL : il s'applique
 dans toutes les parties. Le Mac calcule avec sa propre bibliothèque, comme dans le jeu d'origine,

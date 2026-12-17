@@ -218,10 +218,11 @@ GameCore, exe : l'exe du jeu).
 | `wmd` (frappe accélérée) | GC, exe | non | **porté le 2026-12-17** (wmd_mac.rs, posé depuis le proxy de GameCore, l'exe compris) | essai en partie ; disposition des membres d'une visualisation supposée celle de Windows |
 | `messages` (bornes du désérialiseur, gel du 2026-11-09) | exe | non | **porté le 2026-12-17** (macos_messages.rs) | essai en partie (`garde_messages=test`) |
 | `flush` (file entrante après un chargement) | exe | non | **porté le 2026-12-17** (macos_flush.rs) | essai en partie |
-| `relecture`, `relecture_sur_place`, `reparation_synchro` | GC, exe | non | absents | réparation de synchro : un client Mac répare comme le jeu d'origine |
-| `cache_synchro`, `resynchro_volume`, `sync_notes` | exe | non | absents (hôte seulement ; `Civ6Proxy_SyncNotes` rend `""`) | un hôte Mac fait comme le jeu d'origine |
-| `executions` (compteur pour `cache_synchro`) | GC | non | absent | suit `cache_synchro` |
-| `relink` (paires relayées par l'hôte) | exe | non | absent | réseau à trois joueurs ou plus |
+| `relecture`, `relecture_sur_place`, `reparation_synchro` | GC, exe | non | absents, **reste à porter** (`reparation_synchro` s'accrochera aux sites de macos_sync_notes.rs) | réparation de synchro : un client Mac répare comme le jeu d'origine |
+| `sync_notes` (notes de l'hôte au contrôle de synchro) | exe | non | **porté le 2026-12-17** (macos_sync_notes.rs ; texte commun sync_notes_texte.rs ; `Civ6Proxy_SyncNotes` les rend) | essai en partie ; `sync_notes=debug` journalise le volume (pas de `resynchro_volume`) |
+| `cache_synchro`, `resynchro_volume` | exe | non | absents, **reste à porter** (hôte seulement) | un hôte Mac fait comme le jeu d'origine |
+| `executions` (compteur pour `cache_synchro`) | GC | non | absent, **reste à porter** | suit `cache_synchro` |
+| `relink` (paires relayées par l'hôte) | exe | non | absent, **reste à porter** : ancres de l'exe à trouver dans les deux tranches d'abord, sinon « non portable, raison X » | réseau à trois joueurs ou plus |
 | pings à « 0 ms » (`resend_pings`) | exe | non | **porté le 2026-12-17** (macos_pings.rs) | essai en partie |
 | `pings` (signaux d'équipe) | Lua | non | **porté le 2026-12-17** (macos_signaux.rs ; texte commun proxy/src/pings_texte.rs) | sans mod de médias : glyphes de police et WAV du proxy joués par `NSSound` (`BGD_PingsSansMedias`), fond de la roue et ondes sans image ; fil du son à vérifier (`pings : son joué …`) |
 | `medias` (mod `BGEPings`) | — | non | absent | textures DDS et banque Wwise de Windows ; l'hôte n'ajoute pas le mod à une partie où joue un Mac |
