@@ -93,6 +93,11 @@ mod flush;
 mod carte;
 #[path = "macos_pings.rs"]
 mod pings;
+#[path = "macos_signaux.rs"]
+mod signaux;
+#[path = "../../proxy/src/pings_texte.rs"]
+#[allow(dead_code)]
+mod pings_texte;
 #[path = "macos_debit.rs"]
 mod debit;
 #[path = "macos_logos.rs"]

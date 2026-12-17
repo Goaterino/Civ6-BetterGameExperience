@@ -356,8 +356,12 @@ pub unsafe fn finir(l: *mut c_void, chunk: &str, nom: &str, src: &[u8], texte: O
             t = appliquer(fichier, patch(texte.unwrap_or(src)), quoi, &mut notes);
         }
     }
+    // Signaux d'équipe (POL actifs) à la place des reprises de mods, comme sous Windows.
+    if super::signaux::concerne(nom) && super::signaux::actifs() {
+        t = Some(super::signaux::lua(l, nom, t.as_deref().or(texte).unwrap_or(src)));
+        notes.push("signaux d’équipe (POL)".into());
     // Reprises de mods, étape 3 : nos blocs (drapeaux, notifications, bandeau, politiques…).
-    if let Some((m, quoi)) = super::mods::ajouter(l, chunk, t.as_deref().or(texte).unwrap_or(src), entree_bandeau) {
+    } else if let Some((m, quoi)) = super::mods::ajouter(l, chunk, t.as_deref().or(texte).unwrap_or(src), entree_bandeau) {
         notes.push(quoi);
         t = Some(m);
     }
@@ -374,6 +378,7 @@ pub fn xml(nom: &str, texte: &[u8]) -> Option<(Result<Vec<u8>, String>, &'static
         "worldtrackerresearch.xml" | "worldtrackercivic.xml" if active("ui_avancement", true) => {
             Some((ui_texte::patch_avancement_xml(texte), "ui"))
         }
+        "genvfx.xml" if super::signaux::actifs() => Some((super::pings_texte::xml(texte), "signaux sur la carte")),
         "citybannerinstances.xml" => {
             CALQUES.store(false, Ordering::Relaxed);
             if !active("ui_boutons", true) {

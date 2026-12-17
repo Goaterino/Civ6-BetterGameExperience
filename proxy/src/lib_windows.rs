@@ -34,6 +34,7 @@ mod noms;
 mod patch;
 mod pe;
 mod pings;
+mod pings_texte;
 mod pol;
 mod ports;
 mod production_calcul;
