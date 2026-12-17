@@ -93,6 +93,8 @@ mod tours;
 mod coalesce;
 #[path = "rendements_empire_mac.rs"]
 mod rendements_empire;
+#[path = "wmd_mac.rs"]
+mod wmd;
 #[path = "hachage_sites.rs"]
 mod hachage_sites;
 #[path = "avancement_mac.rs"]
@@ -312,6 +314,11 @@ unsafe fn poser_correctifs() {
         }
     } else if ui_rendements {
         log("rendements d'empire : passe non détournée, aucun détour");
+    }
+    // Affichage : visualisation d'une frappe WMD accélérée (wmd_accel), exe et GameCore.
+    match wmd::installer(base, &cfg) {
+        Ok(m) => log(&format!("wmd : {m}")),
+        Err(e) => log(&format!("wmd : {e}")),
     }
     // Lecture seule, pour l'interface (compteur d'avancement) : hors correctifs POL.
     match avancement::installer(base) {
