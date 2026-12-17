@@ -221,6 +221,8 @@ pub fn apply_elevated(action: &str, work: &Path, game: &Path) -> i32 {
 }
 
 fn apply(action: Action, game: &Path, work: &Path) -> Result<(), String> {
+    #[cfg(windows)]
+    wait_unlocked(game)?;
     match action {
         // Relue ici : en administrateur, on ne se fie pas à ce que le processus utilisateur a vérifié.
         // Chaque fichier est lu une fois, contrôlé, et ce sont ces octets qui sont écrits.
@@ -230,6 +232,32 @@ fn apply(action: Action, game: &Path, work: &Path) -> Result<(), String> {
         }
         Action::Uninstall => uninstall(game),
     }
+}
+
+/// Windows : attend, une minute au plus, qu'aucun proxy posé ne soit chargé par un jeu en cours. Le
+/// jeu équipé d'un proxy récent est vu avant (game.rs, `running`) ; ceci couvre un proxy d'avant la
+/// v0.17, sans mutex, par exemple pendant que le jeu se ferme après la notification de mise à jour.
+/// Appelé là où l'on a le droit d'écrire (au besoin, dans le processus administrateur) : un refus
+/// d'accès ne s'y confond pas avec un fichier chargé.
+#[cfg(windows)]
+fn wait_unlocked(game: &Path) -> Result<(), String> {
+    let paths: Vec<PathBuf> = TARGETS.iter().map(|t| t.path(game)).chain(old_files(game).map(|(dll, _)| dll)).collect();
+    for _ in 0..120 {
+        if !paths.iter().any(|p| locked(p)) {
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+    Err(crate::lang::t(tx::CLOSE_CIVILIZATION_VI_THEN_RUN_THE).into())
+}
+
+/// Vrai si `path` existe et ne peut pas s'ouvrir en écriture parce qu'un processus l'utilise
+/// (`ERROR_SHARING_VIOLATION`) : une DLL chargée, ou un fichier qu'un antivirus lit encore. Rien
+/// n'est écrit : l'ouverture ne tronque pas.
+#[cfg(windows)]
+fn locked(path: &Path) -> bool {
+    const ERROR_SHARING_VIOLATION: i32 = 32;
+    matches!(fs::OpenOptions::new().write(true).open(path), Err(e) if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION))
 }
 
 /// Le premier dossier de destination où l'on ne peut pas écrire, s'il y en a un (Windows, Linux).
@@ -358,6 +386,22 @@ fn remove_medias(game: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    /// Un exe en cours d'exécution (celui des tests) est vu comme chargé, un fichier ordinaire ou
+    /// absent ne l'est pas.
+    #[cfg(windows)]
+    #[test]
+    fn fichier_charge() {
+        assert!(super::locked(&std::env::current_exe().unwrap()));
+        let dir = std::env::temp_dir().join(format!("bge_verrou_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("libre.dll");
+        std::fs::write(&file, b"x").unwrap();
+        assert!(!super::locked(&file));
+        assert_eq!(std::fs::read(&file).unwrap(), b"x");
+        assert!(!super::locked(&dir.join("absent.dll")));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     use super::*;
 
     /// Faux jeu : les deux originaux d'aujourd'hui, et le contenu donné à chaque chemin.

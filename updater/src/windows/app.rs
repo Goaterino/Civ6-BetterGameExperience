@@ -50,7 +50,6 @@ fn interactive(game: Option<PathBuf>) -> i32 {
     // Dès l'ouverture, pas seulement après une installation : un joueur déjà à jour, qui ouvre un
     // installeur plus récent, met aussi à jour celui que la notification du jeu lance.
     copy_self();
-    remove_old_installers();
     match menu(game) {
         Ok(()) => 0,
         Err(e) => failed(&e),
@@ -260,52 +259,6 @@ fn copy_self() {
     let _ = std::fs::copy(&me, &stable);
 }
 
-/// Version de la release qui a produit cet installeur (`BGD_RELEASE`, posé par le workflow de
-/// release). Aucune pour une compilation locale.
-const RELEASE: Option<&str> = match option_env!("BGD_RELEASE") {
-    Some(v) if !v.is_empty() => Some(v),
-    _ => None,
-};
-
-/// Retire, dans le dossier de l'installeur lancé (d'habitude celui des téléchargements), les
-/// installeurs téléchargés avant lui : `BetterGameExperience.exe` et `BetterGameDLLs.exe` (avant les
-/// noms versionnés), et les `BetterGameExperience_V<version>.exe` de même version ou plus anciens.
-/// Jamais la copie à l'emplacement fixe, que l'option de lancement Steam d'un joueur peut désigner.
-fn remove_old_installers() {
-    let Some(mine) = RELEASE else { return };
-    let Ok(me) = std::env::current_exe().and_then(std::fs::canonicalize) else { return };
-    let Some(dir) = me.parent() else { return };
-    if release::data_dir().and_then(|d| std::fs::canonicalize(d).ok()).as_deref() == Some(dir) {
-        return;
-    }
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let old = path.file_name().and_then(|n| n.to_str()).is_some_and(|n| is_old_installer(n, mine));
-        if old && path.is_file() && std::fs::canonicalize(&path).ok().as_deref() != Some(me.as_path()) {
-            let _ = std::fs::remove_file(&path);
-        }
-    }
-}
-
-/// Vrai si `name` est un installeur antérieur à la version `mine`. Le navigateur ajoute « (1) » à un
-/// fichier téléchargé deux fois.
-fn is_old_installer(name: &str, mine: &str) -> bool {
-    let name = name.to_ascii_lowercase();
-    let Some(stem) = name.strip_suffix(".exe") else { return false };
-    let stem = match stem.rsplit_once(" (") {
-        Some((base, n)) if n.strip_suffix(')').is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) => base,
-        _ => stem,
-    };
-    if stem == "bettergameexperience" || stem == "bettergamedlls" {
-        return true;
-    }
-    match stem.strip_prefix("bettergameexperience_v") {
-        Some(v) => v == mine || release::is_newer(mine, v),
-        None => false,
-    }
-}
-
 /// Fin d'installation : dit que tout est en place, et, après une mise à jour lancée depuis le jeu,
 /// propose de le relancer.
 fn installed(version: &str, relaunch: bool) {
@@ -394,24 +347,4 @@ fn update(exe: &Path) -> Result<(), String> {
     })?;
     release::remember_installed(Some(&m.version));
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::is_old_installer;
-
-    #[test]
-    fn anciens_installeurs() {
-        assert!(is_old_installer("BetterGameExperience.exe", "0.6.0"));
-        assert!(is_old_installer("BetterGameExperience (2).exe", "0.6.0"));
-        assert!(is_old_installer("BetterGameDLLs.exe", "0.6.0"));
-        assert!(is_old_installer("BetterGameExperience_V0.5.1.exe", "0.6.0"));
-        assert!(is_old_installer("BetterGameExperience_V0.6.0-rc.1.exe", "0.6.0"));
-        assert!(is_old_installer("BetterGameExperience_V0.6.0 (1).exe", "0.6.0"));
-        assert!(!is_old_installer("BetterGameExperience_V0.6.1.exe", "0.6.0"));
-        assert!(!is_old_installer("BetterGameExperience_V0.7.0-rc.1.exe", "0.6.0"));
-        assert!(!is_old_installer("BetterGameExperience_Vtruc.exe", "0.6.0"));
-        assert!(!is_old_installer("BetterGameExperience.zip", "0.6.0"));
-        assert!(!is_old_installer("CivilizationVI.exe", "0.6.0"));
-    }
 }

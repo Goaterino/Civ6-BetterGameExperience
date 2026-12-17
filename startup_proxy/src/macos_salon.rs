@@ -144,7 +144,8 @@ pub(crate) unsafe extern "C-unwind" fn journal(l: *mut c_void) -> c_int {
     0
 }
 
-const NATIVES_SALON: [(LuaCFn, &str); 7] = [
+const NATIVES_SALON: [(LuaCFn, &str); 8] = [
+    (super::remap::mac_oublier, "Civ6Proxy_RemapOublier\0"),
     (mac_version, "Civ6Proxy_MacVersion\0"),
     (jeton, "Civ6Proxy_Jeton\0"),
     (journal, "Civ6Proxy_Journal\0"),
@@ -153,7 +154,7 @@ const NATIVES_SALON: [(LuaCFn, &str); 7] = [
     (super::pol::niveau_departs, "Civ6Proxy_MacNiveauDeparts\0"),
     (version_installee, "Civ6Proxy_VersionInstallee\0"),
 ];
-const NATIVES_PARTIE: [(LuaCFn, &str); 12] = [
+const NATIVES_PARTIE: [(LuaCFn, &str); 14] = [
     (journal, "Civ6Proxy_Journal\0"),
     (pol_actifs, "Civ6Proxy_MacPolActifs\0"),
     (super::pol::departs_actifs, "Civ6Proxy_MacDepartsActifs\0"),
@@ -166,6 +167,8 @@ const NATIVES_PARTIE: [(LuaCFn, &str); 12] = [
     super::reload::NATIVES_PARTIE[3],
     super::reload::NATIVES_PARTIE[4],
     super::reload::NATIVES_PARTIE[5],
+    super::messages::NATIVES_PARTIE[0],
+    super::messages::NATIVES_PARTIE[1],
 ];
 
 const CALE_SALON: &str = r#"
@@ -208,7 +211,7 @@ pub unsafe fn partie_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
         log("partie : natives non posées, pas de relais du verdict");
         return src.to_vec();
     }
-    avec_cale(src, patch_in_game_lua(src), &format!("{CALE_PARTIE}{}{}{}", super::pol::CALE_DEPARTS, super::absent::CALE_PARTIE, super::reload::CALE_PARTIE))
+    avec_cale(src, patch_in_game_lua(src), &format!("{CALE_PARTIE}{}{}{}{}", super::pol::CALE_DEPARTS, super::absent::CALE_PARTIE, super::reload::CALE_PARTIE, super::messages::CALE_PARTIE))
 }
 
 #[cfg(test)]
@@ -266,9 +269,9 @@ mod tests {
         // appeler (`ReloadAllState` après `ReloadAllReady`). La machine s'annonce `-macos-partiel`
         // tant que `reload_all` et `rejoin` manquent.
         let sans = [
-            "Civ6Proxy_MediasPings", "Civ6Proxy_GardeMessages", "Civ6Proxy_RelayedPairs", "Civ6Proxy_RelinkStart",
-            "Civ6Proxy_RelinkState", "Civ6Proxy_RelayForgetPair", "Civ6Proxy_RelinkDropTest", "Civ6Proxy_ExeInconnu", "Civ6Proxy_RemapOublier",
-            "Civ6Proxy_DoubleLoadRefused", "Civ6Proxy_GardeWipes", "Civ6Proxy_LaunchGuarded",
+            "Civ6Proxy_MediasPings", "Civ6Proxy_RelayedPairs", "Civ6Proxy_RelinkStart",
+            "Civ6Proxy_RelinkState", "Civ6Proxy_RelayForgetPair", "Civ6Proxy_RelinkDropTest", "Civ6Proxy_ExeInconnu",
+            "Civ6Proxy_DoubleLoadRefused", "Civ6Proxy_LaunchGuarded",
             "Civ6Proxy_ResyncVolume",
             // Coupure des correctifs POL quand un joueur sans BGE rejoint (coupure_pol.rs) : l'hôte lance
             // ce rechargement de tout le monde depuis un contrôle de fin de tour que note `sync_notes`,
@@ -280,7 +283,8 @@ mod tests {
                 let nom: String = bloc[i..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
                 let par_cale = nom == "Civ6Proxy_Version" || nom == "Civ6Proxy_PolActifs" || super::super::absent::CALE_PARTIE.contains(&format!("{nom} = function"))
                     || super::super::pol::CALE_DEPARTS.contains(&format!("{nom} = function"))
-                    || super::super::reload::CALE_PARTIE.contains(&format!("{nom} = function"));
+                    || super::super::reload::CALE_PARTIE.contains(&format!("{nom} = function"))
+                    || super::super::messages::CALE_PARTIE.contains(&format!("{nom} = function"));
                 assert!(posees.contains(&nom.as_str()) || par_cale || sans.contains(&nom.as_str()), "{nom} attendue mais ni posée ni rendue");
             }
         }

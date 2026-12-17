@@ -17,6 +17,11 @@ pub const GAMECORE_PROXY: &str = "BGD_GameCore_XP2.dll";
 /// Proxy de démarrage, `Base\Binaries\Win64Steam`.
 pub const DEMARRAGE: &str = "winmm.dll";
 
+/// Mutex nommé que le proxy de démarrage crée dans l'exe du jeu, et qu'il garde jusqu'à sa fermeture :
+/// l'installeur sait ainsi que le jeu tourne avec BetterGameExperience, sans parcourir la liste des
+/// processus. Sans le préfixe `Local\` (session de l'utilisateur), que chacun ajoute.
+pub const MUTEX_JEU: &str = "BetterGameExperience.Jeu";
+
 /// Jusqu'à la v0.3.0 : chaque proxy prenait le nom de l'original, renommé `<nom>_orig.dll`.
 /// L'installeur remet ces originaux en place.
 pub const ANCIENS: [(&str, &str); 2] = [("DLC/Expansion2/Binaries/Win64", GAMECORE), ("Base/Binaries/Win64Steam", "DatabaseDLL_FinalRelease.dll")];
