@@ -95,6 +95,10 @@ mod carte;
 mod pings;
 #[path = "macos_signaux.rs"]
 mod signaux;
+#[path = "macos_remap.rs"]
+mod remap;
+#[path = "remap_texte.rs"]
+mod remap_texte;
 #[path = "../../proxy/src/pings_texte.rs"]
 #[allow(dead_code)]
 mod pings_texte;
@@ -266,6 +270,9 @@ unsafe fn installer() {
     }
     if let Err(e) = pings::installer(mh, slide) {
         log(&format!("pings: {e}"));
+    }
+    if let Err(e) = remap::installer(mh, slide) {
+        log(&format!("remap : {e}"));
     }
     if let Err(e) = reload::installer(mh, slide) {
         log(&format!("reload : {e}"));

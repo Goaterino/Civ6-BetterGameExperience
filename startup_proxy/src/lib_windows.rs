@@ -43,6 +43,7 @@ mod rejoin;
 mod flush;
 mod sync_notes;
 mod remap;
+mod remap_texte;
 mod reload_all;
 mod resynchro_volume;
 mod motifs;

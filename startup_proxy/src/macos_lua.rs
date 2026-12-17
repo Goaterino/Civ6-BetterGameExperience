@@ -90,6 +90,7 @@ unsafe extern "C" fn loadbuffer(l: *mut c_void, buff: *const c_char, size: usize
         )),
         super::rapport::SCRIPT => Some((super::rapport::menu_lua(l, source), "rapport : bouton « Signaler un bug » du menu Échap ajouté")),
         super::rapport::SCRIPT_MENU => Some((super::rapport::menu_principal(l, source), "menu principal : version de BGE ajoutée")),
+        super::remap::SCRIPT => super::remap::lua(l, source).map(|t| (t, "remap : host's own load before the clients' (Multiplayer Helper)")),
         super::mph::SCRIPT => match super::mph::lua(l, source) {
             Some(Ok(t)) => Some((t, super::mph::QUOI)),
             Some(Err(e)) => {

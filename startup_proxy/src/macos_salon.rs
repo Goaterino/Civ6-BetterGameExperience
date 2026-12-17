@@ -144,7 +144,8 @@ pub(crate) unsafe extern "C-unwind" fn journal(l: *mut c_void) -> c_int {
     0
 }
 
-const NATIVES_SALON: [(LuaCFn, &str); 7] = [
+const NATIVES_SALON: [(LuaCFn, &str); 8] = [
+    (super::remap::mac_oublier, "Civ6Proxy_RemapOublier\0"),
     (mac_version, "Civ6Proxy_MacVersion\0"),
     (jeton, "Civ6Proxy_Jeton\0"),
     (journal, "Civ6Proxy_Journal\0"),
@@ -269,7 +270,7 @@ mod tests {
         // tant que `reload_all` et `rejoin` manquent.
         let sans = [
             "Civ6Proxy_MediasPings", "Civ6Proxy_RelayedPairs", "Civ6Proxy_RelinkStart",
-            "Civ6Proxy_RelinkState", "Civ6Proxy_RelayForgetPair", "Civ6Proxy_RelinkDropTest", "Civ6Proxy_ExeInconnu", "Civ6Proxy_RemapOublier",
+            "Civ6Proxy_RelinkState", "Civ6Proxy_RelayForgetPair", "Civ6Proxy_RelinkDropTest", "Civ6Proxy_ExeInconnu",
             "Civ6Proxy_DoubleLoadRefused", "Civ6Proxy_LaunchGuarded",
             "Civ6Proxy_ResyncVolume",
         ];
