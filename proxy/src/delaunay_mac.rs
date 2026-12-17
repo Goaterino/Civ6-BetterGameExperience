@@ -99,8 +99,10 @@ pub fn mode_du_reglage(cfg: &str) -> Mode {
 }
 
 extern "C" {
-    fn calloc(n: usize, taille: usize) -> *mut u8;
-    fn free(p: *mut u8);
+    #[link_name = "calloc"]
+    fn c_calloc(n: usize, taille: usize) -> *mut std::ffi::c_void;
+    #[link_name = "free"]
+    fn c_free(p: *mut std::ffi::c_void);
 }
 
 unsafe fn rd<T: Copy>(addr: usize) -> T {
@@ -194,19 +196,19 @@ unsafe extern "C" fn hook_calloc(taille: usize, unite: usize, moitie: usize) -> 
     let octets = taille as u64 * unite as u64;
     let mut m = MATRICE.with(|c| c.get());
     if m.prise || octets > MAX_OCTETS || moitie == 0 {
-        return calloc(taille, unite);
+        return c_calloc(taille, unite) as *mut u8;
     }
     let besoin = (octets as usize).div_ceil(4).max(1);
     if besoin > m.cases {
         if !m.p.is_null() {
-            free(m.p as *mut u8);
+            c_free(m.p as *mut std::ffi::c_void);
         }
-        let p = calloc(besoin, 4) as *mut u32;
+        let p = c_calloc(besoin, 4) as *mut u32;
         if p.is_null() {
             m.p = std::ptr::null_mut();
             m.cases = 0;
             MATRICE.with(|c| c.set(m));
-            return calloc(taille, unite);
+            return c_calloc(taille, unite) as *mut u8;
         }
         m.p = p;
         m.cases = besoin;
@@ -225,7 +227,7 @@ unsafe extern "C" fn hook_calloc(taille: usize, unite: usize, moitie: usize) -> 
 unsafe extern "C" fn hook_free(p: *mut u8) {
     let mut m = MATRICE.with(|c| c.get());
     if !m.prise || p != m.p as *mut u8 {
-        return free(p);
+        return c_free(p as *mut std::ffi::c_void);
     }
     if effacer(&m, aretes(m.moitie), mode() == Mode::Verifier) {
         ECARTS.fetch_add(1, Ordering::Relaxed);
