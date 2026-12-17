@@ -185,11 +185,17 @@ Passe faite sur Civ6 Aspyr 1.4.6 (build 376653.178), binaires fournis dans
 `Civ6_mac_1.4.6_binaires.zip` (mêmes empreintes que le jeu installé ; GameCore identique à
 `binaires/GameCore_XP2.dll`).
 
-**Adresses existantes revérifiées.** Les 172 empreintes `Fonction { adresse, taille, empreinte }` des
-modules macOS (proxy de GameCore et chargeur) correspondent toutes aux tranches arm64 et x86_64 du
-zip, et chaque module a ses relevés dans les deux tranches. Les signatures du chargeur
-(`luaL_loadbuffer`, `load_file`, `parse`, `lua_pushlstring`) sont uniques dans les deux tranches
-de `Civ6_Exe_Child`. Les mentions « porté (arm64) » et « x86_64 : signatures à relever » de l'étape
+**Adresses existantes revérifiées.** Les tests macOS qui lisent le jeu installé (`sites_du_jeu`,
+`fonction(s)_du_jeu_*`, `octets_du_jeu`…) ont été lancés sous Linux contre les binaires universels
+du zip, posés dans un faux `HOME` à l'emplacement attendu (copie des crates où `mod macos` est aussi
+compilé pour les tests, symboles propres à macOS remplacés par des bouchons). Ils passent tous :
+84 dans le proxy de GameCore et 70 dans le chargeur. Une empreinte faussée à dessein les fait
+échouer : ils lisent bien les binaires. Restent hors de ce banc les tests qui exécutent du code
+(`trampoline_x86_execute`, `simulation`, `plantage_journalise`…), sans adresse du jeu. En plus,
+les 172 empreintes `Fonction { adresse, taille, empreinte }` et les tables d'octets ont été relues
+avec `outils/gcore.py`. Les signatures du chargeur (`luaL_loadbuffer`, `load_file`, `parse`,
+`lua_pushlstring`) sont uniques dans les deux tranches de `Civ6_Exe_Child` ; la fin de
+`lua_pushlstring` (17 occurrences) n'est lue qu'à `+0x1fe` de la fonction, la première. Les mentions « porté (arm64) » et « x86_64 : signatures à relever » de l'étape
 3 et de l'étape 4 ci-dessus datent d'avant ces relevés : tout est porté dans les deux
 architectures.
 
@@ -210,8 +216,8 @@ GameCore, exe : l'exe du jeu).
 | `coalesce` (instantanés de l'interface regroupés) | GC | non | absent | à porter |
 | `carte` (`ui_carte_entiere`) | exe | non | absent | à porter, signature dans l'exe |
 | `wmd` (frappe accélérée) | exe | non | absent | à porter, signature dans l'exe |
-| `messages` (bornes du désérialiseur, gel du 2026-11-09) | exe | non | absent | à évaluer : même désérialiseur dans l'exe macOS ? |
-| `flush` (file entrante après un chargement) | exe | non | absent | à évaluer, comme `messages` |
+| `messages` (bornes du désérialiseur, gel du 2026-11-09) | exe | non | absent | **à porter en premier** : `Data_Variant.cpp` et `TypedVariantMap` sont dans les deux tranches de l'exe (arm64 `0x10197cb39`, x86_64 `0x101b2a714`), même désérialiseur, donc même gel probable |
+| `flush` (file entrante après un chargement) | exe | non | absent | à porter ensuite : protège toute machine qui reçoit des messages |
 | `relecture`, `relecture_sur_place`, `reparation_synchro` | GC, exe | non | absents | réparation de synchro : un client Mac répare comme le jeu d'origine |
 | `cache_synchro`, `resynchro_volume`, `sync_notes` | exe | non | absents (hôte seulement ; `Civ6Proxy_SyncNotes` rend `""`) | un hôte Mac fait comme le jeu d'origine |
 | `executions` (compteur pour `cache_synchro`) | GC | non | absent | suit `cache_synchro` |
