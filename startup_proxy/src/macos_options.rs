@@ -110,7 +110,7 @@ pub(crate) fn lire() -> Result<String, String> {
     }
 }
 
-fn ecrire(texte: &str) -> Result<(), String> {
+pub(crate) fn ecrire(texte: &str) -> Result<(), String> {
     let path = chemin_reglages().ok_or("dossier de BetterGameExperience introuvable")?;
     if let Some(d) = path.parent() {
         let _ = std::fs::create_dir_all(d);

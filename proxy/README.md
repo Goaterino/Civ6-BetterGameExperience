@@ -944,8 +944,10 @@ l'IA la lit (`Homeland.cpp`, unités religieuses).
   l'IA garde le calcul.
 - **Gain attendu.** Presque plus de réparation de cette archive et un journal de réparation qui ne
   sature plus. En temps de calcul, négligeable (estimé à moins d'1 ms par joueur et par tour).
-- **Correctif POL, sans réglage.** Non porté sous macOS (sans effet sur la partie : un humain sur
-  Mac garde le calcul et ses réparations). Un détour non posé ne retire pas `ST_POL`.
+- **Correctif POL, sans réglage.** Porté sous macOS ([conversions_mac](src/conversions_mac.rs),
+  arm64 `0xaa4160` et x86_64 `0xaa9b80`, « joueur humain » `0x9bed74` / `0x9b5e40`). Un détour non
+  posé ne retire pas `ST_POL`, sur aucun des deux systèmes : la machine garde le calcul et l'hôte
+  répare comme avant.
 - **Tests.** `cargo test` (signatures dans les GameCore .58 et .74 de `binaires_jeu`),
   `check_hooks.py` sur les trois GameCore ; pas encore essayé en partie.
 
