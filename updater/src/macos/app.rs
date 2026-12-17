@@ -505,9 +505,10 @@ fn launch(command: &[String]) -> i32 {
         );
     }
     // L'attente garde le jeu « en cours » pour Steam.
-    let mut game = Command::new(&command[0]);
+    let exe = bundle_executable(Path::new(&command[0]));
+    let mut game = Command::new(&exe);
     game.args(&command[1..]);
-    inject(&mut game, Path::new(&command[0]));
+    inject(&mut game, &exe);
     match game.status() {
         Ok(status) => status.code().unwrap_or(0),
         Err(_) => 1,
@@ -515,6 +516,9 @@ fn launch(command: &[String]) -> i32 {
 }
 
 fn update(exe: &Path) -> Result<(), String> {
+    if auto_update_off(release::data_dir().as_deref()) {
+        return Ok(());
+    }
     let game = game::from_command(exe)
         .or_else(game::find)
         .ok_or_else(|| t(tx::CIVILIZATION_VI_NOT_FOUND).to_string())?;
@@ -532,6 +536,43 @@ fn update(exe: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Ligne `maj_auto=off` dans `rollover_proxy.cfg` (dossier de BetterGameExperience) : au lancement
+/// par Steam, les dylibs posées sont gardées telles quelles, sans mise à jour ni réparation. Pour
+/// jouer avec des dylibs construites à la main (`macos_dylibs.sh`), que la mise à jour remplaçait
+/// par celles de la release. Le proxy ignore cette clé.
+fn auto_update_off(data: Option<&Path>) -> bool {
+    let Some(cfg) = data.and_then(|d| std::fs::read_to_string(d.join("rollover_proxy.cfg")).ok()) else { return false };
+    cfg.lines().any(|l| {
+        let l = l.trim();
+        l.split_once('=').is_some_and(|(k, v)| k.trim() == "maj_auto" && v.trim().eq_ignore_ascii_case("off"))
+    })
+}
+
+/// L'exécutable à lancer pour `%command%`. Steam y met le bundle du jeu (`…/Civ6.app`, l'exécutable
+/// déclaré pour macOS), qu'il ouvre lui-même quand rien n'est devant `%command%` : un dossier, qu'on
+/// ne peut pas exécuter. On lance alors son `CFBundleExecutable` (`Contents/MacOS/Civ6_Exe`, le
+/// lanceur d'Aspyr). Un exécutable est rendu tel quel.
+fn bundle_executable(path: &Path) -> PathBuf {
+    if !path.is_dir() {
+        return path.to_path_buf();
+    }
+    let contents = path.join("Contents");
+    let plist = std::fs::read_to_string(contents.join("Info.plist")).unwrap_or_default();
+    let name = plist_string(&plist, "CFBundleExecutable")
+        .or_else(|| path.file_stem().map(|s| s.to_string_lossy().into_owned()))
+        .unwrap_or_default();
+    contents.join("MacOS").join(name)
+}
+
+/// La chaîne de la clé `key` d'un Info.plist en XML (celui de Civ6.app l'est).
+fn plist_string(plist: &str, key: &str) -> Option<String> {
+    let after = &plist[plist.find(&format!("<key>{key}</key>"))?..];
+    let start = after.find("<string>")? + "<string>".len();
+    let len = after[start..].find("</string>")?;
+    let value = after[start..start + len].trim();
+    (!value.is_empty() && !value.contains('/')).then(|| value.to_string())
+}
+
 /// Injecte le chargeur dans le jeu par `DYLD_INSERT_LIBRARIES`, que ses droits autorisent
 /// (`allow-dyld-environment-variables`), si nos deux dylibs sont posées. `BGE_DYLIBS` dit au chargeur
 /// où trouver le proxy de GameCore. Sans elles (désinstallation, pose échouée), le jeu se lance tel
@@ -542,9 +583,13 @@ fn inject(command: &mut Command, exe: &Path) {
     let ours = install::status(&root, None).iter().all(|(_, s)| matches!(s, State::Installed | State::UpToDate));
     let Some(loader) = install::target_path(&root, noms::MAC_CHARGEUR).filter(|_| ours) else { return };
     let mut libraries = loader.into_os_string();
-    if let Some(other) = std::env::var_os("DYLD_INSERT_LIBRARIES").filter(|v| !v.is_empty()) {
-        libraries.push(":");
-        libraries.push(other);
+    // Steam passe ses bibliothèques (overlay) dans `STEAM_DYLD_INSERT_LIBRARIES`, que macOS ne retire
+    // pas, et les remet dans `DYLD_INSERT_LIBRARIES` quand il lance le jeu lui-même : on fait de même.
+    for name in ["DYLD_INSERT_LIBRARIES", "STEAM_DYLD_INSERT_LIBRARIES"] {
+        if let Some(other) = std::env::var_os(name).filter(|v| !v.is_empty()) {
+            libraries.push(":");
+            libraries.push(other);
+        }
     }
     command.env("DYLD_INSERT_LIBRARIES", libraries);
     command.env("BGE_DYLIBS", root.join(noms::MAC_DOSSIER_DYLIBS));
@@ -556,6 +601,21 @@ mod tests_mac {
 
     fn env(command: &Command, name: &str) -> Option<String> {
         command.get_envs().find(|(k, _)| *k == name).and_then(|(_, v)| v).map(|v| v.to_string_lossy().into_owned())
+    }
+
+    #[test]
+    fn mise_a_jour_coupee() {
+        let dir = std::env::temp_dir().join(format!("bge_maj_auto_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(!auto_update_off(None));
+        assert!(!auto_update_off(Some(&dir)), "sans fichier");
+        std::fs::write(dir.join("rollover_proxy.cfg"), "diag_settle=on\n").unwrap();
+        assert!(!auto_update_off(Some(&dir)), "sans la clé");
+        std::fs::write(dir.join("rollover_proxy.cfg"), "diag_settle=on\r\n maj_auto = OFF \r\n").unwrap();
+        assert!(auto_update_off(Some(&dir)));
+        std::fs::write(dir.join("rollover_proxy.cfg"), "maj_auto=on\n").unwrap();
+        assert!(!auto_update_off(Some(&dir)));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Le chargeur n'est injecté que si nos deux dylibs sont posées (seul test à définir
@@ -587,6 +647,31 @@ mod tests_mac {
 
         std::env::remove_var("BGE_DATA_DIR");
         std::fs::remove_dir_all(&data).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod tests_bundle {
+    use super::*;
+
+    /// Steam met le bundle `Civ6.app` à la place de `%command%` : on lance son exécutable.
+    #[test]
+    fn bundle_du_jeu() {
+        let d = std::env::temp_dir().join(format!("bgd_bundle_{}", std::process::id()));
+        let app = d.join("Civ6.app");
+        std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+        std::fs::write(app.join("Contents/Info.plist"), "<plist><dict>\n\t<key>CFBundleExecutable</key>\n\t<string>Civ6_Exe</string>\n</dict></plist>").unwrap();
+        assert_eq!(bundle_executable(&app), app.join("Contents/MacOS/Civ6_Exe"));
+        let exe = app.join("Contents/MacOS/Civ6_Exe");
+        assert_eq!(bundle_executable(&exe), exe, "un exécutable reste tel quel");
+        std::fs::write(app.join("Contents/Info.plist"), "").unwrap();
+        assert_eq!(bundle_executable(&app), app.join("Contents/MacOS/Civ6"), "sans Info.plist : le nom du bundle");
+        std::fs::remove_dir_all(&d).unwrap();
+        let vrai = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
+            .join("Library/Application Support/Steam/steamapps/common/Sid Meier's Civilization VI/Civ6.app");
+        if vrai.is_dir() {
+            assert!(bundle_executable(&vrai).is_file(), "le vrai jeu");
+        }
     }
 }
 

@@ -8,6 +8,8 @@
 	<string>BetterGameExperience</string>
 	<key>CFBundleExecutable</key>
 	<string>BetterGameExperience</string>
+	<key>CFBundleIconFile</key>
+	<string>BetterGameExperience</string>
 	<key>CFBundleIdentifier</key>
 	<string>io.github.goaterino.bettergameexperience</string>
 	<key>CFBundleInfoDictionaryVersion</key>

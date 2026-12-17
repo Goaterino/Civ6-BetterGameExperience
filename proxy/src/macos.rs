@@ -75,6 +75,30 @@ mod progression_unites;
 mod progression_unites_regle;
 #[path = "partie_chargee_mac.rs"]
 mod partie_chargee;
+#[path = "conversions_mac.rs"]
+mod conversions;
+#[path = "diag_settle_mac.rs"]
+mod diag_settle;
+#[path = "hachage_mac.rs"]
+mod hachage;
+#[path = "improvements_mac.rs"]
+mod improvements;
+#[path = "rendements_mac.rs"]
+mod rendements;
+#[path = "delaunay_mac.rs"]
+mod delaunay;
+#[path = "tours_mac.rs"]
+mod tours;
+#[path = "coalesce_mac.rs"]
+mod coalesce;
+#[path = "rendements_empire_mac.rs"]
+mod rendements_empire;
+#[path = "wmd_mac.rs"]
+mod wmd;
+#[path = "hachage_sites.rs"]
+mod hachage_sites;
+#[path = "avancement_mac.rs"]
+mod avancement;
 #[path = "spectateurs_calcul.rs"]
 mod spectateurs_calcul;
 // Correctifs à bit (version.rs) : `poser_essais`.
@@ -251,6 +275,79 @@ unsafe fn poser_correctifs() {
         STATUS.fetch_or(ST_POL, Ordering::Relaxed);
     }
     poser_essais(base);
+    // Correctif POL hors du compte de ST_POL, comme sous Windows (conversions.rs) : non posé, la
+    // machine garde le calcul d'origine et l'hôte répare comme avant.
+    match conversions::installer(base) {
+        Ok(m) => log(&format!("conversions : {m}")),
+        Err(e) => log(&format!("conversions : {e}")),
+    }
+    let cfg = journal::data_dir().and_then(|d| std::fs::read_to_string(d.join("rollover_proxy.cfg")).ok()).unwrap_or_default();
+    // Propre au Mac, hors correctifs POL : posé sauf `hachage_pc=off`.
+    if hachage::demande(&cfg) {
+        match hachage::installer(base) {
+            Ok(m) => log(&format!("hachage : {m}")),
+            Err(e) => log(&format!("hachage : {e}")),
+        }
+    } else {
+        log("hachage : hachage_pc=off, hachage du Mac laissé tel quel");
+    }
+    // Optimisations de l'IA, même réponse que l'originale : hors correctifs POL, comme sous Windows.
+    match improvements::installer(base, &cfg) {
+        Ok(m) => log(&format!("ameliorations : {m}")),
+        Err(e) => log(&format!("ameliorations : {e}")),
+    }
+    match rendements::installer(base, &cfg) {
+        Ok(m) => log(&format!("rendements : {m}")),
+        Err(e) => log(&format!("rendements : {e}")),
+    }
+    // Triangulation des goulets : allocations de la fermeture seulement, même résultat.
+    match delaunay::installer(base, &cfg) {
+        Ok(m) => log(&format!("delaunay : {m}")),
+        Err(e) => log(&format!("delaunay : {e}")),
+    }
+    // Interface : tours de production affichés (lecture seule pour la partie).
+    match tours::installer(base, &cfg) {
+        Ok(m) => log(&format!("tours : {m}")),
+        Err(e) => log(&format!("tours : {e}")),
+    }
+    // Interface : instantanés des villes et de la diplomatie regroupés (mode=, portee=).
+    // Le détour de la passe sert aussi aux rendements d'empire (ui_rendements), même en mode=off.
+    let ui_rendements = rendements_empire::demande(&cfg);
+    let passe = match coalesce::installer(base, &cfg, ui_rendements) {
+        Ok(m) => {
+            log(&format!("coalesce : {m}"));
+            true
+        }
+        Err(e) => {
+            log(&format!("coalesce : {e}"));
+            false
+        }
+    };
+    if passe {
+        match rendements_empire::installer(base, &cfg) {
+            Ok(m) => log(&format!("rendements d'empire : {m}")),
+            Err(e) => log(&format!("rendements d'empire : {e}")),
+        }
+    } else if ui_rendements {
+        log("rendements d'empire : passe non détournée, aucun détour");
+    }
+    // Affichage : visualisation d'une frappe WMD accélérée (wmd_accel), exe et GameCore.
+    match wmd::installer(base, &cfg) {
+        Ok(m) => log(&format!("wmd : {m}")),
+        Err(e) => log(&format!("wmd : {e}")),
+    }
+    // Lecture seule, pour l'interface (compteur d'avancement) : hors correctifs POL.
+    match avancement::installer(base) {
+        Ok(m) => log(&format!("avancement : {m}")),
+        Err(e) => log(&format!("avancement : {e}")),
+    }
+    // Diagnostic, hors correctifs POL : seulement sur demande.
+    if diag_settle::demande(&cfg) {
+        match diag_settle::installer(base) {
+            Ok(m) => log(&format!("diagnostic : {m}")),
+            Err(e) => log(&format!("diagnostic : {e}")),
+        }
+    }
 }
 
 /// Les bits des correctifs portés que le chargeur pose et annonce pour cette session (export

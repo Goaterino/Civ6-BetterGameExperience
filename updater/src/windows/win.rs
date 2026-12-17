@@ -9,10 +9,8 @@ use std::sync::atomic::{AtomicPtr, Ordering};
 const HKEY_CURRENT_USER: isize = 0x8000_0001u32 as i32 as isize;
 const RRF_RT_REG_SZ: u32 = 0x2;
 const SEE_MASK_NOCLOSEPROCESS: u32 = 0x40;
-const SW_HIDE: i32 = 0;
 const SW_SHOWNORMAL: i32 = 1;
-const TH32CS_SNAPPROCESS: u32 = 0x2;
-const INVALID_HANDLE_VALUE: *mut c_void = -1isize as *mut c_void;
+const SYNCHRONIZE: u32 = 0x0010_0000;
 const INFINITE: u32 = 0xFFFF_FFFF;
 const COINIT_APARTMENTTHREADED: u32 = 0x2;
 
@@ -38,6 +36,7 @@ struct SHELLEXECUTEINFOW {
     hProcess: *mut c_void,
 }
 
+#[cfg(not(target_env = "msvc"))]
 #[repr(C)]
 pub struct ACTCTXW {
     pub cbSize: u32,
@@ -51,29 +50,18 @@ pub struct ACTCTXW {
     pub hModule: *mut c_void,
 }
 
-/// `PROCESSENTRY32W` de tlhelp32.h.
-#[repr(C)]
-struct PROCESSENTRY32W {
-    dwSize: u32,
-    cntUsage: u32,
-    th32ProcessID: u32,
-    th32DefaultHeapID: usize,
-    th32ModuleID: u32,
-    cntThreads: u32,
-    th32ParentProcessID: u32,
-    pcPriClassBase: i32,
-    dwFlags: u32,
-    szExeFile: [u16; 260],
-}
-
 #[link(name = "kernel32")]
 extern "system" {
-    fn CreateToolhelp32Snapshot(flags: u32, pid: u32) -> *mut c_void;
-    fn Process32FirstW(snapshot: *mut c_void, entry: *mut PROCESSENTRY32W) -> i32;
-    fn Process32NextW(snapshot: *mut c_void, entry: *mut PROCESSENTRY32W) -> i32;
+    fn OpenMutexW(access: u32, inherit: i32, name: *const u16) -> *mut c_void;
     fn WaitForSingleObject(handle: *mut c_void, ms: u32) -> u32;
     fn GetExitCodeProcess(process: *mut c_void, code: *mut u32) -> i32;
     fn CloseHandle(handle: *mut c_void) -> i32;
+}
+
+// Chaîne GNU seulement (gui.rs, `load`).
+#[cfg(not(target_env = "msvc"))]
+#[link(name = "kernel32")]
+extern "system" {
     pub fn CreateActCtxW(ctx: *const ACTCTXW) -> *mut c_void;
     pub fn ActivateActCtx(ctx: *mut c_void, cookie: *mut usize) -> i32;
     pub fn LoadLibraryW(name: *const u16) -> *mut c_void;
@@ -136,23 +124,14 @@ pub fn steam_path() -> Option<PathBuf> {
     Some(PathBuf::from(String::from_utf16_lossy(&buf[..len]).replace('/', "\\")))
 }
 
-/// Noms des exe des processus en cours (`CivilizationVI.exe`…), par un instantané Toolhelp.
-pub fn process_names() -> Vec<String> {
-    let mut names = Vec::new();
-    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
-    if snapshot == INVALID_HANDLE_VALUE {
-        return names;
+/// Vrai si le mutex nommé `Local\<name>` existe : un processus de la session l'a créé et le garde.
+pub fn mutex_exists(name: &str) -> bool {
+    let handle = unsafe { OpenMutexW(SYNCHRONIZE, 0, wide(&format!("Local\\{name}")).as_ptr()) };
+    if handle.is_null() {
+        return false;
     }
-    let mut entry: PROCESSENTRY32W = unsafe { std::mem::zeroed() };
-    entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
-    let mut ok = unsafe { Process32FirstW(snapshot, &mut entry) };
-    while ok != 0 {
-        let len = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
-        names.push(String::from_utf16_lossy(&entry.szExeFile[..len]));
-        ok = unsafe { Process32NextW(snapshot, &mut entry) };
-    }
-    unsafe { CloseHandle(snapshot) };
-    names
+    unsafe { CloseHandle(handle) };
+    true
 }
 
 /// Ouvre `target` (une adresse `steam://`) comme un double-clic, par le shell, sans attendre.
@@ -171,7 +150,8 @@ pub fn open(target: &str) {
     }
 }
 
-/// Lance `exe params` en administrateur (invite UAC), sans fenêtre, et attend son code de sortie.
+/// Lance `exe params` en administrateur (invite UAC) et attend son code de sortie. Le processus élevé
+/// (`--apply`) n'ouvre aucune fenêtre : pas besoin de le demander caché.
 pub fn run_elevated(exe: &Path, params: &str) -> Result<u32, String> {
     let verb = wide("runas");
     let file = wide(&exe.to_string_lossy());
@@ -183,7 +163,7 @@ pub fn run_elevated(exe: &Path, params: &str) -> Result<u32, String> {
     info.lpVerb = verb.as_ptr();
     info.lpFile = file.as_ptr();
     info.lpParameters = params.as_ptr();
-    info.nShow = SW_HIDE;
+    info.nShow = SW_SHOWNORMAL;
     // ShellExecuteEx demande COM sur le thread appelant (ici, celui de la fenêtre de progression).
     unsafe { CoInitializeEx(null_mut(), COINIT_APARTMENTTHREADED) };
     if unsafe { ShellExecuteExW(&mut info) } == 0 || info.hProcess.is_null() {
@@ -202,13 +182,20 @@ pub fn run_elevated(exe: &Path, params: &str) -> Result<u32, String> {
 mod tests {
     use super::*;
 
-    /// Vérifie la disposition de `PROCESSENTRY32W` : le processus du test doit y être, sous son nom.
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateMutexW(attributes: *mut c_void, initial_owner: i32, name: *const u16) -> *mut c_void;
+    }
+
+    /// Un mutex créé est vu tant que son handle est ouvert, plus après.
     #[test]
-    fn processus_en_cours() {
-        let me = std::env::current_exe().unwrap();
-        let me = me.file_name().unwrap().to_string_lossy().to_lowercase();
-        let names = process_names();
-        assert!(names.len() > 1);
-        assert!(names.iter().any(|n| n.to_lowercase() == me), "{me} absent de {names:?}");
+    fn mutex_nomme() {
+        let name = format!("BetterGameExperience.Test.{}", std::process::id());
+        assert!(!mutex_exists(&name));
+        let handle = unsafe { CreateMutexW(null_mut(), 0, wide(&format!("Local\\{name}")).as_ptr()) };
+        assert!(!handle.is_null());
+        assert!(mutex_exists(&name));
+        unsafe { CloseHandle(handle) };
+        assert!(!mutex_exists(&name));
     }
 }

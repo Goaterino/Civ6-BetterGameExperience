@@ -1,0 +1,217 @@
+# Version Epic Games de Civilization VI
+
+Analyse des 2026-12-14 et 2026-12-15, sans correctif : que faudrait-il pour que
+BetterGameExperience marche sur la version Epic du jeu, côté netcode et côté installeur ?
+
+Fichiers étudiés, reçus d'un joueur Epic (Epic n'est pas installé sur la machine de l'analyse) :
+
+- 2026-12-14, `GameCore_XP2_FinalRelease.zip` : `CivilizationVI.exe`, `CivilizationVI_DX12.exe` et
+  `GameCore_XP2_FinalRelease.dll` ;
+- 2026-12-15, `civ6_epic_files.zip` : les manifestes Epic (`*.item`, `LauncherInstalled.dat`), la
+  liste et les `.exe`/`.dll` de `Base\Binaries`, le GameCore. Les mêmes exe et GameCore que la
+  veille (empreintes identiques). Pas de journaux du jeu (voir « Ce qui manque encore »).
+
+## Version
+
+| Fichier | Version | Date PE | Comparaison |
+|---|---|---|---|
+| `CivilizationVI.exe` | 1.0.12.54 (build 951533) | 2023-08-30 | .58 : 2023-11-10, .74 : 2026-11-10 |
+| `CivilizationVI_DX12.exe` | 1.0.12.54 (build 951533) | 2023-08-30 | |
+| `GameCore_XP2_FinalRelease.dll` | — | 2023-08-30 | même taille que celui de la .58 (12 925 440 octets), autre empreinte |
+
+**La 1.0.12.54 est plus ancienne que les versions prises en charge** (1.0.12.58 et 1.0.12.74,
+`BUILDS` de `proxy/src/patch.rs`). Aujourd'hui, BetterGameExperience posé sur ce jeu ne pose aucun
+correctif et dit au joueur que sa version n'est pas prise en charge (même chemin que la 1.0.12.72,
+`patch::unsupported_game`) : sans risque, mais sans effet.
+
+**Epic est bien resté à ce build** : les manifestes donnent `AppVersionString`
+`1.0.12.951533_nebraska_launcher_removal_Kinglet` pour le jeu et `1.0.12.951533_nebraska_update1_…`
+pour les 23 DLC installés. Ce n'est donc pas une installation en retard : la dernière version Epic
+est la 1.0.12.54. Les parties mixtes Steam/Epic sont impossibles de toute façon : les versions
+doivent être identiques.
+
+Les DLL d'appui de `Win64EOS` diffèrent aussi de celles de la .58 et de la .74 :
+`DatabaseDLL_FinalRelease.dll`, `HavokScript_FinalRelease.dll`, `Localization_FinalRelease.dll`
+(empreintes différentes des trois versions).
+
+## Installation Epic
+
+D'après les manifestes et la liste des fichiers :
+
+| Élément | Valeur |
+|---|---|
+| `AppName` du jeu | `Kinglet` (DLC : `MainGameAppName` = `Kinglet`, `AppName` `Kinglet…` ou identifiant hexadécimal) |
+| `CatalogNamespace` | `cd14dcaa4f3443f19f7169a980559c62` |
+| Dossier par défaut | `C:\Program Files\Epic Games\SidMeiersCivilizationVI` (`MandatoryAppFolderName` = `SidMeiersCivilizationVI`) |
+| Dossier de l'exe | `Base\Binaries\Win64EOS` |
+| Exe lancé par Epic | `Base/Binaries/Win64EOS/Civ6_Launcher.exe` (`LaunchExecutable`) |
+
+`LauncherInstalled.dat` a une entrée par élément installé (jeu et chaque DLC), toutes avec le même
+`InstallLocation`. Le jeu est l'entrée dont `AppName` vaut `Kinglet`.
+
+**`Civ6_Launcher.exe`** est un petit lanceur de Firaxis (`EOSLauncher\Civ6`, 490 Ko), pas celui de
+2K. Il lance `CivilizationVI.exe`, ou `CivilizationVI_DX12.exe` avec `-dx12`, dans le même dossier,
+et transmet les arguments. Le `winmm.dll` posé à côté de l'exe du jeu est donc chargé comme sur Steam.
+
+`Win64EOS` contient aussi un `steam_api64.dll`, que l'exe Epic n'importe pas.
+
+### Ce que l'installation du joueur contenait déjà
+
+- `Base\Binaries\Win64EOS\winmm.dll` : proxy de démarrage **BetterGameDLLs 0.9.0** (PE du
+  2026-11-11), posé à la main. Il est chargé par le jeu ; sur la .54, ses sites vérifiés octet par
+  octet ne correspondent pas, donc rien ne se pose.
+- `Base\Binaries\Win64Steam\winmm.dll` : proxy de démarrage **0.16.0** (PE du 2026-12-10), dans un
+  dossier `Win64Steam` qui n'existe pas chez Epic. **C'est l'installeur 0.16.0 qui l'a créé** :
+  `install::run` fait `create_dir_all` sur le dossier de chaque cible, et `TARGETS` vise
+  `Base/Binaries/Win64Steam`. L'installation se termine sans erreur alors que le jeu ne chargera
+  jamais ce fichier. Le jeu a sans doute été trouvé par `game::from_command` (chemin passé à
+  l'installeur), puisque `game::find` ne regarde que Steam.
+
+## Netcode
+
+### Transport
+
+Les deux exe passent par la bibliothèque réseau FireWire de Firaxis, mais pas avec les mêmes
+transports :
+
+- **Steam (.58 et .74)** : transport Steam (`FSteamTransportThread`, `SteamNetworking005`,
+  `FNetLobbySteam*`, `NetIntroductionSteam`, `NetPeerInfoSteam`) pour les salons Steam, **et**
+  transport EOS (`FNetEOSTransportThread`, `FNetLobbyEOS`) pour le crossplay.
+- **Epic (.54)** : transport EOS seul. Ni `steam_api64.dll` dans les imports, ni `SteamNetworking`,
+  ni SteamID. Les fonctions `EOS_P2P_*` importées sont les mêmes 12 que celles de l'exe Steam
+  (`SendPacket`, `ReceivePacket`, `GetNextReceivedPacketSize`, `AcceptConnection`,
+  `CloseConnection(s)`, notifications de demande et de fermeture, `QueryNATType`…). L'exe Epic
+  importe en plus les services Epic : succès, amis, présence, invitations de salon, propriété du
+  jeu (`EOS_Ecom_QueryOwnership`), statistiques.
+
+Chaînes propres à l'exe Epic : `EOSAchievementsEventHandler`, `EOSOwnershipEventHandler`,
+`AppEOSFriends.cpp`, « EOS API failed to initialize. Internet Multiplayer will not be available. »,
+« No EOS Login parameters found ». Le build s'appelle `GameWindowsDX12FinalReleaseEOS`.
+
+### Correctifs de BetterGameExperience, un par un
+
+Les sites de la .58 (DX12) ont été cherchés dans l'exe Epic DX12, d'abord octet pour octet, puis
+avec les déplacements relatifs masqués (`call`/`jmp` rel32 et opérandes `[rip+…]`).
+
+| Module | Site | Dans l'exe Epic |
+|---|---|---|
+| `absent_turn` | send, controller | trouvés (masqués) : `1400d88a0`, `1400d5d80` |
+| `rejoin` | update, turn_end, round_complete | trouvés : `1400d91e0`, `1400d7550`, `1400d6ee0` |
+| `messages` | lecture, 5 fonctions | trouvés : `14095b170`, `140773b20`, `1407750b0`, `14077fd00`, `14077f640`, `14023a200` |
+| `sync_notes` | check_call, handler, repair_call | trouvés : `1407ccc56`, `1407c9510`, `1407ca0dd` |
+| `reload_all` | process, ctor | trouvés : `1407db100`, `1407d8060` |
+| `snapshots` | f0, in_game | trouvés (masqués) : `1407d8570`, `1400d2d10` |
+| `flush` | call, factory | trouvés : `1408043b9`, `1407ce840` |
+| `debit_steam` | setter, reset | trouvés : `1407d00e0`, `1407cfdb0` (réglage de la taille des morceaux, commun) |
+| `debit_steam` | `recv_lea` (tampon de réception) | **absent** : il est dans `FSteamTransportThread::Update` |
+| `pings` | saut « réponse en attente » | **absent** : motif introuvable, même assoupli ; il est dans `FSteamTransportThread` |
+| `relink` | intro, relay | **non trouvés** : `intro` passe par le message `NetIntroductionSteam`, absent de l'exe Epic |
+| `wmd` | CombatVisBegin/End | non trouvés par cette recherche : prologues à relever à la main |
+
+Les décalages vont d'environ −0x1A000 (début de `.text`) à −0x30000 (réseau) par rapport à la .58.
+Les adresses ci-dessus sont des candidates : elles sont à confirmer par le test de motifs de chaque
+module avant d'aller dans une table.
+
+### Tests des deux proxys sur les binaires Epic (2026-12-15)
+
+`cargo test --release` de `startup_proxy` et de `proxy`, avec `CIV6_EXE_58_DIR` pointé sur les
+binaires Epic (exe, DLL de `Win64EOS` et GameCore réunis dans un dossier) : la .54 passe à la place de
+la .58.
+
+- **Tables à adresses fixes** (`absent_turn`, `flush`, `messages`, `pings`, `rejoin`, `relink`,
+  `reload_all`, `snapshots`, `sync_notes`, `debit_steam`, `wmd`) : toutes refusent l'exe Epic
+  (« unexpected bytes », « unexpected vtable »). La vérification octet par octet tient : rien ne se
+  poserait au mauvais endroit.
+- **Sites cherchés par signature** : retrouvés dans l'exe Epic DX12 ; les tests n'échouent que parce
+  qu'ils attendent les adresses de la .58.
+
+  | Module | Sites dans l'exe Epic DX12 |
+  |---|---|
+  | `cache_synchro` | hash_call `7c9c02`, hash `d83f10`, handler `7c9510`, vtable `1002db0`/`1002db8`/`1002dc8` |
+  | `reparation_synchro` | `1407c9510`, `1407ca0dd`, `1407cb820` |
+  | `relecture_sur_place` | call `1407c7aeb`, func `140d85070`, header `140d85110` |
+  | `debit_steam` (motifs) | setter `1407d00e0`, reset `1407cfdb0`, globale `141244c58`, `recv_lea` **aucun** |
+  | `remap_leger` | motifs uniques trouvés (test passé) |
+
+- **GameCore** : `executions` retrouve ses sites dans le GameCore Epic (receive `36e40`, call
+  `36643`, jump `5908a5` ; .58 : `37b50`, `37353`, `590825`). Les autres modules du proxy de GameCore
+  relisent `binaires_jeu` et n'ont pas été essayés sur ce build.
+- `exe::version_des_exe` lit bien `[1, 0, 12, 54]` dans l'exe Epic.
+
+Les relevés pour une table .54 partent donc de ces adresses ; seul `recv_lea` (tampon de réception
+du transport Steam) n'a pas d'équivalent.
+
+En résumé :
+
+- **Couche commune** (messages, synchro, renvois, tours d'absent, rechargements) : présente.
+  Il suffirait d'ajouter des lignes « DX12 1.0.12.54 » et « DX11 1.0.12.54 » aux tables `EXES`,
+  plus la ligne de la .54 dans `BUILDS`.
+- **Propre au transport Steam** : `pings.rs` (pings à 0 ms), le tampon de réception et la trace de
+  `debit_steam.rs`, l'entrée de `relink.rs` par `NetIntroductionSteam`. Ces correctifs sont
+  à refaire pour `FNetEOSTransportThread` : il faut d'abord savoir si le transport EOS a les mêmes
+  défauts (mesure du ping, taille du tampon de `EOS_P2P_ReceivePacket`).
+- **Morceaux de 16 Ko** : `partie.lua` passe des SteamID à `Civ6Proxy_MorceauxReseau`. Sur Epic, il
+  faut un autre identifiant de pair (ProductUserID EOS) : sans lui, la fonctionnalité reste coupée.
+- **Négociation de version dans le salon** (`salon.rs`, verdict de l'hôte) : passe par la config des
+  joueurs, sans dépendre du transport.
+- **Rapports de bug** : pas de SteamID sur Epic ; `EOS.log` est déjà exclu des rapports.
+
+### GameCore
+
+Celui d'Epic est presque identique à celui de la .58 : 59 082 fonctions contre 59 083 (table
+`.pdata`), `.text` plus court de 0xF0 octets, code décalé. Une comparaison grossière, déplacements
+relatifs masqués, trouve 57 369 fonctions identiques ; les 1 714 restantes sont surtout du bruit de
+masquage (tables de sauts, immédiats relogés) et restent à comparer pour de bon. Les sites du proxy
+de GameCore (`executions.rs`, etc.) sont à relever pour ce build (horodatage PE `0x64efb90c`).
+
+## Installeur
+
+Trois choses bloquent :
+
+1. **Détection du jeu** : `updater/src/windows/game.rs` (`find`) ne cherche que dans les
+   bibliothèques Steam (`HKCU\Software\Valve\Steam\SteamPath`, puis `libraryfolders.vdf`).
+2. **Dossier de l'exe codé en dur** : `TARGETS` (`updater/src/install.rs`) pose `winmm.dll` dans
+   `Base/Binaries/Win64Steam`, comme le nettoyage des anciens `_orig`. Chez Epic, c'est
+   `Base/Binaries/Win64EOS`. Pire : l'installeur crée `Win64Steam` s'il manque, y pose le proxy et
+   annonce une installation réussie (constaté chez le joueur, voir « Installation Epic »).
+3. **Mise à jour au lancement** : elle enveloppe la commande de lancement Steam (`%command%`,
+   `launch` de `windows/app.rs`). Epic permet seulement d'ajouter des arguments, pas d'envelopper
+   la commande. Restent l'installeur et la notification du jeu.
+
+Changements à prévoir :
+
+- **Détection Epic** : lire les manifestes `*.item` (JSON) de
+  `C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests` (dossier également donné par
+  `HKLM\SOFTWARE\WOW6432Node\Epic Games\EpicGamesLauncher`, valeur `AppDataPath`) ; garder l'entrée
+  dont `AppName` vaut `Kinglet` et dont `InstallLocation` passe `is_game_dir`. Repli :
+  `InstallationList` de `C:\ProgramData\Epic\UnrealEngineLauncher\LauncherInstalled.dat`, même
+  filtre. Les manifestes sont en UTF-8 avec BOM.
+- **Dossier de l'exe** : remplacer `Win64Steam` par le dossier `Base/Binaries/Win64*` qui contient
+  `CivilizationVI*.exe` (`Win64Steam` ou `Win64EOS`), pour la pose, la désinstallation et les
+  anciens `_orig`. Ne jamais créer ce dossier : s'il manque, c'est une erreur.
+- **Nettoyage** : retirer un `winmm.dll` de BGE laissé dans un `Win64Steam` créé par erreur, et
+  reconnaître un ancien proxy posé à la main dans `Win64EOS` (marque `StartupProxyStatus`).
+- **Installation sous `C:\Program Files`** : comme pour Steam, la pose demande les droits
+  d'administrateur (`run` relance déjà l'installeur en administrateur sous Windows).
+- **Steam et Epic installés tous les deux** : choisir lequel modifier, ou les deux.
+- Textes : les messages qui parlent de Steam (« vérification des fichiers par Steam », jeu
+  introuvable) sont à généraliser.
+
+## Ce qui manque encore
+
+Le dossier de l'exe, l'`AppName`, l'exe lancé et la version sont maintenant connus (voir plus
+haut). Manquent :
+
+- **Les journaux du jeu** : le zip n'en contient aucun. Le script les cherchait sous
+  `%USERPROFILE%\Documents\My Games\Sid Meier's Civilization VI*\Logs` ; si les Documents du joueur
+  sont redirigés (OneDrive), ils sont ailleurs : `[Environment]::GetFolderPath('MyDocuments')`. Il
+  faut ceux d'une partie en ligne (`net_message_debug.log`, `Net.log`…), sans `EOS.log` ni
+  `FiraxisLive.log`, pour voir si les pings et les gros envois posent les mêmes problèmes qu'avec
+  Steam.
+- **Le journal de BGE** (`%LOCALAPPDATA%\Civ6RolloverProxy\RolloverProxy.log`) : le proxy 0.9.0 de
+  `Win64EOS` est chargé et y écrit pourquoi chaque correctif est refusé.
+- **Le contenu de `DLC\Expansion2\Binaries\Win64`** : dire si un `BGD_GameCore_XP2.dll` y a été
+  posé par l'installeur 0.16.0.
+- Mesures sur le transport EOS lui-même (ping affiché, taille du tampon de réception de
+  `FNetEOSTransportThread`) : à faire dans l'exe Epic avant de décider s'il faut des équivalents de
+  `pings.rs` et de `debit_steam.rs`.
