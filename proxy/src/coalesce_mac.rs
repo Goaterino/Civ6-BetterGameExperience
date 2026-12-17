@@ -124,6 +124,12 @@ pub fn reglages(cfg: &str) -> (Mode, Scope) {
     (mode, scope)
 }
 
+/// L'instantané des villes d'un joueur, par son adresse : détourné, il passe par `request`.
+pub unsafe fn villes(base: usize, event: usize, player: u32) {
+    let f: unsafe extern "C" fn(usize, u32) = std::mem::transmute(base + JEU.villes.adresse);
+    f(event, player)
+}
+
 /// `rendements_empire` : la fonction à appeler à la fin de la passe la plus externe.
 pub fn apres_passe(f: unsafe fn()) {
     APRES_PASSE.store(f as usize, Ordering::Relaxed);

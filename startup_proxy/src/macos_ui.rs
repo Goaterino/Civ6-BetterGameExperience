@@ -10,6 +10,9 @@
 //!   native `Civ6Proxy_MacExcedent(joueur, quoi)` ; sans lui, « x/y » seul.
 //! - les correctifs en texte seul de Windows (FIXES, pause, épingles, espions, merveilles, écran
 //!   d'accord, bannières, formations, équipes), avec les mêmes réglages et les mêmes défauts ;
+//! - `ui_rendements=on|off` (on) : `ui_rendements.lua` à la fin de TopPanel.lua, le bandeau
+//!   redessine ses rendements après un gouverneur ou un personnage illustre, dont
+//!   proxy/src/rendements_empire_mac.rs refait les instantanés ;
 //! - `ui_reduction_quartiers` et `ui_debordement` (on) : badge des quartiers et production en
 //!   réserve, lus dans GameCore par `BgdCoutQuartier` et `BgdDebordement` (avancement_mac.rs).
 
@@ -283,6 +286,9 @@ fn texte_seul(cfg: &str, nom: &str, src: &[u8], lu: Lectures) -> Option<(Vec<u8>
     } else if reglage(cfg, "ui_merveilles", true) && nom == "productionhelper.lua" {
         notes.push("rattrapage des merveilles".into());
         Some(ui_texte::patch_merveilles(src))
+    } else if reglage(cfg, "ui_rendements", true) && nom == "toppanel.lua" {
+        // Instantanés refaits par proxy/src/rendements_empire_mac.rs ; sans lui, redessin sans effet.
+        appliquer("TopPanel.lua", ui_texte::patch_top_panel(src), "rendements redessinés après gouverneur ou personnage illustre", &mut notes)
     } else if nom == "pausepanel.lua" {
         appliquer("PausePanel.lua", ui_texte::patch_pause(src), "fenêtre de pause mise en file une seule fois", &mut notes)
     } else if nom == "diplomacydealview.lua" {

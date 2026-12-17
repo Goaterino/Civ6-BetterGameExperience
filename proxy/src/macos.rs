@@ -91,6 +91,8 @@ mod delaunay;
 mod tours;
 #[path = "coalesce_mac.rs"]
 mod coalesce;
+#[path = "rendements_empire_mac.rs"]
+mod rendements_empire;
 #[path = "hachage_sites.rs"]
 mod hachage_sites;
 #[path = "avancement_mac.rs"]
@@ -291,9 +293,25 @@ unsafe fn poser_correctifs() {
         Err(e) => log(&format!("tours : {e}")),
     }
     // Interface : instantanés des villes et de la diplomatie regroupés (mode=, portee=).
-    match coalesce::installer(base, &cfg, false) {
-        Ok(m) => log(&format!("coalesce : {m}")),
-        Err(e) => log(&format!("coalesce : {e}")),
+    // Le détour de la passe sert aussi aux rendements d'empire (ui_rendements), même en mode=off.
+    let ui_rendements = rendements_empire::demande(&cfg);
+    let passe = match coalesce::installer(base, &cfg, ui_rendements) {
+        Ok(m) => {
+            log(&format!("coalesce : {m}"));
+            true
+        }
+        Err(e) => {
+            log(&format!("coalesce : {e}"));
+            false
+        }
+    };
+    if passe {
+        match rendements_empire::installer(base, &cfg) {
+            Ok(m) => log(&format!("rendements d'empire : {m}")),
+            Err(e) => log(&format!("rendements d'empire : {e}")),
+        }
+    } else if ui_rendements {
+        log("rendements d'empire : passe non détournée, aucun détour");
     }
     // Lecture seule, pour l'interface (compteur d'avancement) : hors correctifs POL.
     match avancement::installer(base) {
