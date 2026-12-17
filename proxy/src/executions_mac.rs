@@ -35,22 +35,26 @@ struct Jeu {
 }
 
 const ARM: Jeu = Jeu {
-    reception: (0x848528, 0x344, 0xf638_f876_001b_230d),
-    boucle: (0x848ba0, 0xfc, 0x5023_fa09_9029_a65a),
+    reception: (0x848528, 0x344, 0xd0ed_9c0b_950c_b7bc),
+    boucle: (0x848ba0, 0xfc, 0xcbbb_01f4_97d4_dffc),
     appel: 0x848c18,
     saut: 0x522c68,
     avant_saut: &[0xe0, 0x03, 0x01, 0xaa, 0xe1, 0x03, 0x02, 0xaa],
 };
 
 const X86: Jeu = Jeu {
-    reception: (0x826930, 0x3a0, 0x4552_5f35_8bd9_227b),
-    boucle: (0x826ff0, 0x110, 0xe834_b81a_d76d_2582),
+    reception: (0x826930, 0x3a0, 0x75b8_c6ea_9130_cfb8),
+    boucle: (0x826ff0, 0x110, 0x4c41_4c95_aa28_38b6),
     appel: 0x827067,
     saut: 0x51767a,
     avant_saut: &[0x89, 0xf7, 0x48, 0x89, 0xd6, 0x5d],
 };
 
 const JEU: Jeu = if EST_X86 { X86 } else { ARM };
+
+/// Les empreintes laissent les premiers octets des deux fonctions, où `absent_reactivation`
+/// (réception) et `wmd` (vidange de la file) posent leurs détours avant nous.
+const PROLOGUE: usize = 0x20;
 
 static COMPTEUR: AtomicUsize = AtomicUsize::new(0);
 static RECEPTION: AtomicUsize = AtomicUsize::new(0);
@@ -113,7 +117,7 @@ pub unsafe fn installer(base: usize) -> Result<String, String> {
     }
     let j = &JEU;
     for (a, n, e) in [j.reception, j.boucle] {
-        if fnv(std::slice::from_raw_parts((base + a) as *const u8, n)) != e {
+        if fnv(std::slice::from_raw_parts((base + a + PROLOGUE) as *const u8, n - PROLOGUE)) != e {
             return Err(format!("GameCore inattendu ({a:#x}), rien n'est posé, le cache des contrôles de synchro reste coupé"));
         }
     }
@@ -166,7 +170,7 @@ mod tests {
         for (cpu, j) in [(0x0100_000cu32, &ARM), (0x0100_0007, &X86)] {
             let t = tranche(&b, cpu);
             for (a, n, e) in [j.reception, j.boucle] {
-                assert_eq!(fnv(&t[a..a + n]), e, "{cpu:#x} {a:#x}");
+                assert_eq!(fnv(&t[a + PROLOGUE..a + n]), e, "{cpu:#x} {a:#x}");
             }
             assert!((j.boucle.0..j.boucle.0 + j.boucle.1).contains(&j.appel));
             assert_eq!(&t[j.saut - j.avant_saut.len()..j.saut], j.avant_saut, "{cpu:#x}");

@@ -82,6 +82,35 @@ unsafe fn registres(uc: *const u8) -> Option<(usize, usize, usize)> {
     }
 }
 
+const MOTS_PILE: usize = 512;
+const MAX_MOTS_VUS: usize = 24;
+
+unsafe fn etat_registres(uc: *const u8) -> Option<usize> {
+    Some(lire_u64(uc as usize + 0x30)? as usize + 16)
+}
+
+/// Pointeur de pile au moment de la faute.
+unsafe fn pointeur_pile(uc: *const u8) -> Option<usize> {
+    let ss = etat_registres(uc)?;
+    let i = if cfg!(target_arch = "x86_64") { 7 } else { 31 };
+    lire_u64(ss + 8 * i).map(|v| v as usize)
+}
+
+/// Les registres généraux, nommés.
+unsafe fn registres_texte(uc: *const u8) -> String {
+    let Some(ss) = etat_registres(uc) else { return "?".into() };
+    let noms: &[&str] = if cfg!(target_arch = "x86_64") {
+        &["rax", "rbx", "rcx", "rdx", "rdi", "rsi", "rbp", "rsp", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"]
+    } else {
+        &["x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "x18", "x19", "x20", "x21", "x22", "x23", "x24", "x25", "x26", "x27", "x28", "fp", "lr", "sp"]
+    };
+    noms.iter()
+        .enumerate()
+        .map(|(i, n)| format!("{n}={:#x}", lire_u64(ss + 8 * i).unwrap_or(0)))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 extern "C" fn gestionnaire(sig: c_int, info: *const u8, uc: *const u8) {
     unsafe {
         let k = SIGNAUX.iter().position(|(s, _)| *s == sig);
@@ -93,6 +122,23 @@ extern "C" fn gestionnaire(sig: c_int, info: *const u8, uc: *const u8) {
                 lignes.push(format!("  pc {}", situer(pc)));
                 if lr != 0 {
                     lignes.push(format!("  lr {}", situer(lr)));
+                }
+                // Registres, puis les mots du haut de la pile qui tombent dans un module : quand le
+                // saut est allé hors du code, le premier est l'adresse de retour de l'appelant.
+                lignes.push(format!("  registres {}", registres_texte(uc)));
+                if let Some(sp) = pointeur_pile(uc) {
+                    let mut vus = 0;
+                    for k in 0..MOTS_PILE {
+                        let Some(v) = lire_u64(sp + 8 * k) else { break };
+                        let texte = situer(v as usize);
+                        if !texte.ends_with("(?)") {
+                            lignes.push(format!("  pile+{:#x} {texte}", 8 * k));
+                            vus += 1;
+                            if vus == MAX_MOTS_VUS {
+                                break;
+                            }
+                        }
+                    }
                 }
                 for _ in 0..MAX_CADRES {
                     let (Some(suivant), Some(retour)) = (lire_u64(fp), lire_u64(fp + 8)) else { break };
@@ -184,6 +230,7 @@ mod tests {
         assert!(journal.contains("gestionnaire posé test"), "{journal}");
         assert!(journal.contains("plantage : SIGSEGV, adresse 0x8"), "{journal}");
         assert!(journal.contains("  pc 0x"), "{journal}");
+        assert!(journal.contains("  registres "), "{journal}");
         assert!(journal.lines().filter(|l| l.starts_with("  0x")).count() >= 2, "pile : {journal}");
     }
 }

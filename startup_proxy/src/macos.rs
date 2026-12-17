@@ -284,10 +284,12 @@ unsafe fn installer() {
     if let Err(e) = remap::installer(mh, slide) {
         log(&format!("remap : {e}"));
     }
+    // Le gestionnaire de l'hôte est vérifié avant que le cache ne réécrive son appel au hachage.
+    let notes_verifiees = sync_notes::verifier(slide);
     if let Err(e) = cache_synchro::installer(mh, slide) {
         log(&format!("sync hash cache: {e}"));
     }
-    if let Err(e) = sync_notes::installer(mh, slide) {
+    if let Err(e) = sync_notes::installer(mh, slide, notes_verifiees) {
         log(&format!("sync notes: {e}"));
     }
     if let Err(e) = reload::installer(mh, slide) {

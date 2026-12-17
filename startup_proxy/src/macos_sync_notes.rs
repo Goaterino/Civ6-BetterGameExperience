@@ -204,15 +204,9 @@ unsafe fn vise(at: usize, cible: usize) -> bool {
     }
 }
 
-pub unsafe fn installer(_mh: *const macho::MachHeader64, slide: isize) -> Result<(), String> {
-    let cfg = lire().unwrap_or_default();
-    let reparation = super::reparation_synchro::active();
-    if actif_off(&cfg) || (!enabled(&cfg) && !reparation) {
-        log("sync notes: not installed (actif=off, or sync_notes=off and reparation_synchro=off)");
-        return Ok(());
-    }
-    NOTES_ACTIVES.store(enabled(&cfg), Ordering::Relaxed);
-    DEBUG.store(cfg.lines().filter_map(|l| l.trim().strip_prefix("sync_notes=")).last().map(str::trim) == Some("debug"), Ordering::Relaxed);
+/// Le code d'origine : à vérifier avant que `cache_synchro` ne réécrive son appel au hachage, dans
+/// ce même gestionnaire (macos.rs l'appelle avant de poser l'un ou l'autre).
+pub unsafe fn verifier(slide: isize) -> Result<(), String> {
     let image = |a: usize| (a as isize + slide) as usize;
     let e = &EXE;
     for g in std::iter::once(&e.gestionnaire).chain(e.appels.iter().map(|(_, g)| g)) {
@@ -225,6 +219,22 @@ pub unsafe fn installer(_mh: *const macho::MachHeader64, slide: isize) -> Result
             return Err(format!("unexpected call at {site:#x}, not installed"));
         }
     }
+    Ok(())
+}
+
+/// `verifie` : ce que `verifier` a rendu sur le code d'origine.
+pub unsafe fn installer(_mh: *const macho::MachHeader64, slide: isize, verifie: Result<(), String>) -> Result<(), String> {
+    let cfg = lire().unwrap_or_default();
+    let reparation = super::reparation_synchro::active();
+    if actif_off(&cfg) || (!enabled(&cfg) && !reparation) {
+        log("sync notes: not installed (actif=off, or sync_notes=off and reparation_synchro=off)");
+        return Ok(());
+    }
+    NOTES_ACTIVES.store(enabled(&cfg), Ordering::Relaxed);
+    DEBUG.store(cfg.lines().filter_map(|l| l.trim().strip_prefix("sync_notes=")).last().map(str::trim) == Some("debug"), Ordering::Relaxed);
+    verifie?;
+    let image = |a: usize| (a as isize + slide) as usize;
+    let e = &EXE;
     // Les relais d'abord : rien n'est écrit tant que l'un d'eux manque.
     let portee = if EST_X86 { 1 << 30 } else { 120 << 20 };
     let crochets = [sur_reparation as *const () as usize, sur_insertion as *const () as usize, sur_creation as *const () as usize];
