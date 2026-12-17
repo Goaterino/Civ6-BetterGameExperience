@@ -89,6 +89,8 @@ mod reload;
 mod messages;
 #[path = "macos_flush.rs"]
 mod flush;
+#[path = "macos_carte.rs"]
+mod carte;
 #[path = "macos_debit.rs"]
 mod debit;
 #[path = "macos_logos.rs"]
@@ -251,6 +253,9 @@ unsafe fn installer() {
     }
     if let Err(e) = flush::installer(mh, slide) {
         log(&format!("queue flush: {e}"));
+    }
+    if let Err(e) = carte::installer(mh, slide) {
+        log(&format!("carte : {e}"));
     }
     if let Err(e) = reload::installer(mh, slide) {
         log(&format!("reload : {e}"));
