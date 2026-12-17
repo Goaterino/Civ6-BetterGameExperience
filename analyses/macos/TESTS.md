@@ -21,10 +21,12 @@ second joueur humain ; **PC** = demande un PC Windows.
 Au chargement d'une partie, le journal doit avoir une ligne par correctif, sans erreur :
 citoyens, fin de tour, ports, production, empilement, spectateurs, congrès, départs, absents,
 échange d'unités, vision après une guerre, unités promises, progression des unités, partie chargée,
-départ simultané, conversions ;
+départ simultané, conversions, ameliorations, rendements, delaunay, tours, coalesce, rendements
+d'empire, wmd ;
 puis `pol : correctifs POL actifs`. Côté chargeur : `absent :`, `xml :`, les scripts du
 congrès, de la partie et du départ `compilation réussie`, `debit steam : tampon de réception de
-131072 octets…`, `reload :` sans erreur. Aucun rapport de crash
+131072 octets…`, `reload :` sans erreur, `messages: guard installed …`, `queue flush: queued messages
+kept out of chunked messages …`, `carte : minimap et caméra sur la carte entière …`. Aucun rapport de crash
 (`~/Library/Logs/DiagnosticReports/Civ6_Exe_Child-*.ips`).
 
 - arm64 et x86_64 : tout doit passer. En x86_64, vérifier en plus les lignes « premier appel » du
@@ -53,6 +55,16 @@ congrès, de la partie et du départ `compilation réussie`, `debit steam : tamp
 | Partie chargée | sauvegarder, recharger, continuer quelques tours | pas de désynchro après rechargement (améliorations, écouteurs, préférences d'IA) | S puis 2H |
 | Gros morceaux réseau | deux Mac de cette version, partie en réseau | `morceaux de 16384 octets (1 joueur(s) équipé(s))`, retour à 1166 au départ d'un joueur | 2H (deux Mac) |
 | Rechargement de tous | provoquer une désynchro (deux Mac) | l'hôte recharge tout le monde, lignes `reload:` et `rejoin:`, le tour reprend après le chargement de tous | 2H (deux Mac) |
+| Garde des messages | `garde_messages=test`, rejoindre une partie | `messages : test : compte du gel … injecté`, puis `… remplacé par 0` ; pas de gel | S |
+| Vidage de la file | recharger une partie en réseau pendant qu'un instantané arrive encore | pas de message abîmé ; lignes `queue flush:` | 2H |
+| Améliorations (IA) | `ameliorations=verify`, une partie avec IA quelques tours | `ameliorations : … ecarts=0` | S, arm64 et x86_64 |
+| Rendements (IA) | `rendements=verify`, une partie avec IA quelques tours | `rendements : … ecarts=0` | S, arm64 et x86_64 |
+| Delaunay | `delaunay_rapide=verifier`, générer plusieurs cartes | `delaunay : … ecarts=0` | S, arm64 et x86_64 |
+| Tours de production | gouvernement à bonus fixe de production (ex. Oligarchie), panneau de production | tours affichés comptant le bonus | S |
+| Instantanés regroupés | `mode=count` puis `mode=coalesce`, déclarer une guerre | lignes `cascade …` et `passes …` ; interface à jour après la guerre | S |
+| Rendements d'empire | promouvoir ou établir un gouverneur, activer un personnage illustre | bandeau du haut à jour aussitôt ; `rendements d'empire : …` | S |
+| Carte entière | nouvelle partie, premier tour | minimap et caméra sur toute la carte | S |
+| Frappe WMD | combat rapide activé, une frappe nucléaire | `wmd : visualisation accélérée, échelle 1 → 20`, puis `échelle rendue` | S |
 | Départ simultané | option « No First/Last moves (BGE) » au salon | `depart : armé`, `interface retenue avant le début du tour`, ordres `retenu, tour pas encore lancé` avant le départ, minuteur gelé, `depart : parti (…)` ; signaux `.bgd_` cachés dans le chat | S (seul : départ immédiat), 2H (vrai test) |
 
 ## 3. Compatibilité PC / Mac — PC

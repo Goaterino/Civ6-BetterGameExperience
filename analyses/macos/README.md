@@ -211,13 +211,13 @@ GameCore, exe : l'exe du jeu).
 | `avancement`, `debordement`, badge des quartiers | GC | non | portés (avancement_mac.rs) | — |
 | salon, options, rapport, logos, version au menu | exe | — | portés (macos_salon, macos_options, macos_rapport, macos_logos) | — |
 | `absent_turn`, `rejoin`, `reload_all`, `snapshots`, `debit_steam` | exe | — | portés (macos_absent, macos_reload, macos_debit) | — |
-| `tours` (`tours_production`) | GC | non | absent | à porter : quatre appels de `Cache_City_BuildQueue` |
-| `rendements_empire` (`ui_rendements`) | GC | non | absent | à porter |
-| `coalesce` (instantanés de l'interface regroupés) | GC | non | absent | à porter |
-| `carte` (`ui_carte_entiere`) | exe | non | absent | à porter, signature dans l'exe |
-| `wmd` (frappe accélérée) | exe | non | absent | à porter, signature dans l'exe |
-| `messages` (bornes du désérialiseur, gel du 2026-11-09) | exe | non | absent | **à porter en premier** : `Data_Variant.cpp` et `TypedVariantMap` sont dans les deux tranches de l'exe (arm64 `0x10197cb39`, x86_64 `0x101b2a714`), même désérialiseur, donc même gel probable |
-| `flush` (file entrante après un chargement) | exe | non | absent | à porter ensuite : protège toute machine qui reçoit des messages |
+| `tours` (`tours_production`) | GC | non | **porté le 2026-12-17** (tours_mac.rs) | essai en partie |
+| `rendements_empire` (`ui_rendements`) | GC, Lua | non | **porté le 2026-12-17** (rendements_empire_mac.rs, `ui_rendements.lua` par macos_ui) | essai en partie |
+| `coalesce` (instantanés de l'interface regroupés) | GC | non | **porté le 2026-12-17** (coalesce_mac.rs ; l'instantané diplomatique, mis en ligne dans deux gestionnaires, y est refait en demandes) | essai en partie |
+| `carte` (`ui_carte_entiere`) | exe | non | **porté le 2026-12-17** (macos_carte.rs) | essai en partie |
+| `wmd` (frappe accélérée) | GC, exe | non | **porté le 2026-12-17** (wmd_mac.rs, posé depuis le proxy de GameCore, l'exe compris) | essai en partie ; disposition des membres d'une visualisation supposée celle de Windows |
+| `messages` (bornes du désérialiseur, gel du 2026-11-09) | exe | non | **porté le 2026-12-17** (macos_messages.rs) | essai en partie (`garde_messages=test`) |
+| `flush` (file entrante après un chargement) | exe | non | **porté le 2026-12-17** (macos_flush.rs) | essai en partie |
 | `relecture`, `relecture_sur_place`, `reparation_synchro` | GC, exe | non | absents | réparation de synchro : un client Mac répare comme le jeu d'origine |
 | `cache_synchro`, `resynchro_volume`, `sync_notes` | exe | non | absents (hôte seulement ; `Civ6Proxy_SyncNotes` rend `""`) | un hôte Mac fait comme le jeu d'origine |
 | `executions` (compteur pour `cache_synchro`) | GC | non | absent | suit `cache_synchro` |
@@ -225,7 +225,8 @@ GameCore, exe : l'exe du jeu).
 | `pings`, `medias` (signaux d'équipe), pings à « 0 ms » | GC, exe | non | absents | interface et transport Steam du chat |
 | `remap`, `remap_leger` (remap de MPH) | exe | non | absents | MPH : remap d'origine sur Mac |
 | `maths_communes` | exe (ucrtbase) | non | sans objet | le Mac a sa bibliothèque mathématique |
-| `rendements`, `improvements`, `delaunay`, `journal_chokepoints` | GC | non | absents | performance de l'IA et de la génération de carte, hors interface |
+| `rendements`, `improvements`, `delaunay` | GC | non | **portés le 2026-12-17** (rendements_mac.rs, improvements_mac.rs, delaunay_mac.rs) | discrets par défaut ; `rendements=verify`, `ameliorations=verify`, `delaunay_rapide=verifier` en partie. Le Delaunay du Mac n'a pas le goulet de Windows (matrice d'adjacence) : seules ses allocations sont reprises, gain non mesuré |
+| `journal_chokepoints` | GC | non | absent | diagnostic seulement |
 | `vsync`, `pool`, `assets`, `bdd`, `config_gardee`, `localisation`, `fin_chargement`, `ramasse_miettes`, `zones` | exe | non | absents | performance du chargement de l'exe DX11/DX12, propre à Windows |
 | `relais`, `wine`, `win`, `pe`, `maj`, `http`, `chargeur` | exe | — | sans objet | plomberie Windows ; le lanceur macOS fait la mise à jour |
 
