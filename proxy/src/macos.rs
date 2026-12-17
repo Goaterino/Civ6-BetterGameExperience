@@ -83,6 +83,8 @@ mod diag_settle;
 mod hachage;
 #[path = "improvements_mac.rs"]
 mod improvements;
+#[path = "rendements_mac.rs"]
+mod rendements;
 #[path = "hachage_sites.rs"]
 mod hachage_sites;
 #[path = "avancement_mac.rs"]
@@ -263,10 +265,14 @@ unsafe fn poser_correctifs() {
     } else {
         log("hachage : hachage_pc=off, hachage du Mac laissé tel quel");
     }
-    // Optimisation de l'IA, même réponse que l'originale : hors correctifs POL, comme sous Windows.
+    // Optimisations de l'IA, même réponse que l'originale : hors correctifs POL, comme sous Windows.
     match improvements::installer(base, &cfg) {
         Ok(m) => log(&format!("ameliorations : {m}")),
         Err(e) => log(&format!("ameliorations : {e}")),
+    }
+    match rendements::installer(base, &cfg) {
+        Ok(m) => log(&format!("rendements : {m}")),
+        Err(e) => log(&format!("rendements : {e}")),
     }
     // Lecture seule, pour l'interface (compteur d'avancement) : hors correctifs POL.
     match avancement::installer(base) {
