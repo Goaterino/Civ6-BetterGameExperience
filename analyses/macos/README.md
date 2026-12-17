@@ -222,8 +222,10 @@ GameCore, exe : l'exe du jeu).
 | `cache_synchro`, `resynchro_volume`, `sync_notes` | exe | non | absents (hôte seulement ; `Civ6Proxy_SyncNotes` rend `""`) | un hôte Mac fait comme le jeu d'origine |
 | `executions` (compteur pour `cache_synchro`) | GC | non | absent | suit `cache_synchro` |
 | `relink` (paires relayées par l'hôte) | exe | non | absent | réseau à trois joueurs ou plus |
-| `pings`, `medias` (signaux d'équipe), pings à « 0 ms » | GC, exe | non | absents | interface et transport Steam du chat |
-| `remap`, `remap_leger` (remap de MPH) | exe | non | absents | MPH : remap d'origine sur Mac |
+| pings à « 0 ms » (`resend_pings`) | exe | non | **porté le 2026-12-17** (macos_pings.rs) | essai en partie |
+| `pings` (signaux d'équipe) | Lua | non | **porté le 2026-12-17** (macos_signaux.rs ; texte commun proxy/src/pings_texte.rs) | sans mod de médias : glyphes de police et WAV du proxy joués par `NSSound` (`BGD_PingsSansMedias`), fond de la roue et ondes sans image ; fil du son à vérifier (`pings : son joué …`) |
+| `medias` (mod `BGEPings`) | — | non | absent | textures DDS et banque Wwise de Windows ; l'hôte n'ajoute pas le mod à une partie où joue un Mac |
+| `remap`, `remap_leger` (remap de MPH) | Lua, exe | non | **portés le 2026-12-17** (macos_remap.rs ; texte commun remap_texte.rs) | armement jeté par son âge seul (pas de compteur de chargements sous macOS) ; essai en partie |
 | `maths_communes` | exe (ucrtbase) | non | sans objet | le Mac a sa bibliothèque mathématique |
 | `rendements`, `improvements`, `delaunay` | GC | non | **portés le 2026-12-17** (rendements_mac.rs, improvements_mac.rs, delaunay_mac.rs) | discrets par défaut ; `rendements=verify`, `ameliorations=verify`, `delaunay_rapide=verifier` en partie. Le Delaunay du Mac n'a pas le goulet de Windows (matrice d'adjacence) : seules ses allocations sont reprises, gain non mesuré |
 | `journal_chokepoints` | GC | non | absent | diagnostic seulement |

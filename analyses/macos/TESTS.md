@@ -64,6 +64,11 @@ kept out of chunked messages …`, `carte : minimap et caméra sur la carte enti
 | Instantanés regroupés | `mode=count` puis `mode=coalesce`, déclarer une guerre | lignes `cascade …` et `passes …` ; interface à jour après la guerre | S |
 | Rendements d'empire | promouvoir ou établir un gouverneur, activer un personnage illustre | bandeau du haut à jour aussitôt ; `rendements d'empire : …` | S |
 | Carte entière | nouvelle partie, premier tour | minimap et caméra sur toute la carte | S |
+| Pings à « 0 ms » | rejoindre une partie à trois joueurs ou plus | `pings: resend of unanswered pings installed`, aucun lien figé à 0 ms dans la liste des joueurs | S |
+| Signaux d'équipe | partie en équipes, roue (raccourci), marqueur, filtre du chat | signaux affichés avec leurs glyphes ; son joué ; `pings : son joué (…, fil principal : …, play=1)` | 2H |
+| Préférences des signaux | changer le volume ou un raccourci, recharger | réglage gardé (`ping_*` dans rollover_proxy.cfg) | S |
+| Son sans focus | « Mute Focus » activé, autre fenêtre devant | aucun son | S |
+| Remap de MPH | hôte Mac, remap de MPH | `remap : host's first load started without the 3D terrain`, pas de plantage, les clients chargent | 2H |
 | Frappe WMD | combat rapide activé, une frappe nucléaire | `wmd : visualisation accélérée, échelle 1 → 20`, puis `échelle rendue` | S |
 | Départ simultané | option « No First/Last moves (BGE) » au salon | `depart : armé`, `interface retenue avant le début du tour`, ordres `retenu, tour pas encore lancé` avant le départ, minuteur gelé, `depart : parti (…)` ; signaux `.bgd_` cachés dans le chat | S (seul : départ immédiat), 2H (vrai test) |
 
