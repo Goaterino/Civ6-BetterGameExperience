@@ -815,15 +815,50 @@ end
 -- machine's version of BGE under their own identity (their Steam ID), and this machine's compact
 -- protocol with their token of the lobby (BGD_SYNCHRO_COMPACTE, salon.lua), in a network game with
 -- POL on. The protocol is announced apart from the version: a build of the same version without
--- them, or a machine whose hooks are not in, announces none and is not counted. As for the chunks, a
--- player back with the announcement they left with does not count: they may be on the stock game.
+-- them, or a machine whose hooks are not in, announces none and is not counted.
+-- A player back with the announcement they left with does not count either: their seat keeps it, and
+-- they may be on the stock game now. With BGE they draw a new one when their lobby opens. Each machine
+-- notes the personal token of a player who leaves; the host also keeps it in its configuration
+-- ("BGD_PARTIS": "id=token,id=token"), which goes through loads and reaches players who join later.
 -- Every other player keeps the game's own messages.
 --   Civ6Proxy_SynchroCompacte(ids) -> "id,id" player IDs of those players, or ""
 if Civ6Proxy_SynchroCompacte ~= nil then
 	local last = nil;
+	local partis = {};
 
 	local function Announce(pc)
 		return string.match(tostring((pc:GetValue("BGD_VERSION"))), "^([^@#:]*)@([^@#:]*)#([^@#:,]*)$");
+	end
+
+	-- The personal token `id` left with: noted here, or by the host.
+	local function Departed(id)
+		if partis[id] ~= nil then return partis[id]; end
+		local host = PlayerConfigurations[Network.GetGameHostPlayerID()];
+		local list = host and host:GetValue("BGD_PARTIS");
+		if type(list) ~= "string" then return nil; end
+		for other, perso in string.gmatch(list, "(%d+)=([^,]+)") do
+			if tonumber(other) == id then return perso; end
+		end
+		return nil;
+	end
+
+	local function NoteDeparture(id)
+		if id == nil or PlayerConfigurations[id] == nil or not GameConfiguration.IsNetworkMultiplayer()
+			or GameConfiguration.IsPlayByCloud() then
+			return;
+		end
+		local _, _, perso = Announce(PlayerConfigurations[id]);
+		if perso == nil or perso == "" then return; end
+		partis[id] = perso;
+		if not Network.IsGameHost() then return; end
+		local mine = PlayerConfigurations[Network.GetLocalPlayerID()];
+		local old = mine:GetValue("BGD_PARTIS");
+		local list = { string.format("%d", id) .. "=" .. perso };
+		for other, p in string.gmatch(type(old) == "string" and old or "", "(%d+)=([^,]+)") do
+			if tonumber(other) ~= id then table.insert(list, other .. "=" .. p); end
+		end
+		mine:SetValue("BGD_PARTIS", table.concat(list, ","));
+		Network.BroadcastPlayerInfo();
 	end
 
 	local function Equipped()
@@ -846,7 +881,7 @@ if Civ6Proxy_SynchroCompacte ~= nil then
 				local ident = perso and string.match(perso, "~(%d+)$");
 				if version == mine and string.match(steam, "^%d+$") and ident == steam
 					and pc:GetValue("BGD_SYNCHRO_COMPACTE") == protocol .. "#" .. perso
-					and not (perso ~= nil and BGD_PartieDepart(id) == perso) then
+					and Departed(id) ~= perso then
 					table.insert(ids, tostring(id));
 				end
 			end
@@ -866,6 +901,13 @@ if Civ6Proxy_SynchroCompacte ~= nil then
 		end
 	end
 
+	-- Before Update below, which the same event also calls.
+	if Events.MultiplayerPrePlayerDisconnected ~= nil then
+		Events.MultiplayerPrePlayerDisconnected.Add(function(id)
+			local ok, err = pcall(NoteDeparture, id);
+			if not ok then BGD_PartieJournal("compact sync: error: " .. tostring(err)); end
+		end);
+	end
 	for _, name in ipairs({ "LoadScreenClose", "PlayerInfoChanged", "MultiplayerPlayerConnected",
 		"MultiplayerPrePlayerDisconnected", "MultiplayerPostPlayerDisconnected", "MultiplayerHostMigrated", "TurnBegin" }) do
 		if Events[name] ~= nil then
