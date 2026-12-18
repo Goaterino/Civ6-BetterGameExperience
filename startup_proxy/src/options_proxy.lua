@@ -185,8 +185,6 @@ local PROXY_REGLAGES = {
 		choix = PROXY_ON_OFF },
 	{ cle = "ui_accord_luxes", defaut = "on", nouveaute_ui = true,
 		choix = PROXY_ON_OFF },
-	{ cle = "ui_delegations_equipe", defaut = "on", nouveaute_ui = true,
-		choix = PROXY_ON_OFF },
 	{ cle = "ui_avancement", defaut = "on", nouveaute_ui = true,
 		choix = PROXY_ON_OFF },
 

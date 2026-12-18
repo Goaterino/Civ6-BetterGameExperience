@@ -1,8 +1,9 @@
 -- ===========================================================================
 -- Civ6RolloverProxy (src/ui_delegations.lua), ajouté par le proxy à la fin de DiplomacyActionView.lua
--- (inclus par XP1, XP2, MPH et BSM), après ui_diplomatie.lua, avec `ui_delegations_equipe=on` (par
--- défaut) : une délégation envoyée par un coéquipier humain est acceptée sans ouvrir l'écran du
--- dirigeant.
+-- (inclus par XP1, XP2, MPH et BSM), après ui_diplomatie.lua : si l'hôte a coché l'option de partie
+-- « Accept teammates' delegations (BGE) » (BGD_DELEGATIONS_EQUIPE, startup_proxy/src/option_partie.lua,
+-- cochée par défaut), une délégation envoyée par un coéquipier humain est acceptée sans ouvrir l'écran
+-- du dirigeant.
 -- La demande d'un humain attend dans une notification DIPLOMACY_SESSION (« Délégation diplomatique en
 -- attente ») : ses valeurs SessionID, FromPlayer, ToPlayer, Initiator et StatementType disent qui
 -- l'envoie et ce qu'elle est. Le clic sur la notification (pNotification:Activate(true),
@@ -13,15 +14,17 @@
 --      un clic. Activée quand le joueur a fini son tour, elle ne fait rien : elle est réactivée quand il
 --      le reprend, ou au début de son tour si elle est arrivée avant. Une demande d'un tour passé n'est
 --      plus réactivée : la session de l'envoyeur s'est fermée au passage du tour, et une réponse ne
---      crée plus la délégation. Sa notification reste, comme sans le réglage. Répondre sans activer la
+--      crée plus la délégation. Sa notification reste, comme sans l'option. Répondre sans activer la
 --      notification (AddResponse sur sa session) ne fait rien ;
 --   2. sur la déclaration, on répond comme le bouton Accepter (CHOICE_POSITIVE,
 --      OnSelectConversationDiplomacyStatement) : DiplomacyManager.AddResponse(session, joueur local,
 --      "POSITIVE"), sans ouvrir l'écran. Les déclarations qui suivent dans la même session ne l'ouvrent
 --      pas non plus ; une session fermée est oubliée (le jeu redonne son numéro).
--- Chaque joueur choisit pour lui : le réglage ne décide que de la réponse de son propre jeu, qui part
--- sur le réseau comme un clic. Une délégation d'une IA ou d'un autre camp, et toute autre demande d'un
--- coéquipier (accord…), attendent le clic et ouvrent l'écran comme avant.
+-- L'option voyage dans la configuration de partie, la même pour tous : chaque machine qui a BGE répond
+-- pour son joueur, et la réponse part sur le réseau comme un clic. Un joueur sans BGE clique comme
+-- avant ; les correctifs POL ne sont pas nécessaires. Option absente (hôte sans cette option, partie
+-- hors réseau) ou décochée : rien n'est accepté d'office. Une délégation d'une IA ou d'un autre camp, et
+-- toute autre demande d'un coéquipier (accord…), attendent le clic et ouvrent l'écran comme avant.
 -- OnDiplomacyStatement n'est défini que dans ce fichier (XP1, XP2 ne le remplacent pas) et LateInitialize
 -- l'inscrit à Events.DiplomacyStatement après ce bloc (OnInit) : c'est l'enveloppe qui est inscrite.
 -- Dans une fonction : les locales du bloc ne comptent pas dans les registres du fichier.
@@ -36,6 +39,12 @@
 	-- Notifications de demandes à activer (numéro -> { session, tour d'arrivée }), jusqu'à leur retrait.
 	local enAttente = {};
 
+	-- Lue à chaque demande, jamais retenue : la partie suivante peut avoir l'autre choix.
+	local function OptionCochee()
+		local v = GameConfiguration.GetValue("BGD_DELEGATIONS_EQUIPE");
+		return v == true or v == 1;
+	end
+
 	local function DUnCoequipier(fromPlayer, toPlayer, initiator, statementType)
 		local localPlayer = Game.GetLocalPlayer();
 		if toPlayer ~= localPlayer or fromPlayer == localPlayer or initiator ~= fromPlayer then
@@ -47,7 +56,7 @@
 		local envoyeur = Players[fromPlayer];
 		local joueur = Players[toPlayer];
 		return envoyeur ~= nil and joueur ~= nil and envoyeur:IsHuman()
-			and envoyeur:GetTeam() == joueur:GetTeam();
+			and envoyeur:GetTeam() == joueur:GetTeam() and OptionCochee();
 	end
 
 	local function DeclarationDUnCoequipier(fromPlayer, toPlayer, kVariants)

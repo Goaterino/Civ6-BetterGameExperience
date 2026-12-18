@@ -371,9 +371,10 @@ pub fn patch_in_game(src: &[u8]) -> Result<Vec<u8>, String> {
 
 pub(crate) const DIPLOMATIE_BLOCK: &str = include_str!("ui_diplomatie.lua");
 pub(crate) const DIPLOMATIE_DONE: &str = "écran diplomatique refermé si son ouverture échoue";
-/// Bloc du réglage `ui_delegations_equipe` (DiplomacyActionView.lua, après `ui_diplomatie.lua`).
+/// Bloc de l'option de partie `BGD_DELEGATIONS_EQUIPE` (DiplomacyActionView.lua, après
+/// `ui_diplomatie.lua`).
 pub(crate) const DELEGATIONS_BLOCK: &str = include_str!("ui_delegations.lua");
-pub(crate) const DELEGATIONS_DONE: &str = "délégations des coéquipiers humains acceptées";
+pub(crate) const DELEGATIONS_DONE: &str = "délégations des coéquipiers humains acceptées si l'option de partie est cochée";
 
 /// Interface masquée pour toujours après une erreur à l'ouverture de l'écran diplomatique (rapport
 /// BGE-DB5687). `ui_diplomatie.lua`, ajouté à la fin de DiplomacyActionView.lua, referme l'écran.
@@ -388,9 +389,10 @@ pub fn patch_diplomacy_action_view(src: &[u8]) -> Result<Vec<u8>, String> {
     Ok(append_blocks(src, &[DIPLOMATIE_BLOCK]))
 }
 
-/// DiplomacyActionView.lua suivi de `ui_delegations.lua` (réglage `ui_delegations_equipe`) : la
-/// délégation d'un coéquipier humain est acceptée sans ouvrir l'écran du dirigeant. Le bloc active la
-/// notification de la demande, enveloppe `OnDiplomacyStatement` et répond par
+/// DiplomacyActionView.lua suivi de `ui_delegations.lua` : avec l'option de partie
+/// `BGD_DELEGATIONS_EQUIPE` (option_partie.lua, proxy de démarrage), lue par le bloc à chaque demande,
+/// la délégation d'un coéquipier humain est acceptée sans ouvrir l'écran du dirigeant. Le bloc active
+/// la notification de la demande, enveloppe `OnDiplomacyStatement` et répond par
 /// `DiplomacyManager.AddResponse`.
 pub fn patch_delegations(src: &[u8]) -> Result<Vec<u8>, String> {
     let has = |pat: &str| src.windows(pat.len()).any(|w| w == pat.as_bytes());

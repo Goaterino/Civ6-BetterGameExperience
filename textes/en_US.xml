@@ -272,12 +272,6 @@
 		<Row Tag="LOC_BGD_OPT_UI_ACCORD_LUXES_AIDE" Language="en_US">
 			<Text>In the deal screen, each player's available luxuries are followed by greyed-out icons for the luxuries that player holds but cannot trade: copies received from another deal, a city-state or another source. A column then shows every luxury its player has: you can see whether the other side already has the one you offer, and whether the copy you give is your last. Without this option, the game only lists what can be traded. Display only: no effect on other players.</Text>
 		</Row>
-		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_NOM" Language="en_US">
-			<Text>Accept teammates' delegations automatically</Text>
-		</Row>
-		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_AIDE" Language="en_US">
-			<Text>A delegation that a human teammate sends you is accepted at once, as if you had accepted it yourself, without opening the leader screen. Delegations from AI players or other teams, and every other request, open the screen as before.</Text>
-		</Row>
 		<Row Tag="LOC_BGD_QUARTIER_REDUCTION" Language="en_US">
 			<Text>District discount: -{1}% (you have fewer of this district than your average).</Text>
 		</Row>
@@ -502,6 +496,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="en_US">
 			<Text>Hides BetterGameExperience's advanced indicators for every player: science and culture already put in and total cost of the current technology and civic (x/y), science and culture kept in excess (+z), and the production stored by cities. Off by default.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_NOM" Language="en_US">
+			<Text>Accept teammates' delegations (BGE)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="en_US">
+			<Text>In team games, a delegation sent by a human teammate is accepted at once, without opening the leader screen, for every player with BetterGameExperience. Delegations from AI players or other teams, and every other request, open the screen as before. On by default.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="en_US">
 			<Text>All players have BetterGameExperience {1}: POL fixes enabled.</Text>

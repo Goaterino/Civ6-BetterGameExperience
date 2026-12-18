@@ -9,7 +9,8 @@
 -- 3. Les notifications : seule celle d'une délégation d'un coéquipier humain est activée, à son
 --    arrivée puis au début du tour et à la reprise du tour, jusqu'à son retrait, l'acceptation ou la
 --    fin de son tour d'arrivée.
--- 4. L'enveloppe est bien ce que LateInitialize inscrit, et un bloc sans OnDiplomacyStatement ne fait rien.
+-- 4. L'option de partie, lue à chaque demande : décochée ou absente, tout va à l'écran.
+-- 5. L'enveloppe est bien ce que LateInitialize inscrit, et un bloc sans OnDiplomacyStatement ne fait rien.
 
 local dir = arg[0]:match("^(.*)[/\\]") or ".";
 local function ReadFile(path)
@@ -68,6 +69,9 @@ local function NewEnv(opts)
 	local env = setmetatable({}, { __index = _G });
 	env.print = function(s) m.printed[#m.printed + 1] = s; end
 	m.tour = 4;
+	-- L'option de partie BGD_DELEGATIONS_EQUIPE, cochée par défaut.
+	m.option = true;
+	env.GameConfiguration = { GetValue = function(k) if k == "BGD_DELEGATIONS_EQUIPE" then return m.option; end end };
 	env.Game = { GetLocalPlayer = function() return 0; end, GetCurrentGameTurn = function() return m.tour; end };
 	local function P(human, team)
 		return { IsHuman = function() return human; end, GetTeam = function() return team; end };
@@ -251,7 +255,26 @@ do
 	Check(n == 2, "activation en échec au début du tour : notification laissée une fois pour toutes");
 end
 
--- 4. Ce que LateInitialize inscrit, et un fichier sans OnDiplomacyStatement.
+-- 4. L'option de partie.
+do
+	local m = NewEnv();
+	Load(m);
+	for _, v in ipairs({ false, 0, "absente" }) do
+		if v == "absente" then m.option = nil; else m.option = v; end
+		local ecran, activees = #m.ecran, #m.activees;
+		Notif(m, 40, 0, Demande(20, 1, 0, 1));
+		m.env.OnDiplomacyStatement(1, 0, Stmt(20, 1));
+		Check(#m.responses == 0 and #m.activees == activees and #m.ecran == ecran + 1,
+			"option " .. tostring(v) .. " : notification laissée, écran ouvert");
+	end
+	-- Même session du jeu, partie suivante : l'option est relue.
+	m.option = 1;
+	Notif(m, 41, 0, Demande(21, 1, 0, 1));
+	m.env.OnDiplomacyStatement(1, 0, Stmt(21, 1));
+	Check(#m.responses == 1 and #m.activees == 1, "option 1 : acceptée");
+end
+
+-- 5. Ce que LateInitialize inscrit, et un fichier sans OnDiplomacyStatement.
 do
 	local m = NewEnv();
 	local env = m.env;

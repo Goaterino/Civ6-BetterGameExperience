@@ -51,10 +51,6 @@
 //!   "available" column of the deal screen, the luxuries a player holds but cannot trade (from
 //!   another deal, a city-state) follow the tradeable ones, greyed out, on both sides ; their
 //!   tooltip names the city-state, or the deal's partner and its turns left ;
-//! - `ui_delegations_equipe=on|off` (on) : ajoute `ui_delegations.lua` à DiplomacyActionView.lua,
-//!   après `ui_diplomatie.lua`. Une délégation envoyée par un coéquipier humain est acceptée sans
-//!   ouvrir l'écran du dirigeant : sa notification est activée comme par un clic, et la déclaration
-//!   qui en sort reçoit la réponse du bouton Accepter ;
 //! - `ui_rendements=on|off` (on, lu par `rendements_empire`) : ajoute `ui_rendements.lua` à
 //!   TopPanel.lua. Le bandeau redessine ses rendements après un gouverneur ou un personnage
 //!   illustre, dont `rendements_empire` refait les instantanés (empire_yields/README.md).
@@ -92,7 +88,6 @@ static LOGEMENT: AtomicBool = AtomicBool::new(true);
 static ESPIONS: AtomicBool = AtomicBool::new(true);
 static ACCORD_QUANTITES: AtomicBool = AtomicBool::new(true);
 static ACCORD_LUXES: AtomicBool = AtomicBool::new(true);
-static DELEGATIONS: AtomicBool = AtomicBool::new(true);
 /// Les calques sont définis dans le dernier CityBannerInstances.xml lu : le bloc Lua, qui s'en
 /// sert, n'est ajouté qu'à cette condition.
 static XML_PATCHED: AtomicBool = AtomicBool::new(false);
@@ -160,10 +155,6 @@ pub fn set_accord_luxes(on: bool) {
     ACCORD_LUXES.store(on, Ordering::Relaxed);
 }
 
-pub fn set_delegations_equipe(on: bool) {
-    DELEGATIONS.store(on, Ordering::Relaxed);
-}
-
 pub fn set_merveilles(on: bool) {
     MERVEILLES.store(on, Ordering::Relaxed);
 }
@@ -189,7 +180,6 @@ fn active() -> bool {
         || ESPIONS.load(Ordering::Relaxed)
         || ACCORD_QUANTITES.load(Ordering::Relaxed)
         || ACCORD_LUXES.load(Ordering::Relaxed)
-        || DELEGATIONS.load(Ordering::Relaxed)
         || crate::debordement::pose()
         || crate::rendements_empire::enabled()
         || crate::mods_ui::any()
@@ -661,7 +651,7 @@ unsafe fn patch_ui(l: *mut c_void, chunk: &str, src: &[u8], what: &mut Vec<Strin
         if file == "ProductionPanel.lua" {
             return production_extras(l, fixed.as_deref().unwrap_or(src), what).or(fixed);
         }
-        if file == "DiplomacyActionView.lua" && DELEGATIONS.load(Ordering::Relaxed) {
+        if file == "DiplomacyActionView.lua" {
             return match patch_delegations(fixed.as_deref().unwrap_or(src)) {
                 Ok(text) => {
                     what.push(DELEGATIONS_DONE.into());

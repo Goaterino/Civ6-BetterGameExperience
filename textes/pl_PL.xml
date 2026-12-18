@@ -272,12 +272,6 @@
 		<Row Tag="LOC_BGD_OPT_UI_ACCORD_LUXES_AIDE" Language="pl_PL">
 			<Text>Na ekranie umowy po dostępnych zasobach luksusowych każdego gracza pojawiają się wyszarzone ikony zasobów luksusowych, które gracz posiada, ale nie może ich wymienić: sztuk otrzymanych z innej umowy, od miasta-państwa lub z innego źródła. Kolumna pokazuje wtedy wszystkie zasoby luksusowe swojego gracza: widać, czy druga strona ma już ten, który oferujesz, i czy oddawana sztuka jest twoją ostatnią. Bez tej opcji gra pokazuje tylko to, co można wymienić. Tylko wyświetlanie: bez wpływu na innych graczy.</Text>
 		</Row>
-		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_NOM" Language="pl_PL">
-			<Text>Automatyczne przyjmowanie delegacji sojuszników z drużyny</Text>
-		</Row>
-		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_AIDE" Language="pl_PL">
-			<Text>Delegacja, którą wysyła ci sojusznik z drużyny sterowany przez człowieka, jest od razu przyjmowana, tak jakbyś przyjął ją sam, bez otwierania ekranu przywódcy. Delegacje od SI lub innych drużyn oraz wszystkie inne prośby otwierają ekran jak dotąd.</Text>
-		</Row>
 		<Row Tag="LOC_BGD_QUARTIER_REDUCTION" Language="pl_PL">
 			<Text>Zniżka dzielnicy: -{1}% (masz mniej dzielnic tego typu niż twoja średnia).</Text>
 		</Row>
@@ -502,6 +496,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="pl_PL">
 			<Text>Ukrywa przed wszystkimi graczami zaawansowane wskaźniki BetterGameExperience: nauka i kultura już włożone oraz całkowity koszt bieżącej technologii i idei (x/y), nauka i kultura zachowane jako nadwyżka (+z) oraz produkcja zachowana przez miasta. Domyślnie wyłączone.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_NOM" Language="pl_PL">
+			<Text>Przyjmowanie delegacji sojuszników z drużyny (BGE)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="pl_PL">
+			<Text>W grach drużynowych delegacja wysłana przez sojusznika z drużyny sterowanego przez człowieka jest od razu przyjmowana, bez otwierania ekranu przywódcy, u wszystkich graczy z BetterGameExperience. Delegacje od SI lub innych drużyn oraz wszystkie inne prośby otwierają ekran jak dotąd. Domyślnie włączone.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="pl_PL">
 			<Text>Wszyscy gracze mają BetterGameExperience {1}: poprawki POL włączone.</Text>

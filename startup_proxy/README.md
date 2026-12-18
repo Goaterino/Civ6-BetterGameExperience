@@ -1389,9 +1389,10 @@ cd startup_proxy && cargo build --release
   ```bash
   lua startup_proxy/tests/test_maj.lua
   ```
-- Le bloc des options de partie « No First/Last moves (BGE) » (cochée par défaut) et « Disable
-  Advanced UI indicators (BGE) » (décochée par défaut, juste en dessous) (`option_partie.lua`, à la
-  fin de `SetupParameters.lua`) : lignes ajoutées à `Parameters` avant chaque lecture des options,
+- Le bloc des options de partie « No First/Last moves (BGE) » (cochée par défaut), « Disable
+  Advanced UI indicators (BGE) » (décochée par défaut, juste en dessous), signaux d'équipe (décochée)
+  et délégations des coéquipiers acceptées (cochée) (`option_partie.lua`, à la fin de
+  `SetupParameters.lua`) : lignes ajoutées à `Parameters` avant chaque lecture des options,
   sans doublon, valeur par défaut remise sur une ligne d'une version précédente, cache vidé,
   libellés français et anglais, écriture refusée sans casser l'écran ; options grisées chez un hôte
   dont BetterGameExperience est désactivé (`actif=off` ou proxy de GameCore absent, native

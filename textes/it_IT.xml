@@ -272,12 +272,6 @@
 		<Row Tag="LOC_BGD_OPT_UI_ACCORD_LUXES_AIDE" Language="it_IT">
 			<Text>Nella schermata degli accordi, dopo le risorse di lusso disponibili di ogni giocatore compaiono icone in grigio per quelle che il giocatore possiede ma non può scambiare: copie ricevute da un altro accordo, da una città-stato o da un'altra fonte. Una colonna mostra così tutte le risorse di lusso del suo giocatore: si vede se l'altra parte ha già quella che le offri e se la copia che cedi è l'ultima. Senza questa opzione, il gioco elenca solo ciò che si può scambiare. Solo visualizzazione: nessun effetto sugli altri giocatori.</Text>
 		</Row>
-		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_NOM" Language="it_IT">
-			<Text>Accetta automaticamente le delegazioni dei compagni</Text>
-		</Row>
-		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_AIDE" Language="it_IT">
-			<Text>Una delegazione che ti invia un compagno umano viene accettata subito, come se l'avessi accettata tu, senza aprire la schermata del leader. Le delegazioni dell'IA o di altre squadre, e ogni altra richiesta, aprono la schermata come prima.</Text>
-		</Row>
 		<Row Tag="LOC_BGD_QUARTIER_REDUCTION" Language="it_IT">
 			<Text>Sconto del distretto: -{1}% (hai meno distretti di questo tipo della tua media).</Text>
 		</Row>
@@ -502,6 +496,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="it_IT">
 			<Text>Nasconde a tutti i giocatori gli indicatori avanzati di BetterGameExperience: scienza e cultura già investite e costo totale della tecnologia e del civismo in corso (x/y), scienza e cultura conservate in eccedenza (+z), e la produzione conservata dalle città. Disattivata per impostazione predefinita.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_NOM" Language="it_IT">
+			<Text>Accetta le delegazioni dei compagni (BGE)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="it_IT">
+			<Text>Nelle partite a squadre, una delegazione inviata da un compagno umano viene accettata subito, senza aprire la schermata del leader, per tutti i giocatori che hanno BetterGameExperience. Le delegazioni dell'IA o di altre squadre, e ogni altra richiesta, aprono la schermata come prima. Attivata per impostazione predefinita.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="it_IT">
 			<Text>Tutti i giocatori hanno BetterGameExperience {1}: correzioni POL attive.</Text>

@@ -243,9 +243,6 @@ pub(crate) fn read_config() {
         if let Some(v) = line.trim().strip_prefix("ui_accord_luxes=") {
             ui::set_accord_luxes(v.trim() != "off");
         }
-        if let Some(v) = line.trim().strip_prefix("ui_delegations_equipe=") {
-            ui::set_delegations_equipe(v.trim() != "off");
-        }
         if let Some(v) = line.trim().strip_prefix("ui_avancement=") {
             ui::set_avancement(v.trim() != "off");
         }
@@ -357,7 +354,6 @@ const NOUVEAUTES_UI: &[(&str, fn())] = &[
     ("ui_espions", || ui::set_espions(false)),
     ("ui_accord_quantites", || ui::set_accord_quantites(false)),
     ("ui_accord_luxes", || ui::set_accord_luxes(false)),
-    ("ui_delegations_equipe", || ui::set_delegations_equipe(false)),
     ("ui_avancement", || ui::set_avancement(false)),
     ("ui_charges", || mods_ui::set_charges(false)),
     ("ui_routes", || mods_ui::set_routes(false)),

@@ -272,12 +272,6 @@
 		<Row Tag="LOC_BGD_OPT_UI_ACCORD_LUXES_AIDE" Language="ja_JP">
 			<Text>取引画面で、各プレイヤーの提供可能な高級資源の後に、所有しているが取引できない高級資源 (他の取引、都市国家、その他の入手元から得たもの) をグレーのアイコンで表示します。これにより、各列にそのプレイヤーが持つ高級資源がすべて表示され、提案する高級資源を相手がすでに持っているか、渡す分が最後の 1 つかどうかが分かります。このオプションがない場合、ゲームは取引できるものしか表示しません。表示のみ：他のプレイヤーには影響しません。</Text>
 		</Row>
-		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_NOM" Language="ja_JP">
-			<Text>チームメイトの使節を自動で受け入れる</Text>
-		</Row>
-		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_AIDE" Language="ja_JP">
-			<Text>人間のチームメイトが派遣した使節は、指導者画面を開かずに、自分で受け入れたのと同じようにすぐ受け入れられます。AI や他のチームからの使節、その他の要請では、これまでどおり画面が開きます。</Text>
-		</Row>
 		<Row Tag="LOC_BGD_QUARTIER_REDUCTION" Language="ja_JP">
 			<Text>区域の割引: -{1}% (この種類の区域数が平均より少ない)。</Text>
 		</Row>
@@ -502,6 +496,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="ja_JP">
 			<Text>全プレイヤーに対して BetterGameExperience の詳細インジケーターを非表示にします: 研究中のテクノロジーと社会制度に投入済みの科学力・文化力と総コスト (x/y)、超過分として保持された科学力・文化力 (+z)、都市が蓄えている生産力。既定ではオフ。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_NOM" Language="ja_JP">
+			<Text>チームメイトの使節を受け入れる（BGE）</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="ja_JP">
+			<Text>チーム戦では、人間のチームメイトが派遣した使節は、BetterGameExperience を導入している全プレイヤーで、指導者画面を開かずにすぐ受け入れられます。AI や他のチームからの使節、その他の要請では、これまでどおり画面が開きます。既定ではオン。</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="ja_JP">
 			<Text>全プレイヤーが BetterGameExperience {1} を使用中: POL 修正は有効です。</Text>

@@ -1073,6 +1073,10 @@ BGD.CFG_MODS_EXCLUS = { ["863cf39b-8e3e-4dd9-aab1-1b4d4a66dabd"] = true };
 
 -- BGE's own game options (option_partie.lua), counted even where Parameters lacks them.
 BGD.CFG_CLES_BGE = { "BGD_DEPART_SIMULTANE", "BGD_INDICATEURS_OFF", "BGD_TEAM_PINGS" };
+-- Newer game options that only act on each machine's own interface: no difference can desync the game.
+-- Left out of the fingerprint: versions without them (0.15.0, 0.16.0) don't count them, and would be
+-- told to join again. A change still takes this machine's "Ready" back.
+BGD.CFG_CLES_INTERFACE = { BGD_DELEGATIONS_EQUIPE = true };
 
 -- Byte order of SQLite's ORDER BY (BINARY), whatever the locale of the script engine.
 local function BGD_OctetsAvant(x, y)
@@ -1140,16 +1144,19 @@ function BGD.ConfigTexte(v, out, profondeur)
 	end
 end
 
--- The settings of this machine, as one text; nil if they cannot be read.
-function BGD.Empreinte()
+-- The settings of this machine, as one text; nil if they cannot be read. `comparee`: those compared
+-- between machines (without BGD.CFG_CLES_INTERFACE).
+function BGD.Empreinte(comparee)
 	local ok, texte = pcall(function()
 		local out = {};
 		for _, c in ipairs(BGD.ConfigCles()) do
-			local v;
-			if c[1] == "Game" then v = GameConfiguration.GetValue(c[2]); else v = MapConfiguration.GetValue(c[2]); end
-			table.insert(out, c[1] .. "." .. c[2] .. "=");
-			BGD.ConfigTexte(v, out, 0);
-			table.insert(out, ";");
+			if not (comparee and BGD.CFG_CLES_INTERFACE[c[2]]) then
+				local v;
+				if c[1] == "Game" then v = GameConfiguration.GetValue(c[2]); else v = MapConfiguration.GetValue(c[2]); end
+				table.insert(out, c[1] .. "." .. c[2] .. "=");
+				BGD.ConfigTexte(v, out, 0);
+				table.insert(out, ";");
+			end
 		end
 		table.insert(out, "ruleset=" .. tostring(GameConfiguration.GetRuleSet ~= nil and GameConfiguration.GetRuleSet()) .. ";");
 		table.insert(out, "script=" .. tostring(MapConfiguration.GetScript ~= nil and MapConfiguration.GetScript()) .. ";");
@@ -1196,7 +1203,7 @@ end
 -- Host: the configuration to everyone again, then its fingerprint, privately to each player.
 function BGD.HoteEnvoieConfig(raison)
 	if not BGD_Concerne() or not Network.IsGameHost() then return; end
-	local texte = BGD.Empreinte();
+	local texte = BGD.Empreinte(true);
 	if texte == nil then return; end
 	BGD.cfgRenvoi = nil;
 	Network.BroadcastGameConfig();
@@ -1217,7 +1224,7 @@ end
 function BGD.ConfigComparer(final)
 	local attente = BGD.cfgAttente;
 	if attente == nil then return; end
-	local texte = BGD.Empreinte();
+	local texte = BGD.Empreinte(true);
 	if texte == nil then
 		BGD.cfgAttente = nil;
 		return;

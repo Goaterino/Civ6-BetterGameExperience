@@ -272,12 +272,6 @@
 		<Row Tag="LOC_BGD_OPT_UI_ACCORD_LUXES_AIDE" Language="de_DE">
 			<Text>Im Abkommensbildschirm folgen auf die verfügbaren Luxusgüter jedes Spielers ausgegraute Symbole für die Luxusgüter, die dieser Spieler besitzt, aber nicht handeln kann: Exemplare aus einem anderen Abkommen, von einem Stadtstaat oder aus einer anderen Quelle. Eine Spalte zeigt damit alle Luxusgüter ihres Spielers: Ihr seht, ob die Gegenseite das angebotene Luxusgut schon hat und ob das abgegebene Exemplar euer letztes ist. Ohne diese Option listet das Spiel nur auf, was gehandelt werden kann. Nur Anzeige: keine Auswirkung auf andere Spieler.</Text>
 		</Row>
-		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_NOM" Language="de_DE">
-			<Text>Delegationen von Teammitgliedern automatisch annehmen</Text>
-		</Row>
-		<Row Tag="LOC_BGD_OPT_UI_DELEGATIONS_EQUIPE_AIDE" Language="de_DE">
-			<Text>Eine Delegation, die euch ein menschliches Teammitglied schickt, wird sofort angenommen, als hättet ihr sie selbst angenommen, ohne den Anführerbildschirm zu öffnen. Delegationen von KI-Spielern oder anderen Teams und alle anderen Anfragen öffnen den Bildschirm wie bisher.</Text>
-		</Row>
 		<Row Tag="LOC_BGD_QUARTIER_REDUCTION" Language="de_DE">
 			<Text>Bezirksrabatt: -{1} % (weniger Bezirke dieses Typs als euer Durchschnitt).</Text>
 		</Row>
@@ -502,6 +496,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="de_DE">
 			<Text>Blendet die erweiterten Anzeigen von BetterGameExperience für alle Spieler aus: bereits investierte Wissenschaft und Kultur sowie Gesamtkosten der aktuellen Technologie und Ausrichtung (x/y), überschüssig gespeicherte Wissenschaft und Kultur (+z) und die von Städten gespeicherte Produktion. Standardmäßig aus.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_NOM" Language="de_DE">
+			<Text>Delegationen von Teammitgliedern annehmen (BGE)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="de_DE">
+			<Text>In Teamspielen wird eine Delegation eines menschlichen Teammitglieds bei allen Spielern mit BetterGameExperience sofort angenommen, ohne den Anführerbildschirm zu öffnen. Delegationen von KI-Spielern oder anderen Teams und alle anderen Anfragen öffnen den Bildschirm wie bisher. Standardmäßig an.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="de_DE">
 			<Text>Alle Spieler haben BetterGameExperience {1}: POL-Korrekturen aktiv.</Text>
