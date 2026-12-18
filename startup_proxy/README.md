@@ -1058,10 +1058,14 @@ diagnostic) :
   (`messages_retenus`) de vider sa file, et l'application ne lance pas de nouvelle tâche de GameCore
   (la condition qui saute ce lancement est redirigée) : elle vide sa file au creux suivant. Chaque
   événement suivi coûte ainsi à GameCore le reste de l'image (17 à 27 ms en moyenne, plus sur une
-  machine lente), et les tours d'IA riches en tels événements s'allongent. Derrière une animation
-  d'unité ou une fenêtre qui retient la file des événements, GameCore attend jusqu'à 2 s ; ensuite,
-  plus rien n'est retenu jusqu'à la distribution suivante, et ces événements-là tournent au moment
-  d'origine sur cette machine (la divergence d'origine peut revenir). Leurs distributions tardives
+  machine lente), et les tours d'IA riches en tels événements s'allongent. Une animation de combat,
+  une tempête ou une fenêtre garde en cours l'événement qui l'a lancée, et la file des événements
+  attend qu'elle le rende, sur les seules machines qui la montrent. Après 2 s, l'application vide la
+  file sans l'attendre, jusqu'à ce que plus rien ne la garde : l'animation ou la fenêtre continue, et
+  les écouteurs tournent au même point de la partie que sur les autres machines. Si la file ne se vide
+  toujours pas après 4 s, plus rien n'est retenu jusqu'à la distribution suivante, et ces
+  événements-là tournent au moment d'origine sur cette machine (la divergence d'origine peut
+  revenir). Leurs distributions tardives
   comptent alors pour des événements plus récents, dont la retenue peut finir trop tôt tant que ce
   retard n'est pas résorbé ; un appel direct du relais d'un événement peut aussi finir une retenue en
   cours. Les comptes repartent de zéro au début de chaque chargement (export

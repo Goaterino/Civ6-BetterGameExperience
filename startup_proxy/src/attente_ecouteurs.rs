@@ -32,20 +32,30 @@
 //! avant le premier événement de la partie. Rien n'est retenu avant la première distribution vue
 //! (au début d'un chargement, l'application ne vide pas encore la file). Pas à l'écran de
 //! chargement : quand il se ferme, l'application distribue déjà, et une remise à zéro là laisserait
-//! le premier événement de la partie au moment d'origine. Au-delà de `DELAI_MS` sans
-//! distribution, la retenue cesse jusqu'à la distribution suivante, et ce qui restait en file n'est
-//! plus attendu : ces événements-là tournent au moment d'origine, propre à chaque machine, et la
-//! divergence d'origine peut revenir. Leurs distributions tardives comptent ensuite pour des
-//! événements plus récents, dont la retenue peut finir trop tôt tant que ce retard n'est pas
-//! résorbé. Un appel direct du relais (hors de la file) ne fait pas avancer le compte au-delà de ce
+//! le premier événement de la partie au moment d'origine.
+//!
+//! L'application garde parfois elle-même des événements en file : une animation de combat (même en
+//! combat rapide), une tempête ou une fenêtre (`UI.ReferenceCurrentEvent`) garde en cours l'événement
+//! qui l'a lancée (compte en `+44h` de l'événement), et les suivants attendent qu'elle le rende, sur
+//! les seules machines qui la montrent. Au-delà de `DELAI_MS`, la file n'attend plus : l'appel qui la
+//! vide (`6d420`, une fois par image) est redirigé, et le réglage que l'exe y écrit juste avant
+//! (`+48h` : attendre ou non les événements en cours, 0 hors de la partie) est mis à 0, jusqu'à ce que
+//! plus rien ne garde la file. L'animation ou la fenêtre continue et rend son événement comme
+//! d'habitude ; les écouteurs, eux, tournent pendant que GameCore les attend encore, donc au même
+//! point de la partie que sur les autres machines.
+//!
+//! Si rien n'est distribué malgré cela (`ABANDON_MS`), la retenue cesse jusqu'à la distribution
+//! suivante, et ce qui restait en file n'est plus attendu : ces événements-là tournent au moment
+//! d'origine, propre à chaque machine, et la divergence d'origine peut revenir. Leurs distributions
+//! tardives comptent ensuite pour des événements plus récents, dont la retenue peut finir trop tôt
+//! tant que ce retard n'est pas résorbé. Un appel direct du relais (hors de la file) ne fait pas avancer le compte au-delà de ce
 //! qui a été rangé, mais il compte comme une distribution : il peut finir une retenue en cours.
 //!
 //! Événements suivis (`EVENEMENTS`) : ceux qu'écoutent les scripts de gameplay des mods courants, et
 //! qui tombent pendant le tour des IA. Chacun coûte à GameCore le reste de l'image du fil de
 //! l'application : une retenue dure en général une ou deux images (17 à 27 ms en moyenne, plus sur
-//! une machine lente), et les tours d'IA riches en tels événements s'allongent. L'application garde
-//! parfois elle-même des événements en file, derrière une animation d'unité ou une fenêtre qui retient
-//! la file des événements : la retenue dure alors jusqu'à la fin de l'animation, ou `DELAI_MS`.
+//! une machine lente), et les tours d'IA riches en tels événements s'allongent. Derrière une animation
+//! ou une fenêtre, elle dure jusqu'à sa fin, ou `DELAI_MS`.
 //!
 //! Correctif POL à bit (`POL_BIT_ATTENTE_ECOUTEURS`, version.rs) : il change le moment où des scripts
 //! de gameplay agissent sur la partie, donc seulement quand `salon::pol_bit` le dit en partie réseau
@@ -56,7 +66,7 @@
 //! réglage joueur : seuls les builds de diagnostic (feature `diag`) lisent `attente_ecouteurs=on|off`
 //! dans `rollover_proxy.cfg`. Journal : `event wait: ...`.
 
-use crate::attente_ecouteurs_regle::{Attente, Bilan, Issue, Note, DELAI_MS, N};
+use crate::attente_ecouteurs_regle::{Attente, Bilan, Issue, Note, Passage, ABANDON_MS, DELAI_MS, FILES, FILE_ACTIVE, N};
 use crate::pe::Image;
 use crate::{exe, log, motifs, win};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
@@ -98,6 +108,7 @@ static INSTALLE: AtomicBool = AtomicBool::new(false);
 /// Cibles d'origine des appels redirigés.
 static SORTIES: [AtomicUsize; N] = [const { AtomicUsize::new(0) }; N];
 static DISTRIBUTIONS: [AtomicUsize; N] = [const { AtomicUsize::new(0) }; N];
+static VIDAGE: AtomicUsize = AtomicUsize::new(0);
 
 static BILAN: Mutex<Bilan> = Mutex::new(Bilan::NEUF);
 static LOGS: AtomicU32 = AtomicU32::new(0);
@@ -112,11 +123,11 @@ fn log_limited(msg: &str) {
 fn noter(issue: &Issue) {
     let note = BILAN.lock().unwrap_or_else(|p| p.into_inner()).noter(issue);
     match note {
-        Some(Note::Bilan { retenues, moyenne_ms, max_ms, delais }) => {
-            log_limited(&format!("{retenues} holds, {moyenne_ms:.1} ms on average, {max_ms:.0} ms at most, {delais} timeouts"))
-        }
+        Some(Note::Bilan { retenues, moyenne_ms, max_ms, passages, delais }) => log_limited(&format!(
+            "{retenues} holds, {moyenne_ms:.1} ms on average, {max_ms:.0} ms at most, {passages} held queues run, {delais} timeouts"
+        )),
         Some(Note::Delai) => {
-            log_limited(&format!("events not run by the game after {DELAI_MS} ms, GameCore goes on without waiting until the next one"))
+            log_limited(&format!("events not run by the game after {ABANDON_MS} ms, GameCore goes on without waiting until the next one"))
         }
         None => {}
     }
@@ -144,6 +155,7 @@ pub fn nouvelle_partie() {
 }
 
 type Sortie = unsafe extern "system" fn(usize);
+type Vidage = unsafe extern "system" fn(usize);
 type Distribution = unsafe extern "system-unwind" fn(usize, usize) -> usize;
 
 /// Remplace la sortie de section critique du puits de l'événement `E`.
@@ -173,6 +185,17 @@ unsafe extern "system" fn sans_tache() -> u32 {
     }
     let origine: Porte = std::mem::transmute::<usize, Porte>(PORTE.load(Ordering::Relaxed));
     origine()
+}
+
+/// Remplace, sur le fil de l'application, l'appel qui vide la file des événements (une fois par image,
+/// sans tâche de GameCore en cours).
+unsafe extern "system" fn vider(gestionnaire: usize) {
+    if ATTENTE.avant_de_vider(gestionnaire, Instant::now()) == Passage::Debut {
+        BILAN.lock().unwrap_or_else(|p| p.into_inner()).passage();
+        log_limited(&format!("events still held by an animation or a window after {DELAI_MS} ms, the queue runs without waiting for it"));
+    }
+    let origine: Vidage = std::mem::transmute::<usize, Vidage>(VIDAGE.load(Ordering::Relaxed));
+    origine(gestionnaire);
 }
 
 const SORTIES_HOOKS: [Sortie; N] = [sortie::<0>, sortie::<1>, sortie::<2>];
@@ -229,6 +252,47 @@ const LANCEMENT_MAX: usize = 0x40;
 /// La condition qui saute le lancement, entière : `xor eax,eax ; cmp [rip+x],eax ; setne al ; ret`.
 /// Une simple lecture : la sauter pendant une retenue ne saute rien d'autre.
 const CONDITION: &str = "33 C0 39 05 ?? ?? ?? ?? 0F 95 C0 C3";
+
+/// Le fil de l'application, une fois par image, sans tâche en cours : `mov eax,[gestionnaire+4] ;
+/// lea rbx,[gestionnaire] ; movsd xmm2,[...] ; lea r9,[...] ; lea rdx,[rax+rax*8] ; add rdx,rdx ;
+/// mov [rbx+rdx*8+68h],cl` (`ATTENDRE` de la file active), puis `lea rdx,[nom] ; lea rcx,[rsp+20h] ;
+/// call profiler ; mov rcx,rbx ; call vider`.
+const VIDAGE_APPEL: &str = "8B 05 ?? ?? ?? ?? 48 8D 1D ?? ?? ?? ?? F2 0F 10 15 ?? ?? ?? ?? 4C 8D 0D ?? ?? ?? ?? 48 8D 14 C0 48 03 D2 88 4C D3 68 48 8D 15 ?? ?? ?? ?? 48 8D 4C 24 20 E8 ?? ?? ?? ?? 48 8B CB E8";
+/// Dans `vider`, avant de mettre en cours chaque événement : `cmp byte [r14+48h],0 ; lea r13,[rbx+10h] ;
+/// je` (sans attente, rien ne le bloque).
+const VIDAGE_TEST: &str = "41 80 7E 48 00 4C 8D 6B 10 74";
+
+/// La section critique d'une file.
+const SECTION: usize = 0x50;
+
+/// En adresses relatives : l'appel qui vide la file des événements, et le gestionnaire des files.
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub struct Vidange {
+    pub appel: u32,
+    pub gestionnaire: u32,
+}
+
+/// `sites` : les puits et les fiches doivent être ceux de ce gestionnaire.
+pub fn locate_vidage(img: &Image, sites: &[Sites; N]) -> Result<Vidange, String> {
+    let text = img.section(".text").ok_or(".text not found")?;
+    let code = img.data(&text);
+    let m = motifs::motif(VIDAGE_APPEL);
+    let [h] = motifs::trouver(code, &m)[..] else {
+        return Err("event queue run not found, or several".into());
+    };
+    if motifs::trouver(code, &motifs::motif(VIDAGE_TEST)).len() != 1 {
+        return Err("the event queue does not test whether to wait for held events".into());
+    }
+    let at = text.rva + h as u32;
+    let gestionnaire = cible_lea(img, at + 6).ok_or("unreadable event queue")?;
+    let indice = (at as i64 + 6 + rel32(code, h + 2)) as u32;
+    // La section critique que rend chaque puits : le `lea` de `QUEUE_SORTIE`, 10 octets avant l'appel.
+    let section = gestionnaire + (FILES + SECTION) as u32;
+    if indice != gestionnaire + FILE_ACTIVE as u32 || sites.iter().any(|s| cible_lea(img, s.sortie - 10) != Some(section)) {
+        return Err("the tracked events do not go through the queue that the game runs".into());
+    }
+    Ok(Vidange { appel: at + m.len() as u32 - 1, gestionnaire })
+}
 
 /// En adresses relatives : le lancement des tâches de GameCore.
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -383,7 +447,7 @@ pub fn install() {
         let Some(img) = Image::mapped(module) else {
             return sans_pol("unreadable exe image");
         };
-        let (sites, lancement) = match locate(&img).and_then(|s| Ok((s, locate_lancement(&img)?))) {
+        let (sites, lancement, vidange) = match locate(&img).and_then(|s| Ok((s, locate_lancement(&img)?, locate_vidage(&img, &s)?))) {
             Ok(s) => s,
             Err(e) => return sans_pol(&format!("unknown exe: {e}")),
         };
@@ -410,10 +474,13 @@ pub fn install() {
                 break;
             }
         }
-        if erreur.is_none() {
-            PORTE.store(motifs::cible_rel32(at(lancement.porte)), Ordering::Relaxed);
-            match motifs::rediriger_appel(at(lancement.porte), sans_tache as *const () as usize) {
-                Ok(ancienne) => poses.push((at(lancement.porte), ancienne)),
+        for (origine, site, hook) in [(&PORTE, lancement.porte, sans_tache as *const () as usize), (&VIDAGE, vidange.appel, vider as *const () as usize)] {
+            if erreur.is_some() {
+                break;
+            }
+            origine.store(motifs::cible_rel32(at(site)), Ordering::Relaxed);
+            match motifs::rediriger_appel(at(site), hook) {
+                Ok(ancienne) => poses.push((at(site), ancienne)),
                 Err(m) => erreur = Some(m),
             }
         }
@@ -431,9 +498,10 @@ pub fn install() {
         // Que GameCore retienne ses messages dépend du proxy de GameCore (`messages_retenus`), qui le
         // dit dans son propre journal.
         log(&format!(
-            "event wait: tracked events counted, and GameCore asked to hold its messages until their listeners have run while the POL fixes are on in network games, {DELAI_MS} ms at most ({}, job start {:#x})",
+            "event wait: tracked events counted, and GameCore asked to hold its messages until their listeners have run while the POL fixes are on in network games, {DELAI_MS} ms at most behind an animation or a window ({}, job start {:#x}, queue run {:#x})",
             liste.join(", "),
-            ghidra(lancement.porte)
+            ghidra(lancement.porte),
+            ghidra(vidange.appel)
         ));
     }
 }
@@ -462,7 +530,7 @@ mod tests {
     }
     /// Sites attendus, dans l'ordre de `crate::test_exe` (1.0.12.74 puis 1.0.12.58, DX12 puis DX11), un
     /// par événement de `EVENEMENTS` ; `None` : non relevés.
-    const EXPECTED: [(&str, Option<([Sites; N], Lancement)>); 4] = [
+    const EXPECTED: [(&str, Option<([Sites; N], Lancement, Vidange)>); 4] = [
         (
             "CivilizationVI_DX12.exe",
             Some((
@@ -472,6 +540,7 @@ mod tests {
                     s(0x14_ca10, 0x14_cafe, 0xfa_6650, 0x12f_f1f0, 0xd_5160, 0xd_51a4, 0x89_e5a0),
                 ],
                 Lancement { porte: 0x7_7a13, condition: 0x16_9e70, lancer: 0xf_4b40 },
+                Vidange { appel: 0x6_e672, gestionnaire: 0x12f_ee40 },
             )),
         ),
         (
@@ -483,6 +552,7 @@ mod tests {
                     s(0x14_c030, 0x14_c11e, 0xf9_7728, 0x12c_7bb0, 0xd_41e0, 0xd_4224, 0xd_b800),
                 ],
                 Lancement { porte: 0x7_6ac3, condition: 0x16_9530, lancer: 0xf_3df0 },
+                Vidange { appel: 0x6_d762, gestionnaire: 0x12c_7800 },
             )),
         ),
         ("CivilizationVI_DX12.exe", None),
@@ -502,10 +572,12 @@ mod tests {
             let img = Image::file(&file).unwrap();
             let found = locate(&img).unwrap_or_else(|e| panic!("{path}: {e}"));
             let lancement = locate_lancement(&img).unwrap_or_else(|e| panic!("{path}: {e}"));
-            eprintln!("{path}: {found:x?} {lancement:x?}");
-            if let Some((sites, l)) = sites {
+            let vidange = locate_vidage(&img, &found).unwrap_or_else(|e| panic!("{path}: {e}"));
+            eprintln!("{path}: {found:x?} {lancement:x?} {vidange:x?}");
+            if let Some((sites, l, v)) = sites {
                 assert_eq!(&found, sites, "{path}");
                 assert_eq!(&lancement, l, "{path}");
+                assert_eq!(&vidange, v, "{path}");
             }
         }
         if seen == 0 {
