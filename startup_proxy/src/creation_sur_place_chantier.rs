@@ -82,6 +82,26 @@ const PLOT_DATA: usize = 0x30;
 const PLOT_OWNER: usize = 0x1c;
 /// Événement « quartier retiré de la carte ».
 const DISTRICT_REMOVED: usize = 0xfdf1_2323;
+// Bâtiments d'une ville : pour chaque type, son lieu (`i16`, -1 s'il n'y est pas) ; leur nombre. Carte : sa
+// largeur. Lieu : sa merveille, finie ou en chantier (`i16`, -1 sans merveille).
+pub(super) const CITY_BUILDING_PLOTS: usize = 0xcb8;
+pub(super) const CITY_BUILDING_COUNT: usize = 0xcc8;
+const MAP_WIDTH: usize = 0x28;
+const PLOT_WONDER: usize = 0x1e;
+// Événements d'un bâtiment : ajouté, retiré, changé parce que sa ville est prise, vu (type dans les bits
+// hauts). Genre d'une ville dans sa clé.
+const BUILDING_ADDED: usize = 0x07c8_3dae;
+const BUILDING_REMOVED: usize = 0xe074_eef4;
+const BUILDING_CAPTURED: usize = 0x79f8_c073_e660_12a7;
+const BUILDING_SEEN: usize = 0x037a_1bee;
+const CITY_KEY: u64 = 2;
+// Ce que voit un joueur : largeur de la carte, nombre d'unités qui voient chaque lieu (liste : nombre,
+// `i16`), lieux découverts (un octet chacun).
+const VIEW_WIDTH: usize = 0xc8;
+const VIEW_COUNTS: usize = 0x120;
+const VIEW_COUNTS_LEN: usize = 0x08;
+const VIEW_COUNTS_LIST: usize = 0x10;
+const VIEW_REVEALED: usize = 0x138;
 // Gestionnaire des modificateurs : prochain numéro, enregistré avec la partie hors de toute archive.
 const MODIFIER_COUNTER: usize = 0xb0;
 // Réseau des tronçons d'une partie : dans l'instance de la partie (une par `0x120` octets), son
@@ -291,7 +311,10 @@ impl Chantier<'_> {
                 self.detruire(x.genre, x.cle);
             }
             Genre::Quartier => {
-                // La destruction de la fabrique le laisserait affiché.
+                // La destruction de la fabrique le laisserait affiché, et ce qui y est bâti.
+                for (b, _) in self.batiments(archive, x.cle) {
+                    self.cacher_batiment(archive, b);
+                }
                 fonction::<FnEvenement>(self.o.quartier.evenement)(
                     DISTRICT_REMOVED,
                     &x.cle as *const u64 as usize,
@@ -309,7 +332,18 @@ impl Chantier<'_> {
                 self.garder_formation(x, archive, suite);
                 self.detruire(x.genre, x.cle);
             }
-            Genre::Formation | Genre::Ville | Genre::Loyaute | Genre::Route | Genre::Modificateur => {
+            Genre::Ville => {
+                // Son destructeur retire ses bâtiments de la carte, pas une merveille en chantier.
+                let quartiers = self.champ(x.cle, PLAYER_DISTRICTS)? + DISTRICTS_POOL;
+                for id in quartiers_de(archive - CITY_ARCHIVE) {
+                    let q = objet(quartiers, id);
+                    if q != 0 {
+                        self.batiments(q, x.cle).into_iter().filter(|b| !b.1).for_each(|(b, _)| self.cacher_batiment(q, b));
+                    }
+                }
+                self.detruire(x.genre, x.cle);
+            }
+            Genre::Formation | Genre::Loyaute | Genre::Route | Genre::Modificateur => {
                 self.detruire(x.genre, x.cle)
             }
         }
@@ -634,13 +668,17 @@ impl Chantier<'_> {
         Ok(q)
     }
 
+    /// La carte, et les données du lieu d'un quartier.
+    unsafe fn lieu(&self, q: usize) -> Result<(usize, usize), String> {
+        let carte = non_nul(fonction::<Fn0>(self.o.quartier.carte)())?;
+        let lieu = non_nul(vfn::<Fn2>(carte, MAP_PLOT)(carte, q + DISTRICT_PLACE))?;
+        Ok((carte, non_nul(vfn::<Fn1>(lieu, PLOT_DATA)(lieu))?))
+    }
+
     /// Ce que la dernière étape de la fabrique lit sans le vérifier : le propriétaire du lieu et la ville.
     unsafe fn verifier_quartier(&self, q: usize, cle: u64) -> Result<(), String> {
         if rd::<u8>(q + DISTRICT_NO_CITY) == 0 {
-            let o = &self.o.quartier;
-            let carte = non_nul(fonction::<Fn0>(o.carte)())?;
-            let lieu = non_nul(vfn::<Fn2>(carte, MAP_PLOT)(carte, q + DISTRICT_PLACE))?;
-            let donnees = non_nul(vfn::<Fn1>(lieu, PLOT_DATA)(lieu))?;
+            let (_, donnees) = self.lieu(q)?;
             let proprietaire = rd::<i8>(donnees + PLOT_OWNER) as i32;
             if proprietaire != joueur(cle) {
                 return Err(format!("its plot belongs to {proprietaire}"));
@@ -659,6 +697,37 @@ impl Chantier<'_> {
         self.verifier_quartier(q, cle)?;
         fonction::<Fn1>(self.o.quartier.afficher)(q);
         Ok(())
+    }
+
+    /// Ce qui est bâti sur le lieu d'un quartier : (type, fini).
+    unsafe fn batiments(&self, q: usize, cle: u64) -> Vec<(u32, bool)> {
+        let (Ok((carte, donnees)), Ok(villes)) = (self.lieu(q), self.champ(cle, PLAYER_CITIES)) else {
+            return Vec::new();
+        };
+        match objet(villes + CITIES_POOL, rd::<u32>(q + DISTRICT_CITY)) {
+            0 => Vec::new(),
+            v => batis(v, index_lieu(q + DISTRICT_PLACE, rd::<i32>(carte + MAP_WIDTH)), rd::<i16>(donnees + PLOT_WONDER)),
+        }
+    }
+
+    /// Les événements de la prise d'une ville, qui montre ainsi les bâtiments qu'elle garde ; pour une
+    /// merveille en chantier, ceux de sa mise en chantier, sans « changé ».
+    unsafe fn montrer_batiment(&self, q: usize, cle: u64, b: u32, fini: bool) {
+        let (o, place) = (&self.o.batiment, q + DISTRICT_PLACE);
+        fonction::<FnEvenementLieu>(o.ajout)(BUILDING_ADDED, place, b, 0);
+        if fini {
+            let ville = cle & 0xffff | CITY_KEY << 16 | (rd::<u32>(q + DISTRICT_CITY) as u64) << 32;
+            let ville = &ville as *const u64 as usize;
+            fonction::<FnEvenement>(self.o.quartier.evenement)(BUILDING_CAPTURED, ville, place, b, 100);
+        }
+        let vue = vue_du_lieu(fonction::<Fn0>(o.vue)(), place);
+        if vue != 0 {
+            fonction::<FnEcrire>(o.lieu)(BUILDING_SEEN | (b as usize) << 32, place, vue);
+        }
+    }
+
+    unsafe fn cacher_batiment(&self, q: usize, b: u32) {
+        fonction::<FnEcrire>(self.o.batiment.lieu)(BUILDING_REMOVED, q + DISTRICT_PLACE, b);
     }
 
     /// La dernière étape de la fabrique, qui affiche aussi ses quartiers.
@@ -725,6 +794,10 @@ impl Chantier<'_> {
                 };
                 if let Err(e) = r {
                     recharger.get_or_insert(format!("District::Instance {}-{:x} not shown on the map ({e})", joueur(cle), numero(cle)));
+                    continue;
+                }
+                for (b, fini) in self.batiments(q, cle) {
+                    self.montrer_batiment(q, cle, b, fini);
                 }
             }
         }
@@ -787,6 +860,37 @@ unsafe fn quartiers_de(v: usize) -> Vec<u32> {
     (0..n).map(|i| rd::<u32>(ids + 4 * i)).collect()
 }
 
+/// Numéro d'un lieu `{x, y}` sur une carte de cette largeur.
+unsafe fn index_lieu(place: usize, largeur: i32) -> i32 {
+    rd::<i32>(place + 4) * largeur + rd::<i32>(place)
+}
+
+/// Les bâtiments d'une ville sur ce lieu, et sa merveille si elle est encore en chantier : (type, fini).
+unsafe fn batis(v: usize, lieu: i32, merveille: i16) -> Vec<(u32, bool)> {
+    let (lieux, n) = (rd::<usize>(v + CITY_BUILDING_PLOTS), rd::<u32>(v + CITY_BUILDING_COUNT));
+    if lieux == 0 || n > 0x1000 {
+        return Vec::new();
+    }
+    let mut b: Vec<_> = (0..n).filter(|&i| rd::<i16>(lieux + 2 * i as usize) as i32 == lieu).map(|i| (i, true)).collect();
+    if merveille >= 0 && !b.iter().any(|&(i, _)| i == merveille as u32) {
+        b.push((merveille as u32, false));
+    }
+    b
+}
+
+/// Ce que voit un joueur d'un lieu : 2 visible, 1 découvert, 0 inconnu.
+unsafe fn vue_du_lieu(vue: usize, place: usize) -> u32 {
+    if vue == 0 {
+        return 0;
+    }
+    let i = index_lieu(place, rd::<i32>(vue + VIEW_WIDTH)) as usize;
+    let vus = rd::<usize>(vue + VIEW_COUNTS);
+    if i < rd::<u32>(vus + VIEW_COUNTS_LEN) as usize && rd::<i16>(rd::<usize>(vus + VIEW_COUNTS_LIST) + 2 * i) > 0 {
+        return 2;
+    }
+    (rd::<u8>(rd::<usize>(vue + VIEW_REVEALED) + i) != 0) as u32
+}
+
 /// Ce que fait le chargement d'une partie : le joueur, et pour chaque équipe son joueur et sa
 /// définition.
 unsafe fn completer_operation(op: usize, joueur: usize) {
@@ -834,6 +938,44 @@ mod tests {
             assert_eq!(quartiers_de(v), ids);
             wr::<u32>(v + CITY_DISTRICT_COUNT, 0x10000);
             assert_eq!(quartiers_de(v), []);
+        }
+    }
+
+    /// Ce qui est bâti sur un lieu : les bâtiments de la ville, la merveille en chantier que seul le lieu
+    /// connaît, et une seule fois celle qui est finie.
+    #[test]
+    fn buildings_on_a_plot() {
+        let lieux = [-1i16, 47, 30, 47];
+        let mut ville = vec![0u8; 0x1000];
+        let v = ville.as_mut_ptr() as usize;
+        unsafe {
+            assert_eq!(batis(v, 47, -1), []);
+            wr::<usize>(v + CITY_BUILDING_PLOTS, lieux.as_ptr() as usize);
+            wr::<u32>(v + CITY_BUILDING_COUNT, 4);
+            assert_eq!(batis(v, 47, -1), [(1, true), (3, true)]);
+            assert_eq!(batis(v, 47, 3), [(1, true), (3, true)]);
+            assert_eq!(batis(v, 30, 0), [(2, true), (0, false)]);
+            assert_eq!(batis(v, 12, 0), [(0, false)]);
+            assert_eq!(batis(v, 12, -1), []);
+            let place = [7i32, 4];
+            assert_eq!(index_lieu(place.as_ptr() as usize, 10), 47);
+        }
+    }
+
+    /// Ce que voit le joueur : un lieu visible, un lieu découvert, un lieu inconnu, et pas de joueur.
+    #[test]
+    fn plot_view() {
+        let (nombres, decouverts) = ([0i16, 2, 0, 0], [0u8, 1, 1, 0]);
+        let liste = [0usize, 4, nombres.as_ptr() as usize];
+        let mut vue = vec![0u8; 0x200];
+        let p = vue.as_mut_ptr() as usize;
+        unsafe {
+            wr::<i32>(p + VIEW_WIDTH, 2);
+            wr::<usize>(p + VIEW_COUNTS, liste.as_ptr() as usize);
+            wr::<usize>(p + VIEW_REVEALED, decouverts.as_ptr() as usize);
+            let de = |x: i32, y: i32| vue_du_lieu(p, [x, y].as_ptr() as usize);
+            assert_eq!([de(0, 0), de(1, 0), de(0, 1), de(1, 1)], [0, 2, 1, 0]);
+            assert_eq!(vue_du_lieu(0, [0i32, 0].as_ptr() as usize), 0);
         }
     }
 

@@ -54,6 +54,15 @@
 //! d'abord détaché de sa ville, dont le destructeur le détruirait encore. Les autres archives ont la durée
 //! de la partie ou d'un joueur.
 //!
+//! **Bâtiments et merveilles.** Les événements d'un quartier ne montrent pas ce qui y est bâti : le quartier
+//! d'une merveille n'a pas de modèle à lui, et la merveille retirée avec le sien resterait sur la carte.
+//! Pour chaque bâtiment du lieu, ce module envoie donc les événements de la prise d'une ville, qui montre
+//! ainsi ceux qu'elle garde (`1801440af`), après ceux du quartier créé ; pour un quartier en trop,
+//! « bâtiment retiré » avant les siens. Le destructeur d'une ville le fait pour ses bâtiments (`18010cf80`),
+//! pas pour une merveille en chantier, que seul son lieu connaît. Une merveille en chantier créée ici est
+//! dessinée comme à peine commencée : son avancement est juste, et le jeu l'envoie à la carte dès que la
+//! ville y travaille de nouveau.
+//!
 //! **Tout ou rien.** L'entrée du gestionnaire dans sa table virtuelle est remplacée. Si tous les objets
 //! d'un seul côté de l'instantané sont pris en charge, ils sont retirés et créés *avant* l'appel au
 //! gestionnaire d'origine, qui n'en voit plus aucun et applique le reste. Sinon, ou si une étape échoue,
@@ -285,6 +294,7 @@ type Fn0 = unsafe extern "system-unwind" fn() -> usize;
 type FnCle = unsafe extern "system-unwind" fn(usize, u64);
 type FnPreparer = unsafe extern "system-unwind" fn(usize, usize, u8);
 type FnEvenement = unsafe extern "system-unwind" fn(usize, usize, usize, u32, u32) -> u32;
+type FnEvenementLieu = unsafe extern "system-unwind" fn(usize, usize, u32, u32) -> u32;
 
 static HANDLER_FN: AtomicUsize = AtomicUsize::new(0);
 static NET: AtomicUsize = AtomicUsize::new(0);
