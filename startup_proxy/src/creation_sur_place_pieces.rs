@@ -200,6 +200,9 @@ const SUBSCRIBE: &str = "48 89 5C 24 08 57 48 83 EC 70 48 89 4C 24 20 48 8D 05 ?
 const UNIT_TYPE: &str = "48 89 5C 24 08 57 48 83 EC 20 8B 99 C8 00 00 00 48 8B F9 E8 ?? ?? ?? ?? 8B D3 48 8B C8 E8 ?? ?? ?? ?? 48 8D 8F B8 00 00 00 \
                          48 85 C0 74 1C 48 89 87 98 00 00 00 8B 58 14 E8 ?? ?? ?? ?? 89 18 48 8B 5C 24 30 48 83 C4 20 5F C3 48 C7 87 98 00 00 00 00 00 00 00 \
                          E8 ?? ?? ?? ?? 48 8B 5C 24 30 C7 00 FF FF FF FF 48 83 C4 20 5F C3";
+/// Dans le départ d'une unité de sa case (`1803b10e9`) : l'événement « unité retirée de la carte ».
+const UNIT_HIDE: &str = "C7 45 D8 71 FD AD D8 48 8D 55 20 44 89 7D DC 48 8B 4D D8 E8 ?? ?? ?? ??";
+const UNIT_HIDE_CALL: usize = 0x13;
 /// Retrait d'un objet de son conteneur à places (`180265d80`) : son destructeur, puis sa place libérée.
 /// C'est la dernière étape du retrait d'une unité (`18034d4e0`) et de celui d'une ville, sans leurs
 /// événements. Les 21 octets où la place libérée passe en tête sont libres : le proxy GameCore les
@@ -301,6 +304,8 @@ pub(super) struct Unites {
     pub(super) donnees: usize,
     pub(super) inscrire: usize,
     pub(super) afficher: usize,
+    /// Événement d'une unité, sans autre valeur.
+    pub(super) evenement: usize,
     /// Rend sa place au conteneur, sans la mort de l'unité ni ses événements.
     pub(super) liberer: usize,
 }
@@ -376,7 +381,7 @@ pub(super) struct Troncons {
 }
 
 /// Cherchées une fois par GameCore chargé.
-const CHERCHES: [(&str, &str); 15] = [
+const CHERCHES: [(&str, &str); 16] = [
     ("tree subscription", SUBSCRIBE),
     ("control entry", ENTRY_ALLOC),
     ("unit type", UNIT_TYPE),
@@ -392,15 +397,16 @@ const CHERCHES: [(&str, &str); 15] = [
     ("building display", BUILDING_SHOW),
     ("city buildings", BUILDINGS_REMOVE),
     ("plot wonder", PLOT_WONDER_CHECK),
+    ("unit hidden", UNIT_HIDE),
 ];
 /// (module, adresses de `CHERCHES`).
-static CHERCHEES: Mutex<(usize, [usize; 15])> = Mutex::new((0, [0; 15]));
+static CHERCHEES: Mutex<(usize, [usize; 16])> = Mutex::new((0, [0; 16]));
 
-unsafe fn cherchees(module: usize) -> Result<[usize; 15], String> {
+unsafe fn cherchees(module: usize) -> Result<[usize; 16], String> {
     let mut c = CHERCHEES.lock().unwrap_or_else(|e| e.into_inner());
     // Un autre GameCore a pu être chargé à la même adresse.
     if c.0 != module || CHERCHES.iter().zip(c.1).any(|((_, m), at)| !motifs::correspond(at, &motifs::motif(m))) {
-        let mut la = [0; 15];
+        let mut la = [0; 16];
         for (at, (nom, m)) in la.iter_mut().zip(CHERCHES) {
             match motifs::chercher(module, &motifs::motif(m))[..] {
                 [h] => *at = h,
@@ -471,8 +477,8 @@ unsafe fn pieces(
     fabrique: HashMap<Genre, Fabrique>,
     [
         abonner, entree, typer, table, preparer, charger, contrats_ia, contrats_arbre, ia_joueur, quitter_formation, numero_troncon,
-        liberer, batiment, _, _,
-    ]: [usize; 15],
+        liberer, batiment, _, _, cacher,
+    ]: [usize; 16],
 ) -> Outils {
     let appel = |g: Genre, o: usize| motifs::cible_rel32(fabrique[&g].creer + o);
     let globale = |g: Genre, o: usize| {
@@ -492,6 +498,7 @@ unsafe fn pieces(
             donnees: motifs::cible_rel32(typer + 0x1d),
             inscrire: appel(Genre::Unite, 0x49),
             afficher: appel(Genre::Unite, 0x51),
+            evenement: motifs::cible_rel32(cacher + UNIT_HIDE_CALL),
             liberer,
         },
         ville: Villes {
@@ -635,6 +642,11 @@ mod tests {
         let retrait = img.rel32_target(retrait + 0x27).unwrap();
         assert_eq!(find_pattern(code, &pattern(BUILDINGS_REMOVE)), [(retrait - text.rva) as usize]);
         assert_eq!((CITY_BUILDING_PLOTS, CITY_BUILDING_COUNT), (0xcb0 + 0x08, 0xcb0 + 0x18));
+        // Une unité cachée : l'appel. Le type d'un quartier, que son affichage lit.
+        assert_eq!(pattern(UNIT_HIDE)[UNIT_HIDE_CALL..], [Some(0xe8), None, None, None, None]);
+        assert_eq!(pattern(UNIT_HIDE)[3..7], (UNIT_REMOVED as u32).to_le_bytes().map(Some));
+        assert_eq!(pattern(DISTRICT_SHOW)[0x22..0x28], pattern("8B 99 F0 00 00 00"));
+        assert_eq!(DISTRICT_TYPE, 0xf0);
         // Les tronçons : le numéro de la partie, la taille d'une instance, le réseau, puis le compteur.
         let p = pattern(ROUTE_CREATE);
         assert_eq!(&p[0x0f..0x15], &[Some(0x8b), Some(0x1d), None, None, None, None]);

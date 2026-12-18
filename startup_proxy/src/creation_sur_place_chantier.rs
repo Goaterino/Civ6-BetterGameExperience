@@ -4,7 +4,7 @@
 //! `creation_sur_place_contrats.rs`.
 
 use super::*;
-use crate::archives::{est_du_type, inscrite, noeuds, AR_REGISTERED, MGR_BUCKETS, MGR_NODE_ARCHIVE, MGR_NODE_NEXT};
+use crate::archives::{est_du_type, inscrite, noeuds, AR_KEY, AR_REGISTERED, MGR_BUCKETS, MGR_NODE_ARCHIVE, MGR_NODE_NEXT};
 use std::collections::HashSet;
 
 // Joueur : le gestionnaire de ses arbres et leur conteneur, ses formations et ses opérations et leur
@@ -76,6 +76,7 @@ const CITYBUILD_ID: usize = 0x138;
 const CITYBUILD_LOADED_FLAG: usize = 0x4c0;
 const DISTRICT_PLACE: usize = 0xc0;
 const DISTRICT_CITY: usize = 0xd8;
+pub(super) const DISTRICT_TYPE: usize = 0xf0;
 const DISTRICT_NO_CITY: usize = 0x3f8;
 const MAP_PLOT: usize = 0x50;
 const PLOT_DATA: usize = 0x30;
@@ -95,6 +96,9 @@ const BUILDING_REMOVED: usize = 0xe074_eef4;
 const BUILDING_CAPTURED: usize = 0x79f8_c073_e660_12a7;
 const BUILDING_SEEN: usize = 0x037a_1bee;
 const CITY_KEY: u64 = 2;
+// Événement « unité retirée de la carte » ; genre d'une unité dans sa clé.
+pub(super) const UNIT_REMOVED: usize = 0xd8ad_fd71;
+const UNIT_KEY: u64 = 1;
 // Ce que voit un joueur : largeur de la carte, nombre d'unités qui voient chaque lieu (liste : nombre,
 // `i16`), lieux découverts (un octet chacun).
 const VIEW_WIDTH: usize = 0xc8;
@@ -226,6 +230,24 @@ pub(super) struct Suite {
     pub(super) formations_gardees: Vec<(i32, u32)>,
 }
 
+/// Ce que la carte montre d'un quartier : son lieu, son type, et ce qui y est bâti (type, fini).
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Montre {
+    place: [i32; 2],
+    genre: u32,
+    batis: Vec<(u32, bool)>,
+}
+
+impl Montre {
+    /// De celui-ci à `apres` : si le quartier lui-même est à montrer de nouveau, et les bâtiments à retirer
+    /// et à montrer. Une merveille finie entre-temps est retirée puis montrée finie.
+    fn vers(&self, apres: &Montre) -> (bool, Vec<u32>, Vec<(u32, bool)>) {
+        let quartier = (self.place, self.genre) != (apres.place, apres.genre);
+        let seuls = |a: &Montre, b: &Montre| a.batis.iter().copied().filter(|x| quartier || !b.batis.contains(x)).collect::<Vec<_>>();
+        (quartier, seuls(self, apres).into_iter().map(|(b, _)| b).collect(), seuls(apres, self))
+    }
+}
+
 pub(super) struct Chantier<'a> {
     pub(super) o: &'a Outils,
     pub(super) mgr: usize,
@@ -313,15 +335,9 @@ impl Chantier<'_> {
             Genre::Quartier => {
                 // La destruction de la fabrique le laisserait affiché, et ce qui y est bâti.
                 for (b, _) in self.batiments(archive, x.cle) {
-                    self.cacher_batiment(archive, b);
+                    self.cacher_batiment(archive + DISTRICT_PLACE, b);
                 }
-                fonction::<FnEvenement>(self.o.quartier.evenement)(
-                    DISTRICT_REMOVED,
-                    &x.cle as *const u64 as usize,
-                    archive + DISTRICT_PLACE,
-                    0,
-                    0,
-                );
+                self.cacher_quartier(x.cle, archive + DISTRICT_PLACE);
                 self.detruire(x.genre, x.cle);
             }
             Genre::IaVille => {
@@ -338,7 +354,7 @@ impl Chantier<'_> {
                 for id in quartiers_de(archive - CITY_ARCHIVE) {
                     let q = objet(quartiers, id);
                     if q != 0 {
-                        self.batiments(q, x.cle).into_iter().filter(|b| !b.1).for_each(|(b, _)| self.cacher_batiment(q, b));
+                        self.batiments(q, x.cle).into_iter().filter(|b| !b.1).for_each(|(b, _)| self.cacher_batiment(q + DISTRICT_PLACE, b));
                     }
                 }
                 self.detruire(x.genre, x.cle);
@@ -726,8 +742,68 @@ impl Chantier<'_> {
         }
     }
 
-    unsafe fn cacher_batiment(&self, q: usize, b: u32) {
-        fonction::<FnEcrire>(self.o.batiment.lieu)(BUILDING_REMOVED, q + DISTRICT_PLACE, b);
+    unsafe fn cacher_batiment(&self, place: usize, b: u32) {
+        fonction::<FnEcrire>(self.o.batiment.lieu)(BUILDING_REMOVED, place, b);
+    }
+
+    unsafe fn cacher_quartier(&self, cle: u64, place: usize) {
+        fonction::<FnEvenement>(self.o.quartier.evenement)(DISTRICT_REMOVED, &cle as *const u64 as usize, place, 0, 0);
+    }
+
+    unsafe fn montre(&self, q: usize, cle: u64) -> Montre {
+        Montre {
+            place: [rd::<i32>(q + DISTRICT_PLACE), rd::<i32>(q + DISTRICT_PLACE + 4)],
+            genre: rd::<u32>(q + DISTRICT_TYPE),
+            batis: self.batiments(q, cle),
+        }
+    }
+
+    /// Ce que la carte montre de chaque quartier avant le gestionnaire d'origine, sauf ceux que cette
+    /// réparation a créés (`terminer` les montre).
+    pub(super) unsafe fn quartiers_montres(&self, suite: Option<&Suite>) -> HashMap<u64, Montre> {
+        let mut m = HashMap::new();
+        for j in 0..64 {
+            let p = fonction::<FnJoueur>(self.o.joueur)(j);
+            let quartiers = if p == 0 { 0 } else { rd::<usize>(p + PLAYER_DISTRICTS) };
+            if quartiers == 0 {
+                continue;
+            }
+            for q in objets(quartiers + DISTRICTS_POOL) {
+                let cle = rd::<u64>(q + AR_KEY);
+                if rd::<u8>(q + AR_REGISTERED) != 0 && !suite.is_some_and(|s| s.quartiers.contains(&cle)) {
+                    m.insert(cle, self.montre(q, cle));
+                }
+            }
+        }
+        m
+    }
+
+    /// Un quartier que les deltas ont changé de type, de lieu ou de bâtiments : rien ne le dit à la carte.
+    /// L'ancien en est retiré, puis le nouveau montré. Rend les clés de ceux-là.
+    pub(super) unsafe fn remontrer_quartiers(&self, avant: &HashMap<u64, Montre>) -> Vec<u64> {
+        let mut cles: Vec<u64> = avant.keys().copied().collect();
+        cles.sort_unstable();
+        cles.retain(|&cle| {
+            let Some(q) = inscrite(self.mgr, cle) else { return false };
+            let (ancien, nouveau) = (&avant[&cle], self.montre(q, cle));
+            if *ancien == nouveau || self.verifier_quartier(q, cle).is_err() {
+                return false;
+            }
+            let (quartier, caches, montres) = ancien.vers(&nouveau);
+            let place = ancien.place.as_ptr() as usize;
+            for b in caches {
+                self.cacher_batiment(place, b);
+            }
+            if quartier {
+                self.cacher_quartier(cle, place);
+                fonction::<Fn1>(self.o.quartier.afficher)(q);
+            }
+            for (b, fini) in montres {
+                self.montrer_batiment(q, cle, b, fini);
+            }
+            true
+        });
+        cles
     }
 
     /// La dernière étape de la fabrique, qui affiche aussi ses quartiers.
@@ -806,7 +882,9 @@ impl Chantier<'_> {
     }
 
     /// Une unité que les deltas ont fait changer de type garde les données de l'ancien (`+0x98`) : le jeu
-    /// ne les pose qu'à la création et au chargement. Rend le nombre d'unités remises à jour.
+    /// ne les pose qu'à la création et au chargement. Le modèle de l'ancien est aussi retiré de la carte, et
+    /// l'unité montrée de nouveau par la dernière étape de sa création, qui n'envoie que des événements.
+    /// Rend le nombre d'unités remises à jour.
     pub(super) unsafe fn retyper(&self) -> usize {
         let o = &self.o.unite;
         let base = fonction::<Fn0>(o.base)();
@@ -826,7 +904,10 @@ impl Chantier<'_> {
                 }
                 let t = fonction::<FnU32>(o.donnees)(base, rd::<u32>(u + UNIT_TYPE_INDEX));
                 if t != 0 && t != rd::<usize>(u + UNIT_TYPE_DATA) {
+                    let cle = j as u64 | UNIT_KEY << 16 | (rd::<u32>(u + UNIT_ID) as u64) << 32;
+                    fonction::<Fn2>(o.evenement)(UNIT_REMOVED, &cle as *const u64 as usize);
                     fonction::<Fn1>(o.typer)(u);
+                    fonction::<Fn1>(o.afficher)(u);
                     n += 1;
                 }
             }
@@ -960,6 +1041,23 @@ mod tests {
             let place = [7i32, 4];
             assert_eq!(index_lieu(place.as_ptr() as usize, 10), 47);
         }
+    }
+
+    /// Ce que la carte doit changer d'un quartier relu : rien, ses bâtiments seuls, ou tout.
+    #[test]
+    fn district_shown_again() {
+        let m = |x, genre, batis: &[(u32, bool)]| Montre { place: [x, 4], genre, batis: batis.to_vec() };
+        let a = m(7, 2, &[(4, true), (9, true)]);
+        assert_eq!(a.vers(&a), (false, vec![], vec![]));
+        // Une bibliothèque de plus, un autre bâtiment de moins.
+        assert_eq!(a.vers(&m(7, 2, &[(4, true), (5, true)])), (false, vec![9], vec![(5, true)]));
+        // Un autre type ou un autre lieu : tout ce qui est bâti suit le quartier.
+        for b in [m(7, 3, &[(4, true)]), m(8, 2, &[(4, true)])] {
+            assert_eq!(a.vers(&b), (true, vec![4, 9], vec![(4, true)]));
+        }
+        // Deux merveilles sous le même numéro ; la même, finie chez l'hôte.
+        assert_eq!(m(7, 13, &[(50, true)]).vers(&m(7, 13, &[(48, false)])), (false, vec![50], vec![(48, false)]));
+        assert_eq!(m(7, 13, &[(50, false)]).vers(&m(7, 13, &[(50, true)])), (false, vec![50], vec![(50, true)]));
     }
 
     /// Ce que voit le joueur : un lieu visible, un lieu découvert, un lieu inconnu, et pas de joueur.

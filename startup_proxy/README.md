@@ -1065,7 +1065,9 @@ diagnostic) :
   Les tronçons aussi ont un compteur, hors de toute archive : il suit un tronçon créé, et recule quand
   les derniers créés sont retirés. Une unité créée dans une formation que les deux ont y est reliée,
   comme à la création de la formation. Les bâtiments et la merveille d'un quartier créé ou retiré sont
-  montrés ou retirés sur la carte avec lui, comme à la prise d'une ville. Un contrat de l'hôte qui prend le numéro d'un contrat en trop
+  montrés ou retirés sur la carte avec lui, comme à la prise d'une ville. Une unité ou un quartier qui
+  garde son numéro mais change de type, de lieu ou de bâtiments par les deltas est retiré de la carte
+  puis montré de nouveau : rien d'autre ne le dit à la carte. Un contrat de l'hôte qui prend le numéro d'un contrat en trop
   reçoit aussi les poignées des IA restées sur celui-ci, que les deltas ne relisent pas (leur archive
   ne garde que le joueur et le numéro, les mêmes des deux côtés). Journal : `in-place creation: ...`.
   Le code est réparti comme les objets qu'il touche : [règles](src/creation_sur_place_regle.rs) (types,

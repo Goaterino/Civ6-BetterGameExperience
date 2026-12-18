@@ -106,8 +106,10 @@
 //!
 //! **Même clé, autre objet.** Une unité dont les deltas changent le type garde les données de l'ancien
 //! (`+0x98`) : après le gestionnaire, celles des unités qui ne correspondent plus à leur type sont
-//! reposées, comme au chargement. Son modèle sur la carte reste celui de l'ancien jusqu'au prochain
-//! chargement.
+//! reposées, comme au chargement. La carte, qu'aucun delta ne prévient, montrerait toujours l'ancien modèle :
+//! il en est retiré, et l'unité y est montrée de nouveau. Un quartier dont les deltas changent le type, le
+//! lieu ou les bâtiments (deux quartiers, ou deux merveilles, sous le même numéro) aussi : ce que la carte
+//! en montre est relevé avant le gestionnaire et comparé après.
 //!
 //! **Contrats relus.** Une poignée de contrat (`{contrat, joueur, numéro}`) ne garde dans l'archive que le
 //! joueur et le numéro ; le chargement d'une partie relie ensuite chacune à son contrat (`1802f9520`). La
@@ -160,7 +162,7 @@
 use crate::archives::{inscrite, noeuds, type_de};
 use crate::pe::{find_pattern, pattern, Image};
 use crate::{exe, log, motifs, win};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
@@ -590,6 +592,8 @@ struct Fin<'a> {
     outils: Option<&'a Outils>,
     suite: Option<&'a Suite>,
     sans_contrat: Option<HashSet<(usize, i32, u32)>>,
+    /// Ce que la carte montrait de chaque quartier.
+    quartiers: HashMap<u64, Montre>,
     /// Les contrats qui ont une référence de plus pendant l'appel d'origine (`tenir_contrats`).
     tenus: Vec<usize>,
     recharger: Option<String>,
@@ -635,7 +639,10 @@ impl Fin<'_> {
                 }
                 let n = ch.retyper();
                 if n != 0 {
-                    log_limited(&format!("{n} unit(s) of another type than before: type data set again"));
+                    log_limited(&format!("{n} unit(s) of another type than before: type data set again, new model shown"));
+                }
+                for cle in ch.remontrer_quartiers(&std::mem::take(&mut self.quartiers)) {
+                    log_limited(&format!("District::Instance {}-{:x} changed by the deltas: shown again", joueur(cle), numero(cle)));
                 }
             }
         }
@@ -713,6 +720,7 @@ unsafe extern "system-unwind" fn gestionnaire(mgr: usize, snap: usize) -> usize 
         outils: outils_,
         suite: suite.as_ref().map(|(_, s)| s),
         sans_contrat: outils_.map(|o| Chantier { o, mgr }.sans_contrat()),
+        quartiers: outils_.map(|o| Chantier { o, mgr }.quartiers_montres(suite.as_ref().map(|(_, s)| s))).unwrap_or_default(),
         tenus: outils_.map(|o| Chantier { o, mgr }.tenir_contrats(suite.as_ref().map(|(_, s)| s))).unwrap_or_default(),
         recharger,
         fait: false,
