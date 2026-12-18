@@ -23,10 +23,14 @@
 //! - le lancement des tâches de GameCore, dans `Civ6App::UpdateFrame` (`0x1011e42dc`, `76998`) :
 //!   l'appel de la condition qui le saute (`0x101312824`, `169530`, une simple lecture) en
 //!   `0x1011e4cb8` (`76ac3`), suivi du lancement (`0x10137d93c` puis `0x10137fa74`, `f66c0` puis
-//!   `f3df0`).
+//!   `f3df0`) ;
+//! - l'appel qui vide la file (`0x1011ed270`, `6d420`) en `0x1011e40dc` (`6d762`), une fois par image,
+//!   juste après l'écriture de l'attente des événements en cours (`0x1011e40d8`, `+48h` de la file),
+//!   que lit la mise en cours de chaque événement (`0x1011f3704`, `6d850`). Gestionnaire des files
+//!   `0x10d41b740` (`12c7800`), même disposition.
 //!
-//! Les trois `bl` de sortie et l'appel de la condition deviennent des `bl` vers un saut absolu (par
-//! `x16`, libre à un appel) aux relais `sortie` et `sans_tache` ; le saut de chaque relais d'événement
+//! Les trois `bl` de sortie, l'appel de la condition et celui qui vide la file deviennent des `bl` vers
+//! un saut absolu (par `x16`, libre à un appel) aux relais `sortie`, `sans_tache` et `vider` ; le saut de chaque relais d'événement
 //! va, par un saut absolu de même, au relais `distribution`, qui appelle le corps puis compte
 //! l'événement distribué. Les fonctions sont vérifiées entières (empreinte FNV-1a) et les sauts mot à
 //! mot avant toute écriture, et tout est posé au démarrage, avant que le jeu n'exécute ce code. En
@@ -36,7 +40,7 @@
 
 #![cfg_attr(target_arch = "x86_64", allow(dead_code))]
 
-use super::attente_ecouteurs_regle::{Attente, Bilan, Issue, Note, DELAI_MS, N};
+use super::attente_ecouteurs_regle::{Attente, Bilan, Issue, Note, Passage, ABANDON_MS, DELAI_MS, N};
 use super::journal::log;
 use super::{absent, patch, pol, version};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
@@ -64,6 +68,9 @@ const CORPS: [Fonction; N] = [
 ];
 const MISE_A_JOUR: Fonction = Fonction { nom: "Civ6App::UpdateFrame", adresse: 0x1_011e_42dc, taille: 0xa8c, empreinte: 0xae2e_2569_1c11_592f };
 const CONDITION: Fonction = Fonction { nom: "condition du lancement", adresse: 0x1_0131_2824, taille: 0x14, empreinte: 0xdf82_720e_3d88_d60e };
+const PUBLIER: Fonction = Fonction { nom: "publication des événements", adresse: 0x1_011e_4054, taille: 0x288, empreinte: 0xbebf_dea9_254a_5dcc };
+const VIDER: Fonction = Fonction { nom: "vidage de la file", adresse: 0x1_011e_d270, taille: 0x2dc, empreinte: 0x8ecf_c8de_92a9_3d10 };
+const MISE_EN_COURS: Fonction = Fonction { nom: "mise en cours des événements", adresse: 0x1_011f_3704, taille: 0x1c0, empreinte: 0x8f38_2b77_3242_31da };
 
 /// Par événement : le `bl` qui rend le verrou de la file dans le puits, et le saut seul du relais.
 const SORTIES: [usize; N] = [0x1_012d_b694, 0x1_012d_e1f4, 0x1_012d_5684];
@@ -73,6 +80,8 @@ const DEVERROUILLER: usize = 0x1_008c_5d28;
 const DEVERROUILLER_MOT: u32 = 0x17e6_ac61;
 /// L'appel de la condition dans `Civ6App::UpdateFrame`.
 const PORTE: usize = 0x1_011e_4cb8;
+/// L'appel qui vide la file des événements.
+const VIDAGE: usize = 0x1_011e_40dc;
 
 static ATTENTE: Attente = Attente::new(Duration::from_millis(DELAI_MS));
 static BILAN: Mutex<Bilan> = Mutex::new(Bilan::NEUF);
@@ -94,11 +103,11 @@ fn log_limite(msg: &str) {
 fn noter(issue: &Issue) {
     let note = BILAN.lock().unwrap_or_else(|p| p.into_inner()).noter(issue);
     match note {
-        Some(Note::Bilan { retenues, moyenne_ms, max_ms, delais }) => {
-            log_limite(&format!("{retenues} retenues, {moyenne_ms:.1} ms en moyenne, {max_ms:.0} ms au plus, {delais} délais dépassés"))
-        }
+        Some(Note::Bilan { retenues, moyenne_ms, max_ms, passages, delais }) => log_limite(&format!(
+            "{retenues} retenues, {moyenne_ms:.1} ms en moyenne, {max_ms:.0} ms au plus, {passages} files gardées vidées, {delais} abandons"
+        )),
         Some(Note::Delai) => log_limite(&format!(
-            "événements non distribués par le jeu après {DELAI_MS} ms, GameCore repart sans attendre jusqu'à la distribution suivante"
+            "événements non distribués par le jeu après {ABANDON_MS} ms, GameCore repart sans attendre jusqu'à la distribution suivante"
         )),
         None => {}
     }
@@ -132,6 +141,8 @@ type Sortie = unsafe extern "C" fn(usize) -> usize;
 /// Le corps d'un relais : l'événement et sa fiche.
 type Relais = unsafe extern "C-unwind" fn(usize, usize) -> usize;
 type Condition = unsafe extern "C" fn() -> u32;
+/// Le gestionnaire des files.
+type Vidage = unsafe extern "C-unwind" fn(usize);
 
 /// Remplace le déverrouillage de la file dans le puits de l'événement `E`.
 unsafe extern "C" fn sortie<const E: usize>(file: usize) -> usize {
@@ -159,6 +170,16 @@ unsafe extern "C" fn sans_tache() -> u32 {
     origine()
 }
 
+/// Remplace, sur le fil de l'application, l'appel qui vide la file des événements.
+unsafe extern "C-unwind" fn vider(gestionnaire: usize) {
+    if ATTENTE.avant_de_vider(gestionnaire, Instant::now()) == Passage::Debut {
+        BILAN.lock().unwrap_or_else(|p| p.into_inner()).passage();
+        log_limite(&format!("événements encore gardés par une animation ou une fenêtre après {DELAI_MS} ms, la file se vide sans l'attendre"));
+    }
+    let origine: Vidage = std::mem::transmute::<usize, Vidage>(image(VIDER.adresse));
+    origine(gestionnaire);
+}
+
 fn fnv(octets: &[u8]) -> u64 {
     octets.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
 }
@@ -170,7 +191,7 @@ unsafe fn mot(a: usize) -> u32 {
 /// Les fonctions, entières, et les sauts, dans l'image chargée à `slide`.
 unsafe fn verifier(slide: isize) -> Result<(), String> {
     let at = |a: usize| (a as isize + slide) as usize;
-    for f in PUITS.iter().chain(&CORPS).chain([&MISE_A_JOUR, &CONDITION]) {
+    for f in PUITS.iter().chain(&CORPS).chain([&MISE_A_JOUR, &CONDITION, &PUBLIER, &VIDER, &MISE_EN_COURS]) {
         if fnv(std::slice::from_raw_parts(at(f.adresse) as *const u8, f.taille)) != f.empreinte {
             return Err(format!("exe inattendu ({} en {:#x}), rien posé", f.nom, f.adresse));
         }
@@ -192,7 +213,7 @@ fn appel(depuis: usize, vers: usize) -> Option<[u8; 4]> {
     patch::branche(depuis, vers).map(|b| (u32::from_le_bytes(b) | 0x8000_0000).to_le_bytes())
 }
 
-/// Place de chaque saut dans la page : les `N` sorties, les `N` relais, puis la condition.
+/// Place de chaque saut dans la page : les `N` sorties, les `N` relais, la condition, puis le vidage.
 const PLACE: usize = 0x10;
 
 /// Appelé au démarrage par `poser_essais` (macos.rs), avant que le jeu n'exécute ce code.
@@ -200,7 +221,7 @@ const PLACE: usize = 0x10;
 pub unsafe fn installer(slide: isize) -> Result<String, String> {
     verifier(slide)?;
     SLIDE.store(slide as usize, Ordering::Relaxed);
-    let accroches: [usize; 2 * N + 1] = [
+    let accroches: [usize; 2 * N + 2] = [
         sortie::<0> as Sortie as usize,
         sortie::<1> as Sortie as usize,
         sortie::<2> as Sortie as usize,
@@ -208,6 +229,7 @@ pub unsafe fn installer(slide: isize) -> Result<String, String> {
         distribution::<1> as Relais as usize,
         distribution::<2> as Relais as usize,
         sans_tache as Condition as usize,
+        vider as Vidage as usize,
     ];
     let mut page = Vec::new();
     for a in accroches {
@@ -219,7 +241,7 @@ pub unsafe fn installer(slide: isize) -> Result<String, String> {
     let hors = || "page hors de portée, rien posé".to_string();
     // Tous les mots d'abord, pour ne rien écrire si l'un est hors de portée. Les relais avant les
     // sorties : un événement distribué sans avoir été compté rangé ne compte pas (`distribue`). La
-    // condition en dernier.
+    // condition et le vidage en dernier.
     let mut ecritures = Vec::new();
     for e in 0..N {
         ecritures.push((RELAIS[e], patch::branche(image(RELAIS[e]), p + (N + e) * PLACE).ok_or_else(hors)?));
@@ -228,13 +250,14 @@ pub unsafe fn installer(slide: isize) -> Result<String, String> {
         ecritures.push((SORTIES[e], appel(image(SORTIES[e]), p + e * PLACE).ok_or_else(hors)?));
     }
     ecritures.push((PORTE, appel(image(PORTE), p + 2 * N * PLACE).ok_or_else(hors)?));
+    ecritures.push((VIDAGE, appel(image(VIDAGE), p + (2 * N + 1) * PLACE).ok_or_else(hors)?));
     let mut methode = "";
     for (site, mot) in &ecritures {
         methode = patch::write_code(image(*site), mot).map_err(|e| format!("écriture en {site:#x} : {e}"))?;
     }
     INSTALLE.store(true, Ordering::Relaxed);
     Ok(format!(
-        "événements suivis comptés, et GameCore prié de retenir ses messages jusqu'à ce que leurs écouteurs aient tourné, correctifs POL actifs en réseau, {DELAI_MS} ms au plus (sorties {:#x}, {:#x}, {:#x} ; relais {:#x}, {:#x}, {:#x} ; lancement {PORTE:#x}) ({methode})",
+        "événements suivis comptés, et GameCore prié de retenir ses messages jusqu'à ce que leurs écouteurs aient tourné, correctifs POL actifs en réseau, {DELAI_MS} ms au plus derrière une animation ou une fenêtre (sorties {:#x}, {:#x}, {:#x} ; relais {:#x}, {:#x}, {:#x} ; lancement {PORTE:#x} ; vidage {VIDAGE:#x}) ({methode})",
         SORTIES[0], SORTIES[1], SORTIES[2], RELAIS[0], RELAIS[1], RELAIS[2]
     ))
 }
@@ -262,6 +285,9 @@ mod tests {
     const RECHERCHES: [usize; N] = [0x1_012c_cd1c, 0x1_012c_e144, 0x1_012c_a724];
     /// L'insertion d'un nœud.
     const INSERER: usize = 0x1_012e_dbe4;
+    /// Le gestionnaire des files, et où chaque puits le charge.
+    const GESTIONNAIRE: usize = 0x1_0d41_b740;
+    const SECTIONS: [usize; N] = [0x1_012d_b634, 0x1_012d_e194, 0x1_012d_5620];
     /// Les types des événements (leur fiche : `0x10d41b740 + 0xb0 + type × 0x30`, par banque de `0x4800`).
     const TYPES: [usize; N] = [0x5f, 0x8f, 0x10];
     /// La lecture de l'écouteur immédiat dans chaque puits, et l'inscription de chaque relais.
@@ -302,6 +328,14 @@ mod tests {
             patch::cible_branche(a, m)
         };
         assert_eq!(bl(PORTE), Some(CONDITION.adresse));
+        // Le vidage de la file : l'attente des événements en cours écrite juste avant, dans la file active.
+        assert_eq!(bl(VIDAGE), Some(VIDER.adresse));
+        assert_eq!(adresse(t, VIDAGE - 0x18), (GESTIONNAIRE, 0));
+        assert_eq!(mot_de(t, VIDAGE - 0x10), 0xb940_0409, "ldr w9, [x0, #4]");
+        assert_eq!(mot_de(t, VIDAGE - 4), 0x3901_a128, "strb w8, [x9, #0x68]");
+        for (e, s) in SECTIONS.iter().enumerate() {
+            assert_eq!(adresse(t, *s), (GESTIONNAIRE, 19), "{}", PUITS[e].nom);
+        }
         for e in 0..N {
             assert_eq!(bl(SORTIES[e]), Some(DEVERROUILLER), "{}", PUITS[e].nom);
             let s = SORTIES[e] - PUITS[e].adresse;
