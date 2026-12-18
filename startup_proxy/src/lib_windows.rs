@@ -16,6 +16,7 @@ mod noms;
 mod pe;
 
 mod absent_turn;
+mod baisse_bits;
 mod chargeur;
 mod options_texte;
 mod salon_texte;
@@ -47,7 +48,6 @@ mod rejoin;
 mod flush;
 mod sync_notes;
 mod sync_notes_texte;
-mod coupure_pol;
 mod remap;
 mod remap_texte;
 mod reload_all;
