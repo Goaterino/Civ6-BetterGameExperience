@@ -136,11 +136,6 @@ local function NewLobby(joueurs, options)
 				GetSlotStatus = function() return joueurs[pid + 1].observer and 3 or 1; end,
 				GetPlayerName = function() return joueurs[pid + 1].nom; end,
 				GetReady = function() return joueurs[pid + 1].pret == true; end,
-				-- The Steam ID: the end of the network name in these tests.
-				GetNetworkIdentifer = function()
-					local nom = m.values[pid].NETWORK_NAME;
-					return type(nom) == "string" and nom:match("@(%d+)$") or nil;
-				end,
 			};
 		end });
 		env.Network = {
@@ -650,13 +645,13 @@ do
 	check(Pol(l, 0) == "actifs", "l'état ne change pas en pleine partie");
 end
 
--- The host can reload everyone (reload_all): the POL fixes are turned off for everyone at that
--- reload. `n.coupures` counts the requests (Civ6Proxy_CouperPol).
+-- The host can reload everyone (reload_all): the POL bits are lowered for everyone at that reload.
+-- `n.baisses` counts the requests (Civ6Proxy_BaisserBitsPol).
 local function Recharge(l, peut)
 	local hote = l.machines[l.host];
-	local n = { coupures = 0 };
+	local n = { baisses = 0 };
 	hote.env.Civ6Proxy_ReloadAllReady = function() return peut == false and 0 or 1; end
-	hote.env.Civ6Proxy_CouperPol = function(quoi) n.coupures = n.coupures + 1; n.quoi = quoi; return 1; end
+	hote.env.Civ6Proxy_BaisserBitsPol = function() n.baisses = n.baisses + 1; return 1; end
 	return n;
 end
 
@@ -684,206 +679,6 @@ local function ChargerPartie(l, m)
 	}, { __index = _G });
 	assert(load(CHARGEMENT, "=chargement.lua", "t", env))();
 	ev.Fire();
-end
-
--- 14b. In game, POL fixes on, the host can reload everyone: a player without BGE gets ready. The
--- host turns its verdicts off (POL and drop protection), sends them, asks for the reload once and
--- says it; that reload turns both off on every machine. A second player without BGE: nothing more.
-do
-	local joueurs = { { nom = "Hôte" }, { nom = "Bob" }, { nom = "Léo", proxy = false, absent = true },
-		{ nom = "Max", proxy = false, absent = true } };
-	local l = NewLobby(joueurs);
-	l.open();
-	l.countdown();
-	Lancer(l);
-	local n = Recharge(l);
-	local hote = l.machines[0];
-	check(l.actif() == "1" and hote.departs == true, "14b: on at launch");
-	joueurs[3].absent = false;
-	hote.events.MultiplayerPlayerConnected.Fire(2);
-	check(n.coupures == 0 and l.actif() == "1", "14b: not ready yet: nothing");
-	joueurs[3].pret = true;
-	hote.events.PlayerInfoChanged.Fire(2);
-	check(l.actif() == "0", "14b: verdict off (" .. tostring(l.verdict()) .. ")");
-	check(l.machines[1].values[0].BGD_VERDICT == l.verdict(), "14b: verdict off sent to the others");
-	check(hote.values[0].BGD_VERDICT_DEPARTS:match(":([01])$") == "0", "14b: drop verdict off");
-	check(hote.values[0].BGD_VERDICT_POL_BITS:match("^(%d+)@") == "0", "14b: POL bits verdict 0");
-	check(hote.log:find("POL bits verdict turned off", 1, true) ~= nil, "14b: POL bits verdict 0 logged");
-	check(n.coupures == 1, "14b: reload asked once (" .. n.coupures .. ")");
-	check(LastChat(l):find("^%[COLOR_RED%]BGE %- Léo: joined without BetterGameExperience.-POL fixes turn off for everyone"),
-		"14b: message: " .. LastChat(l));
-	check(hote.pol == true, "14b: the host keeps its fixes until the reload");
-	local chats = #l.chat;
-	joueurs[4].absent, joueurs[4].pret = false, true;
-	hote.events.PlayerInfoChanged.Fire(3);
-	check(n.coupures == 1 and #l.chat == chats, "14b: second player without BGE: nothing more");
-	for id = 0, 1 do
-		ChargerPartie(l, l.machines[id]);
-		check(l.machines[id].pol == false, "14b: off after the reload, machine " .. id);
-		check(l.machines[id].departs == false, "14b: drop protection off after the reload, machine " .. id);
-		check(l.machines[id].log:find("load: POL fixes off (host verdict off)", 1, true) ~= nil, "14b: logged, machine " .. id);
-	end
-	-- After the reload, the host's state and its bits verdict agree: nothing written again.
-	hote.events.PlayerInfoChanged.Fire(1);
-	check(hote.log:find("POL bits verdict written from our own state", 1, true) == nil, "14b: bits verdict not written again after the reload");
-end
-
--- 14c. The host cannot reload everyone: warned as before, verdict left on.
-do
-	local joueurs = { { nom = "Hôte" }, { nom = "Bob" }, { nom = "Léo", proxy = false, absent = true } };
-	local l = NewLobby(joueurs);
-	l.open();
-	l.countdown();
-	Lancer(l);
-	local n = Recharge(l, false);
-	joueurs[3].absent, joueurs[3].pret = false, true;
-	l.machines[0].events.PlayerInfoChanged.Fire(2);
-	check(l.actif() == "1" and n.coupures == 0, "14c: verdict left on, no reload asked");
-	check(LastChat(l):find("Their game will desync.", 1, true) ~= nil, "14c: warning: " .. LastChat(l));
-end
-
--- 14d. A player of another version of BGE gets ready: warned as before, nothing turned off. A reload
--- of everyone could make the host wait for that player's check (0.15.0 may drop it).
-do
-	local joueurs = { { nom = "Hôte", version = "0.2.0" }, { nom = "Bob", version = "0.2.0" },
-		{ nom = "Léo", version = "0.1.0", absent = true } };
-	local l = NewLobby(joueurs);
-	l.open();
-	l.countdown();
-	Lancer(l);
-	local n = Recharge(l);
-	local leo = l.machines[2];
-	joueurs[3].absent = false;
-	leo.cache = false;
-	leo.luaEvents.JoiningRoom_ShowStagingRoom.Fire();
-	joueurs[3].pret = true;
-	l.machines[0].events.PlayerInfoChanged.Fire(2);
-	check(l.actif() == "1" and n.coupures == 0, "14d: other version: verdict left on, no reload asked (" .. tostring(l.verdict()) .. ")");
-	check(l.machines[0].values[0].BGD_VERDICT_DEPARTS:match(":([01])$") == "1", "14d: drop verdict left on");
-	check(LastChat(l):find("Léo: joined without BetterGameExperience (or with another version)", 1, true) ~= nil
-		and LastChat(l):find("Their game will desync.", 1, true) ~= nil, "14d: warning: " .. LastChat(l));
-	check(l.verdict():find(leo.values[2].BGD_VERSION:match("#(.*)$"), 1, true) ~= nil, "14d: its token relayed");
-end
-
--- 14g. A player without BGE gets ready while a player of another version of BGE is connected: no
--- reload of everyone either, only the warning.
-do
-	local joueurs = { { nom = "Hôte", version = "0.2.0" }, { nom = "Bob", version = "0.2.0" },
-		{ nom = "Léo", version = "0.1.0", absent = true }, { nom = "Max", proxy = false, absent = true } };
-	local l = NewLobby(joueurs);
-	l.open();
-	l.countdown();
-	Lancer(l);
-	local n = Recharge(l);
-	local hote, leo = l.machines[0], l.machines[2];
-	joueurs[3].absent = false;
-	leo.cache = false;
-	leo.luaEvents.JoiningRoom_ShowStagingRoom.Fire();
-	joueurs[3].pret = true;
-	hote.events.PlayerInfoChanged.Fire(2);
-	joueurs[4].absent, joueurs[4].pret = false, true;
-	hote.events.PlayerInfoChanged.Fire(3);
-	check(l.actif() == "1" and n.coupures == 0, "14g: verdict left on, no reload asked (" .. tostring(l.verdict()) .. ")");
-	check(hote.values[0].BGD_VERDICT_DEPARTS:match(":([01])$") == "1", "14g: drop verdict left on");
-	check(LastChat(l):find("Max: joined without", 1, true) ~= nil and LastChat(l):find("Their game will desync.", 1, true) ~= nil,
-		"14g: warning: " .. LastChat(l));
-	check(hote.log:find("POL left on: a connected player has another version of BGE", 1, true) ~= nil, "14g: logged");
-end
-
--- 14h. A player takes the seat of a player who left. The seat still holds the announcement of the
--- one who left and may still say "ready": nothing until the newcomer announces itself (with BGE)
--- or asks for the host's game (without BGE).
-do
-	for _, avecBGE in ipairs({ true, false }) do
-		local joueurs = { { nom = "Hôte" }, { nom = "Bob" }, { nom = "Zoé" } };
-		local l = NewLobby(joueurs, { valeurs = {
-			[0] = { NETWORK_NAME = "Hote@76561198000000100" }, [1] = { NETWORK_NAME = "Bob@76561198000000111" },
-			[2] = { NETWORK_NAME = "Zoe@76561198000000222" } } });
-		l.open();
-		l.countdown();
-		Lancer(l);
-		local n = Recharge(l);
-		local hote, seat = l.machines[0], l.machines[1];
-		joueurs[2].absent = true;
-		hote.events.MultiplayerPrePlayerDisconnected.Fire(1);
-		-- Carl arrives in Bob's seat; the seat's "ready" is still Bob's.
-		joueurs[2].nom, joueurs[2].absent, joueurs[2].pret = "Carl", false, true;
-		for _, m in pairs(l.machines) do m.values[1].NETWORK_NAME = "Carl@76561198000000333"; end
-		hote.events.MultiplayerPlayerConnected.Fire(1);
-		hote.events.PlayerInfoChanged.Fire(1);
-		check(n.coupures == 0 and l.actif() == "1" and #l.chat == 1, "14h: in Bob's seat, before announcing: nothing ("
-			.. tostring(l.verdict()) .. ", " .. LastChat(l) .. ")");
-		if avecBGE then
-			seat.cache = false;
-			seat.luaEvents.JoiningRoom_ShowStagingRoom.Fire();
-			check(n.coupures == 0 and l.actif() == "1", "14h: Carl with BGE: verdict on (" .. tostring(l.verdict()) .. ")");
-			check(l.verdict():find("~76561198000000333", 1, true) ~= nil, "14h: Carl's token relayed");
-			check(hote.values[0].BGD_PARTIS == nil or hote.values[0].BGD_PARTIS == "", "14h: Bob no longer noted gone ("
-				.. tostring(hote.values[0].BGD_PARTIS) .. ")");
-		else
-			hote.events.MultiplayerSnapshotRequested.Fire(1);
-			check(n.coupures == 1 and l.actif() == "0", "14h: Carl without BGE asks for the game: verdict off (" .. tostring(l.verdict()) .. ")");
-			check(LastChat(l):find("Carl: joined without BetterGameExperience while", 1, true) ~= nil, "14h: message: " .. LastChat(l));
-		end
-	end
-end
-
--- 14e. A player with BGE leaves and comes back. Its seat keeps its announcement of before: with BGE
--- it draws a new token before asking for the game, without BGE it does not. Its old "ready" counts
--- for nothing until it asks for the game.
-do
-	for _, avecBGE in ipairs({ true, false }) do
-		local joueurs = { { nom = "Hôte" }, { nom = "Bob" }, { nom = "Zoé" } };
-		local l = NewLobby(joueurs);
-		l.open();
-		l.countdown();
-		Lancer(l);
-		local n = Recharge(l);
-		local hote, bob = l.machines[0], l.machines[1];
-		joueurs[2].absent = true;
-		hote.events.MultiplayerPrePlayerDisconnected.Fire(1);
-		joueurs[2].absent, joueurs[2].pret = false, true;
-		hote.events.MultiplayerPlayerConnected.Fire(1);
-		hote.events.PlayerInfoChanged.Fire(1);
-		check(n.coupures == 0 and l.actif() == "1", "14e: back, before asking for the game: nothing");
-		if avecBGE then
-			bob.cache = false;
-			bob.luaEvents.JoiningRoom_ShowStagingRoom.Fire();
-		end
-		hote.events.MultiplayerSnapshotRequested.Fire(1);
-		if avecBGE then
-			check(n.coupures == 0 and l.actif() == "1", "14e: back with BGE: verdict on (" .. tostring(l.verdict()) .. ")");
-			check(l.verdict():find(bob.values[1].BGD_VERSION:match("#(.*)$"), 1, true) ~= nil, "14e: its new token relayed");
-		else
-			check(n.coupures == 1 and l.actif() == "0", "14e: back without BGE: verdict off (" .. tostring(l.verdict()) .. ")");
-			check(LastChat(l):find("Bob: joined without", 1, true) ~= nil, "14e: message: " .. LastChat(l));
-		end
-	end
-end
-
--- 14f. Load screen: a verdict off of another game (a saved game's) changes nothing.
-do
-	local l = NewLobby({ { nom = "Hôte" }, { nom = "Bob" } });
-	l.open();
-	l.countdown();
-	local bob = l.machines[1];
-	bob.values[0].BGD_VERDICT = l.verdict():gsub("@[^:]*:1:", "@autre:0:");
-	ChargerPartie(l, bob);
-	check(bob.pol == true, "14f: verdict off of another game: on");
-end
-
--- 14i. Load screen: POL on and a drop verdict off of this game (a lobby where someone lacked the drop
--- level). The drop protection stays on with POL: its state is left alone, and nothing says "off".
-do
-	local l = NewLobby({ { nom = "Hôte" }, { nom = "Bob" } });
-	l.open();
-	l.countdown();
-	local bob = l.machines[1];
-	bob.values[0].BGD_VERDICT_DEPARTS = bob.values[0].BGD_VERDICT_DEPARTS:gsub(":1$", ":0");
-	local avant = bob.departs;
-	ChargerPartie(l, bob);
-	check(bob.pol == true and bob.departs == avant, "14i: POL on, drop state left as it was");
-	check((bob.log or ""):find("load: drop protection off", 1, true) == nil, "14i: no drop protection off line");
 end
 
 -- 15. Correctifs POL coupés pour la partie : l'arrivée d'un joueur sans proxy ne change rien.
@@ -1563,53 +1358,6 @@ do
 		"remplaçant averti en rouge : " .. LastChat(l));
 end
 
--- 14g. Bigger network chunks: only while every other connected player announces our version under
--- its own Steam ID. Zoé leaves and comes back under the same Steam ID: without BGE her seat still
--- holds her announcement of before, so no machine counts her (a 2 KB receive buffer crashes on a
--- bigger chunk), not even one that loaded since (the host keeps who left). With BGE, her new token
--- counts again.
-do
-	for _, avecBGE in ipairs({ false, true }) do
-		local joueurs = { { nom = "Hôte" }, { nom = "Bob" }, { nom = "Zoé" } };
-		local l = NewLobby(joueurs, { valeurs = Noms("Hote@100", "Bob@111", "Zoe@222") });
-		l.open();
-		l.countdown();
-		local listes = {};
-		for id = 0, 1 do
-			l.machines[id].env.Civ6Proxy_MorceauxReseau = function(ids) listes[id] = ids; end
-		end
-		Lancer(l);
-		local hote, bob, zoe = l.machines[0], l.machines[1], l.machines[2];
-		assert(load(PARTIE, "=partie.lua", "t", bob.env))();
-		local function Tous(ev, ...)
-			for id = 0, 1 do l.machines[id].events[ev].Fire(...); end
-		end
-		Tous("LoadScreenClose");
-		check(listes[0] == "111,222" and listes[1] == "100,222", "14g: all with BGE: " .. tostring(listes[0]) .. " / " .. tostring(listes[1]));
-		joueurs[3].absent = true;
-		Tous("MultiplayerPrePlayerDisconnected", 2);
-		check(listes[0] == "111" and listes[1] == "100", "14g: Zoé gone: " .. tostring(listes[0]) .. " / " .. tostring(listes[1]));
-		check((hote.values[0].BGD_PARTIS or ""):match("^2=") ~= nil, "14g: the host keeps who left: " .. tostring(hote.values[0].BGD_PARTIS));
-		check(bob.values[0].BGD_PARTIS == hote.values[0].BGD_PARTIS, "14g: and sends it");
-		-- Bob's game reloads while Zoé is away: its in-game script starts again, without its note.
-		assert(load(PARTIE, "=partie.lua", "t", bob.env))();
-		joueurs[3].absent = false;
-		if avecBGE then
-			zoe.cache = false;
-			zoe.luaEvents.JoiningRoom_ShowStagingRoom.Fire();
-		end
-		Tous("MultiplayerPlayerConnected", 2);
-		Tous("PlayerInfoChanged", 2);
-		if avecBGE then
-			check(listes[0] == "111,222" and listes[1] == "100,222", "14g: back with BGE: " .. tostring(listes[0]) .. " / " .. tostring(listes[1]));
-			check((hote.values[0].BGD_PARTIS or "") == "", "14g: no longer noted as gone: " .. tostring(hote.values[0].BGD_PARTIS));
-		else
-			check(listes[0] == "" and listes[1] == "", "14g: back without BGE: game chunk size ("
-				.. tostring(listes[0]) .. " / " .. tostring(listes[1]) .. ")");
-		end
-	end
-end
-
 -- Drop protection of a machine: the state passed to the proxy (Civ6Proxy_FixerDeparts).
 local function Departs(lobby, id)
 	return lobby.machines[id].departs == true;
@@ -2177,17 +1925,17 @@ do
 	port.cache = false;
 	port.luaEvents.JoiningRoom_ShowStagingRoom.Fire();
 	hote.events.PlayerInfoChanged.Fire(2);
-	check(VerdictBits(l) == "31@" .. jh and n.coupures == 0, "bits 10: not ready yet: nothing");
+	check(VerdictBits(l) == "31@" .. jh and n.baisses == 0, "bits 10: not ready yet: nothing");
 	joueurs[3].pret = true;
 	hote.events.PlayerInfoChanged.Fire(2);
 	check(VerdictBits(l) == "5@" .. jh, "bits 10: verdict lowered to 5 (" .. tostring(VerdictBits(l)) .. ")");
 	check(l.machines[1].values[0].BGD_VERDICT_POL_BITS == "5@" .. jh, "bits 10: lowered verdict sent to the others");
 	check(l.actif() == "1" and Pol(l, 0) == "actifs", "bits 10: POL stays on");
-	check(n.coupures == 1 and n.quoi == "bits", "bits 10: reload asked once to lower the bits (" .. n.coupures .. ", " .. tostring(n.quoi) .. ")");
+	check(n.baisses == 1, "bits 10: reload asked once to lower the bits (" .. n.baisses .. ")");
 	check(hote.log:find("POL bits verdict lowered to 5@" .. jh .. " for player 2 (5)", 1, true) ~= nil, "bits 10: logged");
 	check(Bits(l, 0) == 31 and Bits(l, 2) == 5, "bits 10: until the reload, the host keeps 31 and the port has 5");
 	hote.events.PlayerInfoChanged.Fire(1);
-	check(n.coupures == 1 and VerdictBits(l) == "5@" .. jh, "bits 10: asked once, the host does not write its own 31 back");
+	check(n.baisses == 1 and VerdictBits(l) == "5@" .. jh, "bits 10: asked once, the host does not write its own 31 back");
 	for id = 0, 2 do
 		ChargerPartie(l, l.machines[id]);
 		check(Bits(l, id) == 5, "bits 10: machine " .. id .. " bits 5 after the reload (" .. Bits(l, id) .. ")");
@@ -2196,13 +1944,13 @@ do
 	-- registered here, which only adds its own check).
 	assert(load(PARTIE, "=partie.lua", "t", hote.env))();
 	hote.events.PlayerInfoChanged.Fire(2);
-	check(n.coupures == 1 and VerdictBits(l) == "5@" .. jh, "bits 10: nothing more after the reload");
+	check(n.baisses == 1 and VerdictBits(l) == "5@" .. jh, "bits 10: nothing more after the reload");
 	check(not hote.log:find("POL bits verdict written from our own state", 1, true), "bits 10: the verdict agrees with the host after the reload");
 end
 
 -- POL bits 11. A Mac without bits joins and the host cannot reload everyone: the verdict stays at
 -- 31, logged once (its game will desync, as for a player without BGE). The same with a player of
--- another version connected, whose reload of everyone may not keep its check (14d).
+-- another version connected, whose reload of everyone may not keep its check.
 do
 	local joueurs = { { nom = "Hôte" }, { nom = "Bob" }, { nom = "Mac", bits = false, absent = true } };
 	local l = NewLobby(joueurs);
@@ -2217,7 +1965,7 @@ do
 	l.machines[2].luaEvents.JoiningRoom_ShowStagingRoom.Fire();
 	hote.events.PlayerInfoChanged.Fire(2);
 	hote.events.PlayerInfoChanged.Fire(2);
-	check(VerdictBits(l) == "31@" .. jh and n.coupures == 0, "bits 11: verdict left at 31, no reload (" .. tostring(VerdictBits(l)) .. ")");
+	check(VerdictBits(l) == "31@" .. jh and n.baisses == 0, "bits 11: verdict left at 31, no reload (" .. tostring(VerdictBits(l)) .. ")");
 	local _, lignes = hote.log:gsub("POL bits left at 31 although player 2 %(0%) lack some", "");
 	check(lignes == 1, "bits 11: logged once (" .. lignes .. ")");
 	check(l.actif() == "1", "bits 11: POL stays on");
@@ -2234,8 +1982,8 @@ do
 		o.machines[id].luaEvents.JoiningRoom_ShowStagingRoom.Fire();
 	end
 	o.machines[0].events.PlayerInfoChanged.Fire(3);
-	check(m.coupures == 0 and VerdictBits(o) == "31@" .. JetonHote(o), "bits 11: no reload while a player of another version is connected ("
-		.. m.coupures .. ", " .. tostring(VerdictBits(o)) .. ")");
+	check(m.baisses == 0 and VerdictBits(o) == "31@" .. JetonHote(o), "bits 11: no reload while a player of another version is connected ("
+		.. m.baisses .. ", " .. tostring(VerdictBits(o)) .. ")");
 	check(o.machines[0].log:find("POL bits left at 31 although player 3 (5) lack some", 1, true) ~= nil, "bits 11: logged with another version");
 end
 

@@ -54,6 +54,15 @@
 //! d'abord détaché de sa ville, dont le destructeur le détruirait encore. Les autres archives ont la durée
 //! de la partie ou d'un joueur.
 //!
+//! **Bâtiments et merveilles.** Les événements d'un quartier ne montrent pas ce qui y est bâti : le quartier
+//! d'une merveille n'a pas de modèle à lui, et la merveille retirée avec le sien resterait sur la carte.
+//! Pour chaque bâtiment du lieu, ce module envoie donc les événements de la prise d'une ville, qui montre
+//! ainsi ceux qu'elle garde (`1801440af`), après ceux du quartier créé ; pour un quartier en trop,
+//! « bâtiment retiré » avant les siens. Le destructeur d'une ville le fait pour ses bâtiments (`18010cf80`),
+//! pas pour une merveille en chantier, que seul son lieu connaît. Une merveille en chantier créée ici est
+//! dessinée comme à peine commencée : son avancement est juste, et le jeu l'envoie à la carte dès que la
+//! ville y travaille de nouveau.
+//!
 //! **Tout ou rien.** L'entrée du gestionnaire dans sa table virtuelle est remplacée. Si tous les objets
 //! d'un seul côté de l'instantané sont pris en charge, ils sont retirés et créés *avant* l'appel au
 //! gestionnaire d'origine, qui n'en voit plus aucun et applique le reste. Sinon, ou si une étape échoue,
@@ -97,8 +106,10 @@
 //!
 //! **Même clé, autre objet.** Une unité dont les deltas changent le type garde les données de l'ancien
 //! (`+0x98`) : après le gestionnaire, celles des unités qui ne correspondent plus à leur type sont
-//! reposées, comme au chargement. Son modèle sur la carte reste celui de l'ancien jusqu'au prochain
-//! chargement.
+//! reposées, comme au chargement. La carte, qu'aucun delta ne prévient, montrerait toujours l'ancien modèle :
+//! il en est retiré, et l'unité y est montrée de nouveau. Un quartier dont les deltas changent le type, le
+//! lieu ou les bâtiments (deux quartiers, ou deux merveilles, sous le même numéro) aussi : ce que la carte
+//! en montre est relevé avant le gestionnaire et comparé après.
 //!
 //! **Contrats relus.** Une poignée de contrat (`{contrat, joueur, numéro}`) ne garde dans l'archive que le
 //! joueur et le numéro ; le chargement d'une partie relie ensuite chacune à son contrat (`1802f9520`). La
@@ -151,7 +162,7 @@
 use crate::archives::{inscrite, noeuds, type_de};
 use crate::pe::{find_pattern, pattern, Image};
 use crate::{exe, log, motifs, win};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
@@ -285,6 +296,7 @@ type Fn0 = unsafe extern "system-unwind" fn() -> usize;
 type FnCle = unsafe extern "system-unwind" fn(usize, u64);
 type FnPreparer = unsafe extern "system-unwind" fn(usize, usize, u8);
 type FnEvenement = unsafe extern "system-unwind" fn(usize, usize, usize, u32, u32) -> u32;
+type FnEvenementLieu = unsafe extern "system-unwind" fn(usize, usize, u32, u32) -> u32;
 
 static HANDLER_FN: AtomicUsize = AtomicUsize::new(0);
 static NET: AtomicUsize = AtomicUsize::new(0);
@@ -580,6 +592,8 @@ struct Fin<'a> {
     outils: Option<&'a Outils>,
     suite: Option<&'a Suite>,
     sans_contrat: Option<HashSet<(usize, i32, u32)>>,
+    /// Ce que la carte montrait de chaque quartier.
+    quartiers: HashMap<u64, Montre>,
     /// Les contrats qui ont une référence de plus pendant l'appel d'origine (`tenir_contrats`).
     tenus: Vec<usize>,
     recharger: Option<String>,
@@ -625,7 +639,10 @@ impl Fin<'_> {
                 }
                 let n = ch.retyper();
                 if n != 0 {
-                    log_limited(&format!("{n} unit(s) of another type than before: type data set again"));
+                    log_limited(&format!("{n} unit(s) of another type than before: type data set again, new model shown"));
+                }
+                for cle in ch.remontrer_quartiers(&std::mem::take(&mut self.quartiers)) {
+                    log_limited(&format!("District::Instance {}-{:x} changed by the deltas: shown again", joueur(cle), numero(cle)));
                 }
             }
         }
@@ -703,6 +720,7 @@ unsafe extern "system-unwind" fn gestionnaire(mgr: usize, snap: usize) -> usize 
         outils: outils_,
         suite: suite.as_ref().map(|(_, s)| s),
         sans_contrat: outils_.map(|o| Chantier { o, mgr }.sans_contrat()),
+        quartiers: outils_.map(|o| Chantier { o, mgr }.quartiers_montres(suite.as_ref().map(|(_, s)| s))).unwrap_or_default(),
         tenus: outils_.map(|o| Chantier { o, mgr }.tenir_contrats(suite.as_ref().map(|(_, s)| s))).unwrap_or_default(),
         recharger,
         fait: false,

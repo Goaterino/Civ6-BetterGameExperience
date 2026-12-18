@@ -235,7 +235,7 @@ unsafe extern "system" fn on_check(sync: usize, message: usize) -> u64 {
         } else {
             crate::resynchro_volume::apres_controle(player, archives, bytes);
         }
-        crate::coupure_pol::apres_controle(player);
+        crate::baisse_bits::apres_controle(player);
     }
     result
 }
