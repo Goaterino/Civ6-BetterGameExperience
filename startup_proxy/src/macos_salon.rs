@@ -291,10 +291,10 @@ mod tests {
             "Civ6Proxy_RelinkState", "Civ6Proxy_RelayForgetPair", "Civ6Proxy_RelinkDropTest", "Civ6Proxy_ExeInconnu",
             "Civ6Proxy_DoubleLoadRefused", "Civ6Proxy_LaunchGuarded",
             "Civ6Proxy_ResyncVolume",
-            // Coupure des correctifs POL quand un joueur sans BGE rejoint (coupure_pol.rs) : l'hôte lance
-            // ce rechargement de tout le monde depuis un contrôle de fin de tour que note `sync_notes`,
-            // absent sous macOS (macos_reload.rs). Hôte, le Mac prévient seulement.
-            "Civ6Proxy_CouperPol",
+            // Bits des correctifs POL baissés pour un nouveau venu (baisse_bits.rs) : l'hôte lance ce
+            // rechargement de tout le monde depuis un contrôle de fin de tour (`sync_notes`), pas porté.
+            // Hôte, le Mac le note seulement au journal.
+            "Civ6Proxy_BaisserBitsPol",
             // Niveau de synchro (synchro_commune.rs) : pas porté. Un Mac n'en annonce pas : la création sur
             // place et la loyauté comparée sont inactives chez lui, et pour ses clients quand il est l'hôte.
             "Civ6Proxy_FixerSynchro", "Civ6Proxy_NiveauSynchro",
