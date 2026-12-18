@@ -122,7 +122,7 @@ end
 -- Compact sync block: the players that announce this machine's version under their own Steam ID,
 -- in a network game with POL on. Only TurnBegin is fired: no other block listens to it here.
 do
-	local sent, handlers, pol, partis = {}, {}, 1, nil;
+	local sent, handlers, pol, partis, isHost, written = {}, {}, 1, nil, false, {};
 	local Events = setmetatable({}, { __index = function(t, name)
 		local event = { Add = function(f)
 			handlers[name] = handlers[name] or {};
@@ -155,8 +155,9 @@ do
 		Network = {
 			GetLocalPlayerID = function() return 0; end,
 			GetGameHostPlayerID = function() return 1; end,
-			IsGameHost = function() return false; end,
+			IsGameHost = function() return isHost; end,
 			IsPlayerConnected = function(id) return players[id].connected; end,
+			BroadcastPlayerInfo = function() written.sent = (written.sent or 0) + 1; end,
 		},
 		PlayerConfigurations = {},
 		Civ6Proxy_Journal = function() end,
@@ -168,15 +169,22 @@ do
 			GetValue = function(_, key)
 				if key == "BGD_VERSION" then return p.announce; end
 				if key == "BGD_PARTIS" and id == 1 then return partis; end
+				if key == "BGD_PARTIS" and id == 0 then return written.list; end
 				if key == "BGD_SYNCHRO_COMPACTE" then
 					if p.compact == false then return nil; end
 					return p.compact or (p.announce and ("1#" .. p.announce:match("#(.*)$")));
 				end
 			end,
+			SetValue = function(_, key, value)
+				if key == "BGD_PARTIS" and id == 0 then written.list = value; end
+			end,
 			GetNetworkIdentifer = function() return p.steam; end,
 		};
 	end
 	assert(load(SOURCE, "@partie.lua", "t", env))();
+	local function Leave(id)
+		for _, f in ipairs(handlers.MultiplayerPrePlayerDisconnected or {}) do f(id); end
+	end
 	local function Turn()
 		for _, f in ipairs(handlers.TurnBegin or {}) do f(); end
 	end
@@ -210,6 +218,25 @@ do
 	pol = 0;
 	Turn();
 	Expect("compact sync: nobody with POL off", sent[9] == "");
+	pol = 1;
+	Turn();
+	-- This machine saw player 1 leave: back with the same announcement, then with a new one.
+	Leave(1);
+	Expect("compact sync: a player seen leaving is not counted with the same announcement", sent[11] == "2");
+	Expect("compact sync: only the host writes the list", written.list == nil);
+	players[1].announce = "9.9.9@tok#Ann2~222";
+	Turn();
+	Expect("compact sync: counted again once announced anew", sent[12] == "1,2");
+	-- The host keeps the list in its configuration: one entry per seat, the last announcement.
+	isHost = true;
+	Leave(1);
+	Leave(2);
+	players[2].announce = "9.9.9@tok#Bob3~333";
+	Leave(2);
+	Expect("compact sync: the host's list (" .. tostring(written.list) .. ")",
+		written.list == "2=Bob3~333,1=Ann2~222" and written.sent == 3);
+	Leave(5);
+	Expect("compact sync: a player without an announcement is not listed", written.sent == 3);
 end
 
 print(failures == 0 and "all passed" or (failures .. " failure(s)"));
