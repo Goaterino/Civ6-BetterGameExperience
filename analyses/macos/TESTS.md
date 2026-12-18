@@ -151,7 +151,9 @@ Mac a de temps en temps `attente des écouteurs : N retenues, … ms en moyenne,
 `event wait: N holds, …` sur le PC (quelques dizaines de ms en moyenne). Rien de tel en solo. Le cas
 qui désynchronisait : des mods dont les scripts tirent au hasard à `CityProductionChanged`,
 `ImprovementAddedToMap` ou `PlayerTurnDeactivated`. Des tours d'IA un peu plus longs sont attendus ;
-des `événements non distribués par le jeu après 2000 ms` répétés ne le sont pas.
+`événements encore gardés par une animation ou une fenêtre après 2000 ms` l'est aussi, pendant un
+combat visible ou une fenêtre ouverte ; des `événements non distribués par le jeu après 4000 ms` ne le
+sont pas.
 
 Un correctif confirmé ainsi se pose sans le réglage une fois son bit dans `MAC_SANS_ESSAI`
 (proxy/src/version.rs, une ligne) : le Mac le pose et l'annonce par défaut, et son journal ne dit
