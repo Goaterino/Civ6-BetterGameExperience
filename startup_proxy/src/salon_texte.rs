@@ -10,6 +10,7 @@ pub(crate) const LUA_BLOCK: &str = concat!(
     include_str!("salon.lua"),
     include_str!("recherche_dirigeants.lua"),
     include_str!("salon_rafraichissement.lua"),
+    include_str!("salon_placement.lua"),
 );
 pub(crate) const SCRIPT: &str = "stagingroom.lua";
 pub(crate) const XML: &str = "StagingRoom.xml";

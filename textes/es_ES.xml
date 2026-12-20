@@ -344,6 +344,30 @@
 		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="es_ES">
 			<Text>Al alojar una partida y elegir el preajuste de Multiplayer Helper CWC, CivFR Squadrons, CPL Premier League, PPL Duel o PPL Team, las ranuras reciben su equipo en orden: 1-2 en 1v1, 1-2-2-1 en 2v2, 1-2-2-1-1-2 en 3v3, 1-2-2-1-2-1-1-2 en 4v4. Los equipos solo se vuelven a asignar si cambia el preajuste o el número de ranuras; un equipo cambiado a mano se mantiene. Solo cuenta el ajuste del anfitrión. Con PPL Duel y PPL Team, el anfitrión pasa además a la 2.ª ranura de la sala, si está abierta o la ocupa una IA.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_NOM" Language="es_ES">
+			<Text>Elegir tu sitio al unirte a una sala con preajuste de equipos</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_AIDE" Language="es_ES">
+			<Text>Al unirte a una sala que usa un preajuste de equipos de Multiplayer Helper (CWC, CivFR Squadrons, CPL Premier League, PPL Duel o PPL Team), si el anfitrión tiene la misma versión de BetterGameExperience, una ventana te propone Equipo 1, Equipo 2 o Espectador, y te coloca en la primera ranura libre de tu elección. Como anfitrión, mantienes una sala de espera: los recién llegados ocupan ranuras de espectador añadidas al final de la sala, y una IA ocupa las ranuras de equipo libres hasta que alguien las elige; esas IA y las ranuras de espera vacías se quitan al iniciar la partida. Requiere Better Spectator Mod. También permite espectadores en cualquier ranura, 4 como máximo.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TITRE" Language="es_ES">
+			<Text>Elige tu sitio</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TEXTE" Language="es_ES">
+			<Text>Esta sala usa un preajuste de equipos. ¿Dónde quieres jugar?</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_EQUIPE" Language="es_ES">
+			<Text>Equipo {1} ({2}/{3})</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SPECTATEUR" Language="es_ES">
+			<Text>Espectador</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_PRISE" Language="es_ES">
+			<Text>Este sitio ya no está disponible. Vuelve a elegir.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SANS_REPONSE" Language="es_ES">
+			<Text>El anfitrión no ha respondido. Vuelve a elegir.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="es_ES">
 			<Text>Registrar los scripts y XML cargados</Text>
 		</Row>

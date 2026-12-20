@@ -214,6 +214,25 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 		end
 	end
 
+	-- Better Spectator Mod (Configuration/Config.xml) retire LEADER_SPECTATOR des dirigeants des
+	-- emplacements 4 à 20 (RulesetUnSupportedValues) : seuls 0 à 3 peuvent être spectateurs, pour
+	-- en limiter le nombre. Ni BSM ni MPH ne repèrent un spectateur par sa place (dirigeant
+	-- seulement). Le choix de sa place à l'arrivée (salon_placement.lua, réglage choix_equipe)
+	-- ajoute ses spectateurs à la fin du salon et en limite lui-même le nombre : la règle est
+	-- retirée de la base de configuration. Vérifié une fois par état de la base.
+	local spectateursVu = nil;
+	local function LeverLimiteSpectateurs()
+		if Civ6Proxy_ChoixEquipe == nil or Civ6Proxy_ChoixEquipe() ~= 1 then return; end
+		local etat = DB.ConfigurationChanges and DB.ConfigurationChanges();
+		if etat ~= nil and etat == spectateursVu then return; end
+		spectateursVu = etat;
+		local r = DB.ConfigurationQuery("SELECT PlayerId FROM RulesetUnSupportedValues WHERE Value = 'LEADER_SPECTATOR' LIMIT 1");
+		if r == nil or r[1] == nil then return; end
+		DB.ConfigurationQuery("DELETE FROM RulesetUnSupportedValues WHERE Value = 'LEADER_SPECTATOR'");
+		QueryCache = {};
+		J("spectateurs permis sur tous les emplacements (règle de Better Spectator Mod retirée)");
+	end
+
 	local function Ajouter()
 		for _, o in ipairs(OPTIONS) do
 			AjouterUne(o);
@@ -222,6 +241,10 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 		local ok, err = pcall(CorrigerPresetsPPL);
 		if not ok then
 			J("presets PPL : " .. tostring(err));
+		end
+		ok, err = pcall(LeverLimiteSpectateurs);
+		if not ok then
+			J("spectateurs : " .. tostring(err));
 		end
 	end
 

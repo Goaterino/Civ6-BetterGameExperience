@@ -286,7 +286,11 @@ mod tests {
         // Fonctions du chargeur Windows pas encore portées : le Lua teste leur présence avant de les
         // appeler (`ReloadAllState` après `ReloadAllReady`). La machine s'annonce `-macos-partiel`
         // tant que `reload_all` et `rejoin` manquent.
-        let sans = ["Civ6Proxy_MediasPings", "Civ6Proxy_ExeInconnu", "Civ6Proxy_DoubleLoadRefused", "Civ6Proxy_LaunchGuarded"];
+        let sans = [
+            "Civ6Proxy_MediasPings", "Civ6Proxy_ExeInconnu", "Civ6Proxy_DoubleLoadRefused", "Civ6Proxy_LaunchGuarded",
+            // Presets de MPH (presets_mph.rs) : Windows seulement, le choix de sa place reste coupé.
+            "Civ6Proxy_ChoixEquipe",
+        ];
         for bloc in [LUA_BLOCK, PARTIE_BLOCK] {
             for (i, _) in bloc.match_indices("Civ6Proxy_") {
                 let nom: String = bloc[i..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();

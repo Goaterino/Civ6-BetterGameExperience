@@ -344,6 +344,30 @@
 		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="en_US">
 			<Text>When you host a game and pick the Multiplayer Helper preset CWC, CivFR Squadrons, CPL Premier League, PPL Duel or PPL Team, the slots get their teams in order: 1-2 in 1v1, 1-2-2-1 in 2v2, 1-2-2-1-1-2 in 3v3, 1-2-2-1-2-1-1-2 in 4v4. Teams are set again only when the preset or the number of slots changes; a team changed by hand stays. Only the host's setting counts. With PPL Duel and PPL Team, the host also moves to the 2nd slot of the lobby, if it is open or held by an AI.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_NOM" Language="en_US">
+			<Text>Choose your place when joining a team preset lobby</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_AIDE" Language="en_US">
+			<Text>When you join a lobby that uses a Multiplayer Helper team preset (CWC, CivFR Squadrons, CPL Premier League, PPL Duel or PPL Team) and the host has the same BetterGameExperience version, a window lets you pick Team 1, Team 2 or Spectator, and moves you to the first free slot of your choice. As host, you keep a waiting area: new players arrive in spectator slots added at the end of the lobby, and free team slots are held by an AI until someone picks them; these AIs and the empty waiting slots are removed when the game starts. Requires Better Spectator Mod. Also lets spectators use any slot, with at most 4 spectators.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TITRE" Language="en_US">
+			<Text>Choose your place</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TEXTE" Language="en_US">
+			<Text>This lobby uses a team preset. Where do you want to play?</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_EQUIPE" Language="en_US">
+			<Text>Team {1} ({2}/{3})</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SPECTATEUR" Language="en_US">
+			<Text>Spectator</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_PRISE" Language="en_US">
+			<Text>This place is no longer available. Choose again.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SANS_REPONSE" Language="en_US">
+			<Text>The host did not answer. Choose again.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="en_US">
 			<Text>Log loaded scripts and XML</Text>
 		</Row>

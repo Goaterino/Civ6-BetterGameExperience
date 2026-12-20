@@ -344,6 +344,30 @@
 		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="pl_PL">
 			<Text>Gdy hostujesz grę i wybierzesz preset Multiplayer Helper CWC, CivFR Squadrons, CPL Premier League, PPL Duel lub PPL Team, miejsca dostają drużyny po kolei: 1-2 w 1v1, 1-2-2-1 w 2v2, 1-2-2-1-1-2 w 3v3, 1-2-2-1-2-1-1-2 w 4v4. Drużyny są przydzielane ponownie tylko przy zmianie presetu lub liczby miejsc; drużyna zmieniona ręcznie zostaje. Liczy się tylko ustawienie hosta. Przy PPL Duel i PPL Team host przechodzi też na 2. miejsce w lobby, jeśli jest wolne lub zajęte przez SI.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_NOM" Language="pl_PL">
+			<Text>Wybór miejsca po dołączeniu do lobby z presetem drużynowym</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_AIDE" Language="pl_PL">
+			<Text>Gdy dołączasz do lobby z drużynowym presetem Multiplayer Helper (CWC, CivFR Squadrons, CPL Premier League, PPL Duel lub PPL Team), a host ma tę samą wersję BetterGameExperience, okno pozwala wybrać Drużynę 1, Drużynę 2 lub Widza i przenosi cię na pierwsze wolne miejsce wybranej strony. Jako host prowadzisz poczekalnię: nowi gracze trafiają na miejsca widzów dodane na końcu lobby, a wolne miejsca drużyn zajmuje SI, dopóki ktoś ich nie wybierze; te SI i puste miejsca poczekalni są usuwane przy starcie gry. Wymaga Better Spectator Mod. Pozwala też na widzów na dowolnym miejscu, najwyżej 4.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TITRE" Language="pl_PL">
+			<Text>Wybierz swoje miejsce</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TEXTE" Language="pl_PL">
+			<Text>To lobby używa presetu drużynowego. Gdzie chcesz grać?</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_EQUIPE" Language="pl_PL">
+			<Text>Drużyna {1} ({2}/{3})</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SPECTATEUR" Language="pl_PL">
+			<Text>Widz</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_PRISE" Language="pl_PL">
+			<Text>To miejsce nie jest już wolne. Wybierz ponownie.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SANS_REPONSE" Language="pl_PL">
+			<Text>Host nie odpowiedział. Wybierz ponownie.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="pl_PL">
 			<Text>Zapisuj wczytane skrypty i XML</Text>
 		</Row>

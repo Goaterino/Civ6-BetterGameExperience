@@ -344,6 +344,30 @@
 		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="ja_JP">
 			<Text>ゲームをホストしてMultiplayer HelperのプリセットCWC、CivFR Squadrons、CPL Premier League、PPL Duel、PPL Teamのいずれかを選ぶと、各スロットに順番にチームが割り当てられます。1v1は1-2、2v2は1-2-2-1、3v3は1-2-2-1-1-2、4v4は1-2-2-1-2-1-1-2です。チームが再設定されるのはプリセットかスロット数が変わったときだけで、手動で変えたチームはそのまま残ります。ホストの設定だけが有効です。 PPL DuelとPPL Teamでは、ロビーの2番目のスロットが空いているかAIの場合、ホストもそこへ移動します。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_NOM" Language="ja_JP">
+			<Text>チームプリセットのロビー参加時に席を選ぶ</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_AIDE" Language="ja_JP">
+			<Text>Multiplayer Helperのチームプリセット（CWC、CivFR Squadrons、CPL Premier League、PPL Duel、PPL Team）を使うロビーに参加し、ホストが同じバージョンのBetterGameExperienceを使っている場合、チーム1、チーム2、観戦者を選ぶウィンドウが開き、選んだ側の最初の空きスロットへ移動します。ホストは待機エリアを管理します。新しい参加者はロビーの末尾に追加された観戦者スロットに入り、空いているチームのスロットは誰かが選ぶまでAIが占めます。これらのAIと空の待機スロットはゲーム開始時に取り除かれます。Better Spectator Modが必要です。観戦者をどのスロットにも置けるようにします（最大4人）。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TITRE" Language="ja_JP">
+			<Text>席を選んでください</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TEXTE" Language="ja_JP">
+			<Text>このロビーはチームプリセットを使っています。どこでプレイしますか？</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_EQUIPE" Language="ja_JP">
+			<Text>チーム{1}（{2}/{3}）</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SPECTATEUR" Language="ja_JP">
+			<Text>観戦者</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_PRISE" Language="ja_JP">
+			<Text>この席はもう空いていません。もう一度選んでください。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SANS_REPONSE" Language="ja_JP">
+			<Text>ホストから応答がありません。もう一度選んでください。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="ja_JP">
 			<Text>読み込んだスクリプトと XML を記録</Text>
 		</Row>

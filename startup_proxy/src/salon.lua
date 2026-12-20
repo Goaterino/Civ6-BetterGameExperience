@@ -1210,6 +1210,8 @@ else
 		Controls.BGD_SalonMinuteur:RegisterEndCallback(function()
 			if BGD.ouvert then
 				tic();
+				-- Choix de sa place à l'arrivée (salon_placement.lua, plus loin dans le bloc).
+				if BGD.placement ~= nil then BGD.placement.tic(); end
 				Controls.BGD_SalonMinuteur:SetToBeginning();
 				Controls.BGD_SalonMinuteur:Play();
 			end

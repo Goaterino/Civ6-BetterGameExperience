@@ -203,6 +203,9 @@ local PROXY_REGLAGES = {
 	-- Équipes posées par l'hôte pour les presets d'équipe de MPH (startup_proxy/src/presets_mph.rs).
 	{ cle = "equipes_presets", defaut = "on",
 		choix = PROXY_ON_OFF },
+	-- Choix de sa place à l'arrivée dans le salon d'un preset d'équipe (startup_proxy/src/salon_placement.lua).
+	{ cle = "choix_equipe", defaut = "on",
+		choix = PROXY_ON_OFF },
 
 	{ titre = "LOC_BGD_OPT_TITRE_DIAGNOSTIC", avance = true },
 	{ cle = "ui_journal", defaut = "off", diag = true,

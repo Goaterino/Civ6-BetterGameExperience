@@ -294,6 +294,53 @@ emplacement fantôme, avec le nom réseau du joueur et le statut `TAKEN`.
 - **Autre défaut.** `OnMultiplayerHostMigrated` passe une variable globale `playerID` indéfinie
   (l.4644).
 
+## Arrivée d'un joueur : quel emplacement
+
+Analyse statique du 2026-12-15, exe 1.0.12.54 (projet Ghidra `civ6exe1105`, adresses `1402…` de
+ce projet). Question : un joueur peut-il être dans la session sans emplacement, le temps de choisir
+le sien ? **Non.**
+
+```
+hôte, connexion acceptée   140861a30 (FNetCallbacks.cpp)
+                             CreateNetPlayer 140812f90(gestionnaire, connexion, nom, -1)
+                               -1 : rappel de session +0x40 (1402729f0) → identifiant choisi
+                               rappel +0x38 (1402751a0) : emplacement acceptable ?
+                             < 0 : NetJoinRefused (m_eReason 6 si -1)
+                             sinon NetWelcome (m_iPlayerID = l'identifiant), puis la config
+client                     NetRegister (version), traité sous cet identifiant (140810930)
+```
+
+La connexion réseau (`FNetPlayer`) n'existe que liée à un identifiant de joueur, donc à un
+emplacement : un état « connecté sans emplacement » demanderait de réécrire ce passage.
+
+**Le choix (`1402729f0`).** Il parcourt les emplacements 0 à 21 sans connexion et garde la
+meilleure note, le plus petit numéro à égalité (comparaison stricte), si `1402751a0` l'accepte :
+
+| emplacement | note |
+|---|---|
+| nom réseau égal à celui de l'arrivant (retour après départ) | 60 |
+| pris (`SS_TAKEN`) sans nom | 50 |
+| ouvert | 40 |
+| observateur (`SS_OBSERVER`) | 30 |
+| IA | 20 |
+| pris par un autre nom | 10 |
+
+`1402751a0` refuse un emplacement fermé, et un emplacement pris ou IA qui n'est pas une
+civilisation majeure. Une variante (option de session `+0x1c8`) préfère les observateurs du même
+nom ; un premier passage, hors des cas réseau courants, prend le premier emplacement pris.
+
+**Conséquence.** On ne retient pas un arrivant hors des emplacements, mais on décide où il entre :
+des places d'équipe libres tenues par une IA (20) passent après un emplacement spectateur ouvert
+(40). C'est la salle d'attente du choix de sa place
+([startup_proxy/src/salon_placement.lua](../../startup_proxy/src/salon_placement.lua)), où la
+demande de chacun passe par l'hôte, qui attribue les places une à une (pas de swap orphelin, L3).
+
+**Better Spectator Mod.** Son `Configuration/Config.xml` retire `LEADER_SPECTATOR` des dirigeants
+des emplacements 4 à 20 (`RulesetUnSupportedValues`) : seuls 0 à 3 peuvent être spectateurs, ce
+qui en limite le nombre à 4 (options « One… Four Observers »). En partie, ni BSM (`SPEC_ID_n`), ni
+MPH, ni BGE ne repèrent un spectateur par sa place : le dirigeant suffit. BGE retire cette règle
+avec le choix de sa place (`option_partie.lua`) et limite lui-même le nombre.
+
 ## Swap de joueurs : chaîne complète
 
 ```

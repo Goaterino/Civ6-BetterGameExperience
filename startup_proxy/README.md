@@ -405,9 +405,42 @@ Voir [analyses/lobby/README.md](../analyses/lobby/README.md), L2 et L2b.
   preset, si cet emplacement est ouvert ou tenu par une IA. Les spectateurs de Better Spectator Mod
   (`LEADER_SPECTATOR`) sont hors du motif : un 2v2 avec deux spectateurs garde 1-2-2-1 sur les
   quatre autres.
+- **Choix de sa place à l'arrivée** (`choix_equipe`, actif par défaut, lu à chaque fois ; celui de
+  l'hôte pour la salle d'attente, celui de l'arrivant pour la fenêtre).
+  [src/salon_placement.lua](src/salon_placement.lua), ajouté au bloc du salon après `salon.lua`,
+  tourne au minuteur du salon. Pour les mêmes presets d'équipe, si Better Spectator Mod fournit
+  `LEADER_SPECTATOR` :
+  - **la salle d'attente (hôte).** Un arrivant n'est jamais sans emplacement : l'hôte lui en donne
+    un à la connexion, choisi par l'exe selon une note (ouvert 40, IA 20 : voir
+    [analyses/lobby](../analyses/lobby/README.md#arrivée-dun-joueur--quel-emplacement)). L'hôte
+    garde donc deux emplacements spectateurs ouverts à la fin du salon (marque `BGE_PLACE_ATTENTE`)
+    et tient les places d'équipe libres par une IA (marque `BGE_PLACE_IA`) : les arrivants, même
+    nombreux dans la même seconde, entrent en spectateurs. Un spectateur IA laissé par un swap (le
+    swap échange les statuts) est fermé, comme les places d'attente libres en trop. Sans place
+    d'attente possible (taille de carte), rien n'est tenu. Au lancement (`Network.LaunchGame`), IA
+    tenues et places d'attente libres sont fermées ; si la fonction se coupe (preset, réglage), les
+    IA tenues redeviennent ouvertes ;
+  - **la fenêtre (arrivant).** Quand l'hôte, à la même version, le voit (son verdict porte son
+    jeton) : « Équipe 1 (humains/places) », « Équipe 2 », « Spectateur », grisés sans place, refaits
+    si les places changent. Le choix part à l'hôte en message privé caché
+    `.bgd_place <1|2|S> <n>` ; l'hôte traite les demandes une à une, réserve la place donnée
+    (environ 10 s) et répond `.bgd_place_ok <n> <emplacement>` ou `.bgd_place_non <n>`. L'arrivant
+    fait le swap (`Network.RequestPlayerIDChange`), accepté sans accord car la place n'a pas de
+    joueur, puis renvoie la version de MPH (`SendVersion`) sous son nouvel emplacement. Sans swap
+    ni réponse au bout de 10 s, la demande est annulée (une demande refusée ne s'efface jamais
+    seule) et la fenêtre revient avec le motif. Déjà dans l'équipe choisie : rien ;
+  - **4 spectateurs au plus** (ceux qui ont choisi « Spectateur ») : l'hôte refuse le 5e. La règle
+    de BSM qui réserve le spectateur aux emplacements 0 à 3 (`RulesetUnSupportedValues`, pour en
+    limiter le nombre) est retirée de la base de configuration par
+    [src/option_partie.lua](src/option_partie.lua) : ni BSM ni MPH ne repèrent un spectateur par sa
+    place.
 
-Windows seulement pour l'instant. Tests : `tests/test_option_partie.lua` (presets),
-`tests/test_presets_mph.lua`, tests de presets_mph.rs.
+  Rien ne passe par les configurations de joueur : pas de course entre deux écritures du même
+  emplacement (analyses/lobby, L1 et L4). À vérifier en jeu : l'affichage des IA tenues dans le
+  salon de MPH, l'ajout d'emplacements après le dernier, et le lancement avec les IA fermées.
+
+Windows seulement pour l'instant. Tests : `tests/test_option_partie.lua` (presets, règle de BSM),
+`tests/test_presets_mph.lua`, `tests/test_salon_placement.lua`, tests de presets_mph.rs.
 
 ## Le salon multijoueur : qui a le proxy ?
 
@@ -1143,6 +1176,14 @@ cd startup_proxy && cargo build --release
 
   ```bash
   lua startup_proxy/tests/test_salon.lua
+  ```
+- Le choix de sa place à l'arrivée, avec un hôte et des arrivants simulés sur le même salon :
+  salle d'attente, arrivées dans la même seconde, deux demandes pour la dernière place, équipe
+  pleine grisée, limite de 4 spectateurs, lancement, carte pleine, preset ou réglage coupé, hôte
+  d'une autre version, demande sans réponse, swap jamais fait.
+
+  ```bash
+  lua startup_proxy/tests/test_salon_placement.lua
   ```
 - Le bloc de la notification, dans un menu principal simulé : vérification en cours, nouvelle
   version, à jour, autre popup ouvert, Mettre à jour, Plus tard, installeur absent, anglais, erreur.

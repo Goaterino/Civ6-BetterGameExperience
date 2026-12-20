@@ -344,6 +344,30 @@
 		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="fr_FR">
 			<Text>Quand vous hébergez une partie et choisissez le preset Multiplayer Helper CWC, Squadrons CivFR, CPL Premier League, PPL Duel ou Équipe PPL, les emplacements reçoivent leur équipe dans l'ordre : 1-2 en 1v1, 1-2-2-1 en 2v2, 1-2-2-1-1-2 en 3v3, 1-2-2-1-2-1-1-2 en 4v4. Les équipes ne sont reposées que si le preset ou le nombre d'emplacements change ; une équipe modifiée à la main reste. Seul le réglage de l'hôte compte. Avec PPL Duel et Équipe PPL, l'hôte passe aussi au 2e emplacement du salon, s'il est ouvert ou tenu par une IA.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_NOM" Language="fr_FR">
+			<Text>Choisir sa place en rejoignant un salon de preset d'équipe</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_AIDE" Language="fr_FR">
+			<Text>Quand vous rejoignez un salon qui utilise un preset d'équipe de Multiplayer Helper (CWC, Squadrons CivFR, CPL Premier League, PPL Duel ou Équipe PPL) et que l'hôte a la même version de BetterGameExperience, une fenêtre vous propose Équipe 1, Équipe 2 ou Spectateur, et vous place au premier emplacement libre de votre choix. En tant qu'hôte, vous tenez une salle d'attente : les arrivants prennent des emplacements spectateurs ajoutés à la fin du salon, et les places d'équipe libres sont tenues par une IA jusqu'à ce que quelqu'un les choisisse ; ces IA et les emplacements d'attente vides sont retirés au lancement. Demande Better Spectator Mod. Permet aussi les spectateurs sur tous les emplacements, 4 au plus.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TITRE" Language="fr_FR">
+			<Text>Choisissez votre place</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TEXTE" Language="fr_FR">
+			<Text>Ce salon utilise un preset d'équipe. Où voulez-vous jouer ?</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_EQUIPE" Language="fr_FR">
+			<Text>Équipe {1} ({2}/{3})</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SPECTATEUR" Language="fr_FR">
+			<Text>Spectateur</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_PRISE" Language="fr_FR">
+			<Text>Cette place n'est plus disponible. Choisissez à nouveau.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SANS_REPONSE" Language="fr_FR">
+			<Text>L'hôte n'a pas répondu. Choisissez à nouveau.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="fr_FR">
 			<Text>Journal des scripts et XML chargés</Text>
 		</Row>

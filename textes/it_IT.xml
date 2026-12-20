@@ -344,6 +344,30 @@
 		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="it_IT">
 			<Text>Quando ospiti una partita e scegli il preset di Multiplayer Helper CWC, CivFR Squadrons, CPL Premier League, PPL Duel o PPL Team, gli slot ricevono la squadra in ordine: 1-2 in 1v1, 1-2-2-1 in 2v2, 1-2-2-1-1-2 in 3v3, 1-2-2-1-2-1-1-2 in 4v4. Le squadre vengono riassegnate solo se cambia il preset o il numero di slot; una squadra cambiata a mano resta. Conta solo l'impostazione dell'host. Con PPL Duel e PPL Team, l'host passa inoltre al 2° slot della lobby, se è aperto o occupato da un'IA.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_NOM" Language="it_IT">
+			<Text>Scegli il tuo posto entrando in una lobby con preset a squadre</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_AIDE" Language="it_IT">
+			<Text>Quando entri in una lobby che usa un preset a squadre di Multiplayer Helper (CWC, CivFR Squadrons, CPL Premier League, PPL Duel o PPL Team) e l'host ha la stessa versione di BetterGameExperience, una finestra ti propone Squadra 1, Squadra 2 o Spettatore e ti sposta nel primo slot libero della tua scelta. Come host, gestisci una sala d'attesa: i nuovi arrivati occupano slot da spettatore aggiunti in fondo alla lobby, e gli slot di squadra liberi sono tenuti da un'IA finché qualcuno non li sceglie; queste IA e gli slot d'attesa vuoti vengono rimossi all'avvio della partita. Richiede Better Spectator Mod. Permette inoltre spettatori in qualsiasi slot, al massimo 4.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TITRE" Language="it_IT">
+			<Text>Scegli il tuo posto</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TEXTE" Language="it_IT">
+			<Text>Questa lobby usa un preset a squadre. Dove vuoi giocare?</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_EQUIPE" Language="it_IT">
+			<Text>Squadra {1} ({2}/{3})</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SPECTATEUR" Language="it_IT">
+			<Text>Spettatore</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_PRISE" Language="it_IT">
+			<Text>Questo posto non è più disponibile. Scegli di nuovo.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SANS_REPONSE" Language="it_IT">
+			<Text>L'host non ha risposto. Scegli di nuovo.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="it_IT">
 			<Text>Registra script e XML caricati</Text>
 		</Row>

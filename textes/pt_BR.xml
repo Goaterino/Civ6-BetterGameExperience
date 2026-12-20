@@ -344,6 +344,30 @@
 		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="pt_BR">
 			<Text>Ao hospedar uma partida e escolher a predefinição do Multiplayer Helper CWC, CivFR Squadrons, CPL Premier League, PPL Duel ou PPL Team, os espaços recebem a equipe em ordem: 1-2 no 1v1, 1-2-2-1 no 2v2, 1-2-2-1-1-2 no 3v3, 1-2-2-1-2-1-1-2 no 4v4. As equipes só são redefinidas quando a predefinição ou o número de espaços muda; uma equipe alterada à mão é mantida. Só vale a configuração do anfitrião. Com PPL Duel e PPL Team, o anfitrião também passa para o 2º espaço do lobby, se estiver aberto ou ocupado por uma IA.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_NOM" Language="pt_BR">
+			<Text>Escolher seu lugar ao entrar em um lobby com predefinição de equipes</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_AIDE" Language="pt_BR">
+			<Text>Ao entrar em um lobby que usa uma predefinição de equipes do Multiplayer Helper (CWC, CivFR Squadrons, CPL Premier League, PPL Duel ou PPL Team), se o anfitrião tiver a mesma versão do BetterGameExperience, uma janela oferece Equipe 1, Equipe 2 ou Espectador e move você para o primeiro espaço livre da sua escolha. Como anfitrião, você mantém uma sala de espera: quem chega ocupa espaços de espectador adicionados ao final do lobby, e os espaços de equipe livres ficam com uma IA até alguém escolhê-los; essas IAs e os espaços de espera vazios são removidos no início da partida. Requer o Better Spectator Mod. Também permite espectadores em qualquer espaço, no máximo 4.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TITRE" Language="pt_BR">
+			<Text>Escolha seu lugar</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TEXTE" Language="pt_BR">
+			<Text>Este lobby usa uma predefinição de equipes. Onde você quer jogar?</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_EQUIPE" Language="pt_BR">
+			<Text>Equipe {1} ({2}/{3})</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SPECTATEUR" Language="pt_BR">
+			<Text>Espectador</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_PRISE" Language="pt_BR">
+			<Text>Este lugar não está mais disponível. Escolha novamente.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SANS_REPONSE" Language="pt_BR">
+			<Text>O anfitrião não respondeu. Escolha novamente.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="pt_BR">
 			<Text>Registrar os scripts e XML carregados</Text>
 		</Row>

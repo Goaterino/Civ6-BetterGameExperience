@@ -442,6 +442,7 @@ pub const NATIVES: Natives = &[
     (lua_medias, b"Civ6Proxy_MediasPings\0"),
     (lua_unknown_exe, b"Civ6Proxy_ExeInconnu\0"),
     (crate::remap::lua_forget, b"Civ6Proxy_RemapOublier\0"),
+    (crate::presets_mph::lua_choix_equipe, b"Civ6Proxy_ChoixEquipe\0"),
 ];
 
 const CHARGEMENT_NATIVES: Natives = &[
@@ -480,6 +481,7 @@ const OPTION_NATIVES: Natives = &[
     (lua_actif, b"Civ6Proxy_Actif\0"),
     (lua_pol_state, b"Civ6Proxy_PolActifs\0"),
     (lua_version, b"Civ6Proxy_Version\0"),
+    (crate::presets_mph::lua_choix_equipe, b"Civ6Proxy_ChoixEquipe\0"),
 ];
 
 /// Appelée par l'accroche sur StagingRoom.lua : pose les natives, puis rend le texte à compiler.

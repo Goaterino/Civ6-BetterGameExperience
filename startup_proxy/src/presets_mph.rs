@@ -50,6 +50,23 @@ unsafe extern "C-unwind" fn lua_equipes(l: *mut c_void) -> i32 {
     1
 }
 
+/// Le réglage `choix_equipe` (dernière occurrence ; `on` par défaut) : choix de sa place à l'arrivée
+/// dans le salon d'un preset d'équipe (salon_placement.lua), et spectateurs permis sur tous les
+/// emplacements (option_partie.lua).
+pub fn choix_equipe_actif(cfg: &str) -> bool {
+    !crate::salon::actif_off(cfg)
+        && cfg.lines().filter_map(|l| l.trim().strip_prefix("choix_equipe=")).last().map(str::trim) != Some("off")
+}
+
+/// `Civ6Proxy_ChoixEquipe()` → 1 si le choix de sa place à l'arrivée est actif sur cette machine, 0
+/// sinon. Relu à chaque appel.
+pub(crate) unsafe extern "C-unwind" fn lua_choix_equipe(l: *mut c_void) -> i32 {
+    let Some(h) = crate::options::hks() else { return 0 };
+    let cfg = crate::options::read_config().map(|(t, _)| t).unwrap_or_default();
+    (h.push_integer)(l, choix_equipe_actif(&cfg) as i32);
+    1
+}
+
 /// `CheckPreset` sans le 12 en dur, ou None si la ligne n'y est pas exactement une fois (hostgame.lua
 /// du jeu, autre version de MPH).
 pub(crate) fn retirer_cs_en_dur(src: &[u8]) -> Option<Vec<u8>> {
@@ -111,6 +128,11 @@ mod tests {
         assert!(!equipes_actives("equipes_presets=off\n"));
         assert!(equipes_actives("equipes_presets=off\nequipes_presets=on\n"), "la dernière occurrence compte");
         assert!(!equipes_actives("actif=off\n"), "interrupteur général");
+        assert!(choix_equipe_actif(""));
+        assert!(!choix_equipe_actif("choix_equipe=off\n"));
+        assert!(choix_equipe_actif("choix_equipe=off\nchoix_equipe=on\n"), "la dernière occurrence compte");
+        assert!(!choix_equipe_actif("actif=off\n"), "interrupteur général");
+        assert!(choix_equipe_actif("equipes_presets=off\n"), "réglage à part des équipes automatiques");
     }
 
     #[test]

@@ -121,7 +121,7 @@ do
 	s.taille(5);
 	s.preset(9);
 	Check("observateur hors du compte", s.equipes() == "10221");
-	-- Spectateurs de BSM : sans équipe.
+	-- Spectateurs de BSM (salle d'attente du choix de sa place, ou posés par l'hôte) : sans équipe.
 	s = NewSalon(6);
 	s.joueurs[0].leader = "LEADER_SPECTATOR";
 	s.joueurs[5].leader = "LEADER_SPECTATOR";

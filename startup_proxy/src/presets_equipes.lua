@@ -38,8 +38,8 @@ local ok, err = pcall(function()
 	local PRESETS = { [1] = true, [3] = true, [4] = true, [8] = true, [9] = true };
 
 	-- Emplacements de civilisation majeure qui jouent ou attendent un joueur, dans l'ordre. Les
-	-- spectateurs de Better Spectator Mod (LEADER_SPECTATOR) n'ont pas d'équipe à jouer : ils
-	-- sont sautés.
+	-- spectateurs de Better Spectator Mod (LEADER_SPECTATOR) n'ont pas d'équipe à jouer : la salle
+	-- d'attente du choix de sa place (salon_placement.lua) en ajoute à la fin du salon.
 	local function Emplacements()
 		local ids = {};
 		for _, id in ipairs(GameConfiguration.GetParticipatingPlayerIDs()) do

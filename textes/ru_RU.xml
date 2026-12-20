@@ -344,6 +344,30 @@
 		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="ru_RU">
 			<Text>Когда вы создаёте игру и выбираете пресет Multiplayer Helper CWC, CivFR Squadrons, CPL Premier League, PPL Duel или PPL Team, слоты получают команды по порядку: 1-2 в 1v1, 1-2-2-1 в 2v2, 1-2-2-1-1-2 в 3v3, 1-2-2-1-2-1-1-2 в 4v4. Команды назначаются заново только при смене пресета или числа слотов; команда, изменённая вручную, сохраняется. Учитывается только настройка хоста. В PPL Duel и PPL Team хост также переходит во 2-й слот лобби, если он открыт или занят ИИ.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_NOM" Language="ru_RU">
+			<Text>Выбор места при входе в лобби с командным пресетом</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_AIDE" Language="ru_RU">
+			<Text>Когда вы входите в лобби с командным пресетом Multiplayer Helper (CWC, CivFR Squadrons, CPL Premier League, PPL Duel или PPL Team) и у хоста та же версия BetterGameExperience, окно предлагает выбрать «Команда 1», «Команда 2» или «Зритель» и переносит вас в первый свободный слот выбранной стороны. Как хост вы держите зал ожидания: новые игроки попадают в слоты зрителей, добавленные в конец лобби, а свободные командные слоты занимает ИИ, пока их кто-нибудь не выберет; эти ИИ и пустые слоты ожидания убираются при запуске игры. Нужен Better Spectator Mod. Также позволяет зрителям занимать любой слот, не больше 4.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TITRE" Language="ru_RU">
+			<Text>Выберите место</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TEXTE" Language="ru_RU">
+			<Text>В этом лобби командный пресет. Где вы хотите играть?</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_EQUIPE" Language="ru_RU">
+			<Text>Команда {1} ({2}/{3})</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SPECTATEUR" Language="ru_RU">
+			<Text>Зритель</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_PRISE" Language="ru_RU">
+			<Text>Это место уже занято. Выберите снова.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SANS_REPONSE" Language="ru_RU">
+			<Text>Хост не ответил. Выберите снова.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="ru_RU">
 			<Text>Журнал загруженных скриптов и XML</Text>
 		</Row>

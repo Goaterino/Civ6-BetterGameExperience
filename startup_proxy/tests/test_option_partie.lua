@@ -458,5 +458,53 @@ do
 	Check("presets : en anglais, nom de MPH gardé", env.NomDuel() == "MPH_PRESET_PPL_DUEL_NAME");
 end
 
+-- Better Spectator Mod : LEADER_SPECTATOR interdit sur les emplacements 4 à 20, règle retirée avec
+-- le choix de sa place à l'arrivée (choix_equipe).
+local function NewSpectateurs(reglage)
+	local etat, journal, regles, effacements = 7, {}, 17, 0;
+	local DB = {
+		ConfigurationChanges = function() return etat; end,
+		ConfigurationQuery = function(sql)
+			if sql:find("FROM RulesetUnSupportedValues", 1, true) and sql:find("^SELECT") then
+				return regles > 0 and { { PlayerId = 4 } } or {};
+			end
+			if sql:find("^DELETE FROM RulesetUnSupportedValues WHERE Value = 'LEADER_SPECTATOR'") then
+				regles, effacements = 0, effacements + 1;
+				return {};
+			end
+			if sql:find("^SELECT") then return {}; end
+			return {};
+		end,
+	};
+	local S = {};
+	function S:Data_DiscoverParameters() return "liste"; end
+	local env = {
+		pcall = pcall, print = function() end, tostring = tostring, tonumber = tonumber, type = type, string = string, ipairs = ipairs,
+		table = table, DB = DB, SetupParameters = S, QueryCache = { vieux = true },
+		Civ6Proxy_Journal = function(t) table.insert(journal, t); end,
+		Civ6Proxy_ChoixEquipe = reglage and function() return reglage; end or nil,
+	};
+	assert(load(BLOC, "@option_partie.lua", "t", env))();
+	return env, function() return regles, effacements; end, function(e) etat = e; regles = 17; end;
+end
+
+do
+	local env, etat, changer = NewSpectateurs(1);
+	env.SetupParameters.Data_DiscoverParameters({});
+	local regles, n = etat();
+	Check("spectateurs : règle de BSM retirée", regles == 0 and n == 1 and env.QueryCache.vieux == nil);
+	env.SetupParameters.Data_DiscoverParameters({});
+	Check("spectateurs : pas refait tant que la base ne change pas", select(2, etat()) == 1);
+	changer(8);
+	env.SetupParameters.Data_DiscoverParameters({});
+	Check("spectateurs : base rechargée, retirée à nouveau", select(1, etat()) == 0 and select(2, etat()) == 2);
+	env, etat = NewSpectateurs(0);
+	env.SetupParameters.Data_DiscoverParameters({});
+	Check("spectateurs : réglage coupé, règle gardée", select(1, etat()) == 17);
+	env, etat = NewSpectateurs(nil);
+	env.SetupParameters.Data_DiscoverParameters({});
+	Check("spectateurs : sans la native (macOS, ancien proxy), règle gardée", select(1, etat()) == 17);
+end
+
 print(failures == 0 and "tout est bon" or (failures .. " échec(s)"));
 os.exit(failures == 0 and 0 or 1);

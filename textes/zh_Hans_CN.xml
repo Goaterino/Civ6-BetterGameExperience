@@ -344,6 +344,30 @@
 		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="zh_Hans_CN">
 			<Text>主持游戏并选择 Multiplayer Helper 预设 CWC、CivFR Squadrons、CPL Premier League、PPL Duel 或 PPL Team 时，各槽位按顺序分配队伍：1v1 为 1-2，2v2 为 1-2-2-1，3v3 为 1-2-2-1-1-2，4v4 为 1-2-2-1-2-1-1-2。只有预设或槽位数量变化时才重新分队；手动修改的队伍会保留。仅主机的设置有效。 使用 PPL Duel 和 PPL Team 时，如果大厅第 2 个槽位空闲或由 AI 占据，主机也会移到该槽位。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_NOM" Language="zh_Hans_CN">
+			<Text>加入团队预设大厅时选择位置</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CHOIX_EQUIPE_AIDE" Language="zh_Hans_CN">
+			<Text>加入使用 Multiplayer Helper 团队预设（CWC、CivFR Squadrons、CPL Premier League、PPL Duel 或 PPL Team）的大厅时，如果主机使用相同版本的 BetterGameExperience，会弹出窗口让你选择队伍 1、队伍 2 或观战者，并把你移到所选一方的第一个空槽位。作为主机，你会维护一个等候区：新加入的玩家进入添加在大厅末尾的观战者槽位，空闲的队伍槽位由 AI 占据，直到有人选择；游戏开始时会移除这些 AI 和空的等候槽位。需要 Better Spectator Mod。同时允许观战者使用任意槽位，最多 4 人。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TITRE" Language="zh_Hans_CN">
+			<Text>选择你的位置</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_TEXTE" Language="zh_Hans_CN">
+			<Text>此大厅使用团队预设。你想在哪里游戏？</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_EQUIPE" Language="zh_Hans_CN">
+			<Text>队伍 {1}（{2}/{3}）</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SPECTATEUR" Language="zh_Hans_CN">
+			<Text>观战者</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_PRISE" Language="zh_Hans_CN">
+			<Text>该位置已不可用。请重新选择。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_PLACEMENT_SANS_REPONSE" Language="zh_Hans_CN">
+			<Text>主机没有回应。请重新选择。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="zh_Hans_CN">
 			<Text>记录已加载的脚本和 XML</Text>
 		</Row>
