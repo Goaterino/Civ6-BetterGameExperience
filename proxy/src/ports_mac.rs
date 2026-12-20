@@ -84,10 +84,16 @@ unsafe fn district(objet: usize) -> usize {
     chercher(objet, &cle)
 }
 
+/// Le test du centre-ville de l'architecture en cours (celui d'arm64 n'est, en x86_64, qu'un
+/// milieu de fonction : y sauter plante dès qu'un négociant hors centre-ville est sélectionné).
+const fn centre_ville() -> usize {
+    if cfg!(target_arch = "x86_64") { x86::EST_CENTRE_VILLE } else { EST_CENTRE_VILLE }
+}
+
 /// Remplace `EST_CENTRE_VILLE` dans `CanStart` : centre-ville, ou tout district pour une unité
 /// navale, comme à l'arrivée. Rend 0 ou 1 sur 32 bits (l'appelant teste `w0` entier).
 unsafe extern "C" fn depart_valide(objet: usize, unite: usize) -> u32 {
-    let original: unsafe extern "C" fn(usize) -> u32 = std::mem::transmute(gc(EST_CENTRE_VILLE));
+    let original: unsafe extern "C" fn(usize) -> u32 = std::mem::transmute(gc(centre_ville()));
     if original(objet) & 1 != 0 {
         return 1;
     }
@@ -188,6 +194,12 @@ mod tests {
         let mut bl = patch::branche(SITE, EST_CENTRE_VILLE).unwrap();
         bl[3] |= 0x80;
         assert_eq!(bl, [0xe7, 0x97, 0xfa, 0x97], "le bl d'origine, réencodé");
+    }
+
+    #[test]
+    fn test_d_origine_de_l_architecture() {
+        let attendu = if cfg!(target_arch = "x86_64") { 0xa91660 } else { 0xa8c674 };
+        assert_eq!(centre_ville(), attendu);
     }
 
     #[test]

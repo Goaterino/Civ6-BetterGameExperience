@@ -103,6 +103,12 @@ mod remap_texte;
 mod sync_notes;
 #[path = "sync_notes_texte.rs"]
 mod sync_notes_texte;
+#[path = "macos_resynchro_volume.rs"]
+mod resynchro_volume;
+#[path = "macos_cache_synchro.rs"]
+mod cache_synchro;
+#[path = "macos_reparation_synchro.rs"]
+mod reparation_synchro;
 #[path = "../../proxy/src/pings_texte.rs"]
 #[allow(dead_code)]
 mod pings_texte;
@@ -278,7 +284,12 @@ unsafe fn installer() {
     if let Err(e) = remap::installer(mh, slide) {
         log(&format!("remap : {e}"));
     }
-    if let Err(e) = sync_notes::installer(mh, slide) {
+    // Le gestionnaire de l'hôte est vérifié avant que le cache ne réécrive son appel au hachage.
+    let notes_verifiees = sync_notes::verifier(slide);
+    if let Err(e) = cache_synchro::installer(mh, slide) {
+        log(&format!("sync hash cache: {e}"));
+    }
+    if let Err(e) = sync_notes::installer(mh, slide, notes_verifiees) {
         log(&format!("sync notes: {e}"));
     }
     if let Err(e) = reload::installer(mh, slide) {
