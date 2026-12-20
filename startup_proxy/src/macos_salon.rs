@@ -154,7 +154,7 @@ const NATIVES_SALON: [(LuaCFn, &str); 8] = [
     (super::pol::niveau_departs, "Civ6Proxy_MacNiveauDeparts\0"),
     (version_installee, "Civ6Proxy_VersionInstallee\0"),
 ];
-const NATIVES_PARTIE: [(LuaCFn, &str); 15] = [
+const NATIVES_PARTIE: [(LuaCFn, &str); 20] = [
     (journal, "Civ6Proxy_Journal\0"),
     (pol_actifs, "Civ6Proxy_MacPolActifs\0"),
     (super::pol::departs_actifs, "Civ6Proxy_MacDepartsActifs\0"),
@@ -170,6 +170,11 @@ const NATIVES_PARTIE: [(LuaCFn, &str); 15] = [
     super::messages::NATIVES_PARTIE[0],
     super::messages::NATIVES_PARTIE[1],
     super::resynchro_volume::NATIVES_PARTIE[0],
+    super::relink::NATIVES_PARTIE[0],
+    super::relink::NATIVES_PARTIE[1],
+    super::relink::NATIVES_PARTIE[2],
+    super::relink::NATIVES_PARTIE[3],
+    super::relink::NATIVES_PARTIE[4],
 ];
 
 const CALE_SALON: &str = r#"
@@ -208,11 +213,23 @@ pub unsafe fn staging_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
 /// InGame.lua avec le relais du verdict, si les natives sont posées.
 pub unsafe fn partie_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
     super::reload::new_game();
+    super::relink::new_game();
     if !publier(l, &NATIVES_PARTIE) {
         log("partie : natives non posées, pas de relais du verdict");
         return src.to_vec();
     }
-    avec_cale(src, patch_in_game_lua(src), &format!("{CALE_PARTIE}{}{}{}{}", super::pol::CALE_DEPARTS, super::absent::CALE_PARTIE, super::reload::CALE_PARTIE, super::messages::CALE_PARTIE))
+    avec_cale(
+        src,
+        patch_in_game_lua(src),
+        &format!(
+            "{CALE_PARTIE}{}{}{}{}{}",
+            super::pol::CALE_DEPARTS,
+            super::absent::CALE_PARTIE,
+            super::reload::CALE_PARTIE,
+            super::messages::CALE_PARTIE,
+            super::relink::CALE_PARTIE
+        ),
+    )
 }
 
 #[cfg(test)]
@@ -269,18 +286,15 @@ mod tests {
         // Fonctions du chargeur Windows pas encore portées : le Lua teste leur présence avant de les
         // appeler (`ReloadAllState` après `ReloadAllReady`). La machine s'annonce `-macos-partiel`
         // tant que `reload_all` et `rejoin` manquent.
-        let sans = [
-            "Civ6Proxy_MediasPings", "Civ6Proxy_RelayedPairs", "Civ6Proxy_RelinkStart",
-            "Civ6Proxy_RelinkState", "Civ6Proxy_RelayForgetPair", "Civ6Proxy_RelinkDropTest", "Civ6Proxy_ExeInconnu",
-            "Civ6Proxy_DoubleLoadRefused", "Civ6Proxy_LaunchGuarded",
-        ];
+        let sans = ["Civ6Proxy_MediasPings", "Civ6Proxy_ExeInconnu", "Civ6Proxy_DoubleLoadRefused", "Civ6Proxy_LaunchGuarded"];
         for bloc in [LUA_BLOCK, PARTIE_BLOCK] {
             for (i, _) in bloc.match_indices("Civ6Proxy_") {
                 let nom: String = bloc[i..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
                 let par_cale = nom == "Civ6Proxy_Version" || nom == "Civ6Proxy_PolActifs" || super::super::absent::CALE_PARTIE.contains(&format!("{nom} = function"))
                     || super::super::pol::CALE_DEPARTS.contains(&format!("{nom} = function"))
                     || super::super::reload::CALE_PARTIE.contains(&format!("{nom} = function"))
-                    || super::super::messages::CALE_PARTIE.contains(&format!("{nom} = function"));
+                    || super::super::messages::CALE_PARTIE.contains(&format!("{nom} = function"))
+                    || super::super::relink::CALE_PARTIE.contains(&format!("{nom} = function"));
                 assert!(posees.contains(&nom.as_str()) || par_cale || sans.contains(&nom.as_str()), "{nom} attendue mais ni posée ni rendue");
             }
         }
