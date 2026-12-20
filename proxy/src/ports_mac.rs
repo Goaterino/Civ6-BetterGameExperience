@@ -232,4 +232,11 @@ mod tests {
         assert_eq!(&t[x86::SITE - 6..x86::SITE], &x86::AVANT);
         assert_eq!(&t[x86::SITE + 5..x86::SITE + 9], &x86::APRES);
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        super::super::cibles::verifier("GameCore_XP2.dll", &[("centre-ville", EST_CENTRE_VILLE, x86::EST_CENTRE_VILLE)]);
+    }
 }

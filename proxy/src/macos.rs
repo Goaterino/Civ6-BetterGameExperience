@@ -105,6 +105,9 @@ mod executions;
 mod relecture;
 #[path = "spectateurs_calcul.rs"]
 mod spectateurs_calcul;
+#[cfg(test)]
+#[path = "cibles_mac.rs"]
+mod cibles;
 
 use journal::log;
 

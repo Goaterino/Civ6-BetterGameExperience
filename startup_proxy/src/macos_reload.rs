@@ -913,4 +913,17 @@ mod tests {
         new_game();
         assert!(!NEVER_SKIP.load(Ordering::Relaxed));
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        super::super::cibles::verifier(
+            "Civ6_Exe_Child",
+            &[
+                ("session d'un ID", ARM.lookup.adresse, X86.lookup.adresse),
+                ("NetSnapshotRequest()", ARM.request_ctor.adresse, X86.request_ctor.adresse),
+            ],
+        );
+    }
 }
