@@ -199,6 +199,57 @@ avec `outils/gcore.py`. Les signatures du chargeur (`luaL_loadbuffer`, `load_fil
 3 et de l'étape 4 ci-dessus datent d'avant ces relevés : tout est porté dans les deux
 architectures.
 
+**Relecture des adresses x86_64 (2026-12-20).** Le commit f6339d8 a montré un trou dans ces
+tests : `ports_mac.rs` appelait en x86_64 le test du centre-ville à son adresse arm64 (`0xa8c674`,
+milieu d'une autre fonction en x86_64 : SIGBUS sous Rosetta). Les tests lisent les sites patchés,
+pas les fonctions que le Rust appelle lui-même par adresse. Relecture de tous les fichiers macOS
+(`proxy/src/*_mac.rs`, `startup_proxy/src/macos*.rs`), outils jetables en Python sur les deux
+tranches des binaires universels :
+- **Adresses** : 614 adresses distinctes hors tests (les deux architectures), chacune classée
+  dans chaque tranche (début de fonction selon `LC_FUNCTION_STARTS`, milieu de fonction, section de
+  données). Chaque constante d'une table ou d'une branche x86_64 qui désigne une fonction est un
+  début de fonction x86_64 ; les autres sont des sites (milieux de fonction voulus), des talons
+  (`__stubs`) ou des données. Aucune valeur arm64 ne passe plus en x86_64 : toutes les valeurs
+  communes aux deux architectures passent par `cfg!`/`#[cfg]` ou une table par architecture.
+- **Mêmes fonctions** : pour chaque paire (arm64, x86_64), le nombre d'appels directs (`bl`/`b`,
+  `call`/`jmp rel32`) est le même, à l'inlining près (`PlayerManager` 1 018/1 018, joueur
+  1 349/1 346, forces de combat 244/192/179 des deux côtés…). Seules exceptions, des fonctions
+  vérifiées par empreinte et relevées à part : l'anneau et l'ajout d'écouteur de
+  `partie_chargee_mac.rs` (11/5 et 10/4 : nœud de 0x38 contre 0x50 octets) et le réglage de session
+  de `macos_debit.rs` (3/1).
+- **Données** : les globales x86_64 (partie `0x13dc0b0`, paramètres `0x13dc0b8`, configuration
+  `0x13dc0a8`, moteur `0x13dc0c0`, configurations des joueurs `0x13dc0d8`, segments du congrès…)
+  sont dans la même section que leur pendant arm64, avec un nombre de références comparable
+  (`adrp`+`add`/`ldr` contre `rip+disp`) : 1 916/2 052, 569/606, 127/130, 365/430, 180/186 ; les
+  segments du congrès (15/26 et 15/23) sont en plus vérifiés par les tests du module. Les cinq
+  globales de la partie gardent les mêmes écarts entre elles dans les deux tranches.
+- **Décalages partagés** : 266 constantes entières communes aux deux architectures (champs, tailles, limites), cherchées
+  (encodage `disp8`/`disp32` en x86_64, immédiat `ldr`/`str`/`add`/`ldp` en arm64) dans les fonctions
+  que cite chaque module. Restaient sans trace x86_64 les champs du publieur d'événements de
+  `depart_mac.rs` (réimplémenté en Rust) : relus dans `0x101286e00` x86_64 (garde `+0x48c0`, jeu
+  `+4`, file `+0x20 + jeu × 0x90`, bascule `+0x30`, max `+0x34`, décalage lu `+0x3c`, observateur
+  `+0x40`, enregistrement `+8`/`+0x10`, foncteur `vtable+0x20`/`+0x30`, données `+0x50`, types
+  `+0xb0 + jeu × 0x4800`, 0x30 par type, distribution `+0x20`) : tous identiques. Les voix d'une
+  résolution (`+0x104`, congrès) sont lues par le dépouillement x86_64 (`0xc441b0`). Le drapeau de
+  l'attente de `rendements_mac.rs`, qui diffère (`0x2234` / `0x2e74`), est bien celui de chaque
+  tranche (`0x6f21ec` / `0x6fc870`).
+
+Aucune autre erreur trouvée. Pour que celle de f6339d8 ne repasse plus, `proxy/src/cibles_mac.rs`
+(tests seulement, commun aux deux crates) vérifie dans le jeu installé, quelle que soit
+l'architecture des tests, chaque paire (arm64, x86_64) de fonctions appelées par adresse : deux
+débuts de fonction, au même nombre d'appelants à 10 % près (au moins 3). Chaque module qui appelle
+le jeu par adresse a son test `cibles_des_appels_directs` (74 paires, 22 modules) ; ceux qui
+choisissent l'adresse par `cfg!` vérifient aussi que la valeur retenue est celle de l'architecture
+en cours. Essayé contre les binaires du zip : l'adresse fautive de f6339d8 est refusée (pas un début
+de fonction x86_64), une paire croisée aussi (force de mêlée contre force à distance : 244 contre
+192 appelants).
+
+Reste douteux : `A_ID` (`+0x60` de l'archive, `diag_settle_mac.rs`) n'a pas de trace x86_64 dans
+les fonctions relevées, mais ne sert qu'au journal du diagnostic ; les petits décalages (< 0x80)
+trouvés en `disp8` peuvent l'être par hasard, la recherche ne prouve que les grands. Ce que le
+Rust ne fait qu'en jouant (relais, registres d'argument des relais x86_64) reste à vérifier en
+partie complète sous Rosetta.
+
 **Fonctionnalités Windows et leur pendant macOS.** « Binaire » : où est le détour sous Windows (GC :
 GameCore, exe : l'exe du jeu).
 

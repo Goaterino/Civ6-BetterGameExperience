@@ -85,6 +85,9 @@ mod bsm_texte;
 mod mph_texte;
 #[path = "macos_reload.rs"]
 mod reload;
+#[cfg(test)]
+#[path = "../../proxy/src/cibles_mac.rs"]
+mod cibles;
 #[path = "macos_messages.rs"]
 mod messages;
 #[path = "macos_flush.rs"]
