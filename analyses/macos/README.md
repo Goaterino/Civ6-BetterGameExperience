@@ -261,6 +261,7 @@ GameCore, exe : l'exe du jeu).
 | `mods_ui` (reprises des mods du Workshop) | Lua/XML | non | portés (macos_mods) | — |
 | `avancement`, `debordement`, badge des quartiers | GC | non | portés (avancement_mac.rs) | — |
 | salon, options, rapport, logos, version au menu | exe | — | portés (macos_salon, macos_options, macos_rapport, macos_logos) | — |
+| options de partie (`option_partie.lua` : « No First/Last moves », fuite des critères de SetupParameters), presets de MPH (`equipes_presets`) | Lua | non | **portés le 2026-12-20** (macos_salon `option_lua`, macos_presets ; textes communs presets_texte.rs) | essai en partie : hôte Mac avec un preset d'équipe |
 | `absent_turn`, `rejoin`, `reload_all`, `snapshots`, `debit_steam` | exe | — | portés (macos_absent, macos_reload, macos_debit) | — |
 | `tours` (`tours_production`) | GC | non | **porté le 2026-12-17** (tours_mac.rs) | essai en partie |
 | `rendements_empire` (`ui_rendements`) | GC, Lua | non | **porté le 2026-12-17** (rendements_empire_mac.rs, `ui_rendements.lua` par macos_ui) | essai en partie |

@@ -570,7 +570,7 @@ mod tests {
         lib += include_str!("fin_chargement.rs");
         lib += include_str!("pool.rs");
         lib += include_str!("remap_leger.rs");
-        lib += include_str!("presets_mph.rs");
+        lib += include_str!("presets_texte.rs");
         lib += include_str!("maths_communes.rs");
         lib += include_str!("resynchro_volume.rs");
         // Correctifs de stabilité (POL) : pas de réglage joueur. Leurs clés ne sont lues que par les

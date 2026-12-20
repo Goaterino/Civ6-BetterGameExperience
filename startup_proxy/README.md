@@ -406,8 +406,10 @@ Voir [analyses/lobby/README.md](../analyses/lobby/README.md), L2 et L2b.
   (`LEADER_SPECTATOR`) sont hors du motif : un 2v2 avec deux spectateurs garde 1-2-2-1 sur les
   quatre autres.
 
-Windows seulement pour l'instant. Tests : `tests/test_option_partie.lua` (presets),
-`tests/test_presets_mph.lua`, tests de presets_mph.rs.
+Windows et macOS : textes communs dans [src/presets_texte.rs](src/presets_texte.rs), accroches dans
+presets_mph.rs (Windows) et [src/macos_presets.rs](src/macos_presets.rs) (macOS, natives à une seule chaîne et
+cale). Tests : `tests/test_option_partie.lua` (presets), `tests/test_presets_mph.lua`, tests de presets_texte.rs,
+presets_mph.rs et macos_presets.rs.
 
 ## Le salon multijoueur : qui a le proxy ?
 

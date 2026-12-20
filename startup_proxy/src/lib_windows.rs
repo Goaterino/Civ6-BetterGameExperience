@@ -58,6 +58,7 @@ mod fin_chargement;
 mod pool;
 mod remap_leger;
 mod presets_mph;
+mod presets_texte;
 #[cfg(feature = "diag")]
 mod zones;
 mod debit_steam;

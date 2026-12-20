@@ -24,13 +24,15 @@
 
 use super::journal::log;
 use super::options::{argument_n, lire, publier, rendre, LuaCFn};
-use super::salon_texte::{actif_off, new_token, patch_in_game_lua, patch_staging_lua, version_marquee, version_valide};
+use super::salon_texte::{
+    actif_off, corriger_criteres, new_token, patch_in_game_lua, patch_setup_parameters_lua, patch_staging_lua, version_marquee, version_valide,
+};
 use super::version::VERSION;
 use std::ffi::{c_char, c_int, c_void};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-pub(crate) use super::salon_texte::{SCRIPT, SCRIPT_PARTIE, XML};
+pub(crate) use super::salon_texte::{SCRIPT, SCRIPT_OPTION, SCRIPT_PARTIE, XML};
 
 /// Suffixe de la version annoncée avec `macos_pol=off` : le Mac se tient à l'écart des correctifs POL
 /// dans une partie avec un PC.
@@ -177,6 +179,32 @@ const NATIVES_PARTIE: [(LuaCFn, &str); 20] = [
     super::relink::NATIVES_PARTIE[4],
 ];
 
+/// `Civ6Proxy_MacActif()` → `1` si BetterGameExperience est actif sur cette machine (proxy de
+/// GameCore installé et pas `actif=off`), sinon `0`, comme `bge_actif` sous Windows. Fichier de
+/// réglages illisible : actif.
+unsafe extern "C-unwind" fn actif(l: *mut c_void) -> c_int {
+    let installe = || super::dossier_dylibs().is_some_and(|d| d.join(super::noms::MAC_GAMECORE_PROXY).exists());
+    let oui = match lire() {
+        Ok(cfg) => !actif_off(&cfg) && installe(),
+        Err(_) => true,
+    };
+    rendre(l, if oui { "1" } else { "0" })
+}
+
+/// Natives de SetupParameters.lua (`option_partie.lua`), comme `OPTION_NATIVES` sous Windows.
+const NATIVES_OPTION: [(LuaCFn, &str); 4] = [
+    (journal, "Civ6Proxy_Journal\0"),
+    (actif, "Civ6Proxy_MacActif\0"),
+    (pol_actifs, "Civ6Proxy_MacPolActifs\0"),
+    (mac_version, "Civ6Proxy_MacVersion\0"),
+];
+const CALE_OPTION: &str = r#"
+-- macOS : natives à une seule chaîne (startup_proxy/src/macos_salon.rs).
+if Civ6Proxy_MacActif ~= nil then
+	Civ6Proxy_Actif = function() return tonumber(Civ6Proxy_MacActif()) or 0; end
+end
+"#;
+
 const CALE_SALON: &str = r#"
 -- macOS : natives à une seule chaîne (startup_proxy/src/macos_salon.rs).
 if Civ6Proxy_MacVersion ~= nil then
@@ -208,6 +236,21 @@ pub unsafe fn staging_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
         return src.to_vec();
     }
     avec_cale(src, patch_staging_lua(src), &format!("{CALE_SALON}{}", super::pol::CALE_DEPARTS))
+}
+
+/// SetupParameters.lua, inclus par chaque écran de réglage de partie : fuite des critères corrigée,
+/// puis `option_partie.lua` (options de partie de BGE, presets PPL de MPH), si les natives sont
+/// posées.
+pub unsafe fn option_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
+    let corrige = corriger_criteres(src).unwrap_or_else(|| {
+        log("option : rangement des ParameterQueries introuvable, fuite des critères non corrigée");
+        src.to_vec()
+    });
+    if !publier(l, &NATIVES_OPTION) {
+        log("option : natives non posées, options de partie de BGE non ajoutées");
+        return corrige;
+    }
+    avec_cale(&corrige, patch_setup_parameters_lua(&corrige), &format!("{CALE_OPTION}{CALE_SALON}{CALE_PARTIE}"))
 }
 
 /// InGame.lua avec le relais du verdict, si les natives sont posées.
@@ -297,6 +340,26 @@ mod tests {
                     || super::super::relink::CALE_PARTIE.contains(&format!("{nom} = function"));
                 assert!(posees.contains(&nom.as_str()) || par_cale || sans.contains(&nom.as_str()), "{nom} attendue mais ni posée ni rendue");
             }
+        }
+    }
+
+    /// SetupParameters.lua : cale entre le script corrigé et `option_partie.lua`, et chaque native
+    /// que le bloc attend posée ou rendue par la cale.
+    #[test]
+    fn cales_option() {
+        use super::super::salon_texte::OPTION_BLOCK;
+        let cales = format!("{CALE_OPTION}{CALE_SALON}{CALE_PARTIE}");
+        let src = b"parameter_queries[row.ParameterQueryId] = row;";
+        let corrige = corriger_criteres(src).unwrap();
+        let t = String::from_utf8(avec_cale(&corrige, patch_setup_parameters_lua(&corrige), &cales)).unwrap();
+        assert!(t.starts_with("row.Criteria = nil;") && t.find("Civ6Proxy_Actif = function").unwrap() < t.find("BGD_OptionOk").unwrap());
+        let posees: Vec<&str> = NATIVES_OPTION.iter().map(|(_, n)| n.trim_end_matches('\0')).collect();
+        for (i, _) in OPTION_BLOCK.match_indices("Civ6Proxy_") {
+            let nom: String = OPTION_BLOCK[i..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+            assert!(posees.contains(&nom.as_str()) || cales.contains(&format!("{nom} = function")), "{nom} attendue mais ni posée ni rendue");
+        }
+        for n in &posees {
+            assert!(OPTION_BLOCK.contains(n) || cales.contains(n), "{n} posée mais pas utilisée");
         }
     }
 }
