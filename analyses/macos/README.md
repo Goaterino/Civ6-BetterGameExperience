@@ -225,7 +225,7 @@ GameCore, exe : l'exe du jeu).
 | `resynchro_volume` (hôte : trop de réparations, rechargement de tous) | exe | non | **porté le 2026-12-17** (macos_resynchro_volume.rs ; règles communes resynchro_volume_regle.rs ; volume mesuré par les notes de synchro, rechargement par macos_reload.rs ; `Civ6Proxy_ResyncVolume`) | essai en partie |
 | `cache_synchro` (hôte : hachages d'archives gardés pendant la barrière) | exe | non | **porté le 2026-12-17** (macos_cache_synchro.rs ; règles communes cache_synchro_regle.rs ; appel du hachage `0x100bdbd84` / `0x100c885ee`, table du gestionnaire `0x101b11cd8` / `0x101c4cac8`) | essai en partie ; `cache_synchro=verify` pour comparer en partie |
 | `executions` (compteur pour `cache_synchro`) | GC | non | **porté le 2026-12-17** (executions_mac.rs ; réception `0x848528` / `0x826930`, ses deux appelants comme sous Windows) | sans lui le cache ne sert pas (journal `executions : …` du proxy) |
-| `relink` (paires relayées par l'hôte) | exe | non | **non porté** (2026-12-17). Portable : les ancres existent dans les deux tranches (messages `NetIntroductionSteam`, `NetRelay`, `NetPeerInfoSteam`, session `FNetSessionSteam` `0x101b13c20` / `0x101c4e910`, `ConnectionClosed` `0x100c0b8b4` / `0x100cbacb0`, `CreateNetPlayer` `0x100bffd30` / `0x100cae280`) et la session comme la table des relais ont la disposition de Windows (file `+0x48`, joueurs `+0x40`, relais `+0x60`). Reste à relever les fonctions des tables (connexion → joueur, insertion et retrait d'un relais), les champs du joueur réseau et de la connexion en attente, le gestionnaire réseau en arm64, dans les deux tranches ; puis un essai à trois Mac ou plus | une paire relayée par l'hôte le reste jusqu'à la fin de la partie, et une liaison directe perdue fait partir le joueur, comme dans le jeu d'origine |
+| `relink` (paires relayées par l'hôte) | exe | non | **porté le 2026-12-20** (macos_relink.rs ; règles communes relink_regle.rs, partagées avec relink.rs). Re-lien au départ de tour simultané et liaison perdue gardée par l'hôte, comme sous Windows ; natives `Civ6Proxy_MacRelayedPairs`… rendues à `partie.lua` par une cale. Relevé ci-dessous (« relink ») | essai à trois machines ou plus : TESTS.md, section 7 ; jamais joué |
 | pings à « 0 ms » (`resend_pings`) | exe | non | **porté le 2026-12-17** (macos_pings.rs) | essai en partie |
 | `pings` (signaux d'équipe) | Lua | non | **porté le 2026-12-17** (macos_signaux.rs ; texte commun proxy/src/pings_texte.rs) | sans mod de médias : glyphes de police et WAV du proxy joués par `NSSound` (`BGD_PingsSansMedias`), fond de la roue et ondes sans image ; fil du son à vérifier (`pings : son joué …`) |
 | `medias` (mod `BGEPings`) | — | non | absent | textures DDS et banque Wwise de Windows ; l'hôte n'ajoute pas le mod à une partie où joue un Mac |
@@ -235,6 +235,50 @@ GameCore, exe : l'exe du jeu).
 | `journal_chokepoints` | GC | non | absent | diagnostic seulement |
 | `vsync`, `pool`, `assets`, `bdd`, `config_gardee`, `localisation`, `fin_chargement`, `ramasse_miettes`, `zones` | exe | non | absents | performance du chargement de l'exe DX11/DX12, propre à Windows |
 | `relais`, `wine`, `win`, `pe`, `maj`, `http`, `chargeur` | exe | — | sans objet | plomberie Windows ; le lanceur macOS fait la mise à jour |
+
+### relink : relevé (2026-12-20)
+
+Fait sur `Civ6_Exe_Child` (Aspyr 1.4.6), les deux tranches lues séparément (aucune adresse d'une
+tranche reprise dans l'autre : le test `deux_tranches_distinctes` le vérifie). Point de départ :
+les noms RTTI des messages (`20NetIntroductionSteam`, `8NetRelay`, `16NetPeerInfoSteam`,
+`11NetRegister`, `14NetAppRegister`, `20NetSnapshotProcessed`) et des sessions
+(`16FNetSessionSteam`, `11FNetSession`), puis leurs vtables (typeinfo en - 8) et les traitements
+(+ 0x28), lus à côté des décompilations Windows de `CreateNetPlayer`, du traitement de
+l'introduction et des tables de relais.
+
+| | arm64 | x86_64 | preuve |
+|---|---|---|---|
+| vtables Introduction / Relay / PeerInfo | `0x101b15820` / `0x101b151e0` / `0x101b157e0` | `0x101c50570` / `0x101c4ff30` / `0x101c50530` | typeinfo ; vtable de `NetRelay` écrite par le gestionnaire de `NetPeerFailure` (`0x100c246fc` / `0x100cd6bcc`) |
+| traitements | `0x100c2e9d4`, `0x100c24c28`, `0x100c2e660` | `0x100ce2b00`, `0x100cd7110`, `0x100ce2780` | case + 0x28 |
+| vtables Register / AppRegister / SnapshotProcessed | `0x101b14c20` / `0x101b14c60` / `0x101b14d20` | `0x101c4f970` / `0x101c4f9b0` / `0x101c4fa70` | typeinfo |
+| gestionnaire réseau (pointeur global) | `0x10d40b4e0` | `0x10e2296a0` | `adrp/add/ldr` en `0x100c2ea28`, `lea rax,[rip+d] ; add rdi,[rax]` en `0x100ce2b50`, puis + 0x88 vers la recherche de connexion |
+| session `FNetSessionSteam` / `FNetSession` | `0x101b13c20` / `0x101b13190` | `0x101c4e910` / `0x101c4de18` | mêmes fonctions dans les deux : envoi routé + 0xa8, `disconnect` + 0xf8, relais vers `ConnectionClosed` + 0x110, file/joueurs/relais + 0x270/+ 0x278/+ 0x290 (`ldr x0,[x0,#0x48/0x40/0x60]`), « on part » + 0x2c0 (`+ 0x81`) |
+| `ConnectionClosed` | `0x100c0b8b4` (0xd38) | `0x100cbacb0` (0xf70) | relais + 0x110 `mov w2,#1 ; b` / `mov edx,1 ; jmp` ; prologue recopié 16 / 20 octets |
+| `disconnect` | `0x100c0a9b8` | `0x100cb9c00` | joueur relayé : saut par + 0x110 ; sinon transport + 0x28, fermeture vtable + 0x18 (connexion 64 bits) |
+| tête / retrait de file | `0x100c1f4c4` / `0x100c1f4e0` | `0x100cd1170` / `0x100cd1190` | appelés par le traitement de l'introduction après la session + 0x270 |
+| connexion d'un identifiant, steamID | `0x100bf051c`, `0x100befeb4` | `0x100c9ce70`, `0x100c9c710` | idem (`std::map` de libc++ en + 0x88) |
+| joueur réseau d'un identifiant | `0x100c00444` | `0x100caeaa0` | appelé par `disconnect` et l'envoi routé ; table des joueurs en + 0x18 du gestionnaire |
+| insertion connexion → joueur | `0x100c01524` | `0x100ce11d0` | `CreateNetPlayer` (`0x100bffd30` / `0x100cae280`) : `add x0,x19,#0x40` / `lea rsi,[r12+0x40]`, puis joueur au nœud + 8 ; retour indirect (x8 / rdi) |
+| ajout d'un partenaire relayé | `0x100c01c2c` | `0x100cafe00` | appelé deux fois (a, b puis b, a) par l'ajout de paire `0x100c01b6c` / `0x100cafd60` du traitement de `NetRelay` ; ne fait rien si la paire y est |
+| constructeur de message, réserve, `operator delete` | `0x100bfc9cc`, `0x100cccc8c`, `0x1017edfb0` | `0x100caae60`, `0x100d927d0`, `0x101922460` | gestionnaire de `NetPeerFailure`, retrait inliné de la table connexion → joueur au départ d'un joueur (`0x100c005b0` / `0x100caec0a`), vidage de la table des relais (`0x100c01a9c` / `0x100cafc70`) |
+
+Champs, les mêmes dans les deux tranches : message connexion + 0x10 (**64 bits**), expéditeur
+d'origine + 0x28, joueur + 0x3c, steamID + 0x40 (`NetRelay` : existant + 0x40), `NetRelay` de type
+0x4b5 et 0x48 octets ; joueur réseau connexion + 0x10 (64 bits), identifiant + 0x18 ; connexion en
+attente joueur + 0x40, « vers l'hôte » + 0x50, état + 0x54 (abandon 10, échec 0xb, comme sous
+Windows), steamID + 0x6c ; gestionnaire des joueurs hôte + 4, nous + 8, table connexion → joueur
++ 0x40 (seau : 32 bits bas de la clé modulo le nombre ; réserve + 0x64, compte + 0x54, nœud de 0x18).
+
+Différences avec Windows qui comptent : les entrées de session sont décalées de 8 (deux
+destructeurs), sauf l'envoi routé qui reste en + 0xa8 (Windows a une surcharge de moins avant lui) ;
+les retraits des tables sont inlinés (refaits dans le module, comme le jeu les fait : nœud rendu à
+la réserve de la table, vecteur d'un nœud de relais rendu par `operator delete`, compte baissé) ;
+l'insertion d'un partenaire relayé est une fonction à part entière (Windows : insertion puis ajout au
+vecteur). Pas de session EOS sous macOS : seuls `FNetSessionSteam` et sa base portent `disconnect`.
+
+Incertain, à voir en jeu : les fonctions internes appelées directement (conventions d'appel lues
+sur leurs appelants, pas sur une déclaration), et le chemin par lequel le transport du Mac
+atteint `ConnectionClosed` (le détour en ligne le couvre, quel que soit l'appelant).
 
 ## Plan
 

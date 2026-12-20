@@ -837,6 +837,12 @@ against its exe, the attempt-following logic and the partner list.
 **Not tried in a game yet**: it needs three machines with BGE (the host, and both players of the
 pair: a relay never involves a link with the host), and a link that fails.
 
+Sous macOS (depuis le 2026-12-20), le chargeur fait de même, re-lien et liaison perdue compris :
+`macos_relink.rs`, règles communes `relink_regle.rs` ; adresses des deux tranches et protocole
+d'essai dans [analyses/macos/README.md](../analyses/macos/README.md) (« relink : relevé ») et
+[TESTS.md](../analyses/macos/TESTS.md) (section 7). Journal : `relink: re-link of relayed pairs
+installed (macOS aarch64)` ou `x86_64`.
+
 ### A direct link lost during the game (BGE-9AAB65)
 
 **The problem.** When the direct link between two clients closes (the transport gives up after

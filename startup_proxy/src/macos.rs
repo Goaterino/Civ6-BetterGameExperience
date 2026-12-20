@@ -114,6 +114,8 @@ mod reparation_synchro;
 mod pings_texte;
 #[path = "macos_debit.rs"]
 mod debit;
+#[path = "macos_relink.rs"]
+mod relink;
 #[path = "macos_logos.rs"]
 mod logos;
 #[path = "rapport_texte.rs"]
@@ -297,6 +299,9 @@ unsafe fn installer() {
     }
     if let Err(e) = debit::installer(mh, slide) {
         log(&format!("debit steam : {e}"));
+    }
+    if let Err(e) = relink::installer(mh, slide) {
+        log(&format!("relink: {e}"));
     }
     if let Err(e) = logos::installer(mh, slide) {
         log(&format!("logos : {e}"));
