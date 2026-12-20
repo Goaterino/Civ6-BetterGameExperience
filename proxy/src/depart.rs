@@ -1011,7 +1011,7 @@ mod tests {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../binaires_jeu");
         let mise_en_place: &[Option<u8>] = &sig(&["c7", "41", "0d", "00", "01", "00", "00"]);
         let fin_de_tour: &[Option<u8>] = &sig(&["c6", "41", "08", "01", "66", "c7", "41", "0e", "00", "01"]);
-        for version in ["1.0.12.58", "1.0.12.74"] {
+        for version in ["1.0.12.58", "1.0.12.74", "1.0.12.54"] {
             for exe in ["CivilizationVI.exe", "CivilizationVI_DX12.exe"] {
                 let path = format!("{dir}/{version}/{exe}");
                 let Ok(data) = std::fs::read(&path) else {
