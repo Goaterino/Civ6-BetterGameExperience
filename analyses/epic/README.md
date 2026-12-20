@@ -181,6 +181,9 @@ En résumé :
 - **Couche commune** (messages, synchro, renvois, tours d'absent, rechargements) : présente.
   Il suffirait d'ajouter des lignes « DX12 1.0.12.54 » et « DX11 1.0.12.54 » aux tables `EXES`,
   plus la ligne de la .54 dans `BUILDS`.
+- **Suite (2026-12-20)** : voir [`transport_eos.md`](transport_eos.md). Pings corrigés aussi sur
+  le transport EOS ; tampon de réception inutile ; morceaux de 16 Ko impossibles (le SDK EOS
+  refuse tout paquet de plus de 1 170 octets) ; `relink` : adresses EOS relevées, pas codé.
 - **Propre au transport Steam** : `pings.rs` (pings à 0 ms), le tampon de réception et la trace de
   `debit_steam.rs`, l'entrée de `relink.rs` par `NetIntroductionSteam`. Ces correctifs sont
   à refaire pour `FNetEOSTransportThread` : il faut d'abord savoir si le transport EOS a les mêmes
