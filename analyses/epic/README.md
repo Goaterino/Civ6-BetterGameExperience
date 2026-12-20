@@ -32,7 +32,7 @@ entrée .54 depuis le 2026-12-20, sans tampon de réception (voir plus bas).
 `BUILDS` choisit `MOVED_54` et `FIXUPS_54`. Les décalages varient bien plus qu'en .74 (de
 −0x35A950 à +0x1713C0 : certaines fonctions sont rangées ailleurs dans `.text`) : `MOVED_54` porte, en plus des 171 adresses, une ancre au début de
 chaque fonction qui en contient une (52), pour qu'un octet de contexte lu avant un site prenne le
-décalage du site. `FIXUPS_54` (5 434 octets) ne corrige que des déplacements `[rip+…]` et des
+décalage du site. `FIXUPS_54` (5 434 octets, 5 444 depuis le 2026-12-20) ne corrige que des déplacements `[rip+…]` et des
 cibles de `call`/`jmp`, sur 0x400 octets après chaque entrée : un vrai changement de code fait
 toujours échouer la vérification.
 
@@ -87,14 +87,132 @@ Preuves :
 
 Ce qui reste :
 
-- **`pings`, `relink`, tampon de réception de `debit_steam`** : à refaire sur
-  `FNetEOSTransportThread` (autre chantier). Pour les morceaux : le SDK EOS borne
-  `EOS_P2P_SendPacket` à 1 170 octets (`EOS_P2P_MAX_PACKET_SIZE`), ce qui expliquerait les 1 166
-  octets du jeu ; des morceaux plus gros demanderaient alors de découper sous le transport, pas
-  seulement d'agrandir un tampon. À vérifier dans l'exe.
+- **`pings`, `relink`, tampon de réception de `debit_steam`** : traités sur
+  `FNetEOSTransportThread`, voir [`transport_eos.md`](transport_eos.md). `pings` est corrigé sur
+  le transport EOS ; le tampon de réception n'est pas nécessaire ; des morceaux de plus de 1 166
+  octets sont impossibles (`EOS_P2P_SendPacket` refuse au-delà de 1 170, vérifié dans
+  `EOSSDK-Win64-Shipping.dll`) ; `relink` a ses adresses relevées mais n'est pas codé.
 - **En jeu** : rien n'a été essayé dans le jeu Epic. Les vérifications sont statiques (octets,
   motifs, références) ; le comportement de chaque correctif (renvois, rechargements, synchro,
   chargement) ne se vérifie qu'en jouant, en DX12 et en DX11.
+
+## Vérification complète du GameCore (2026-12-20)
+
+Reprise de fond, sur les fonctions entières et non plus sur les seuls octets vérifiés : les 59 082
+fonctions de la .54 ont été appariées à celles de la .58 et comparées instruction par
+instruction, références relatives résolues (scripts dans [`scripts/`](scripts), plus bas).
+
+**Résultat : aucun vrai changement de code ni de constante entre le GameCore Epic et celui de la
+.58.** Le GameCore .54 est celui de la .58 compilé à d'autres adresses.
+
+| | Fonctions (`.pdata`) |
+|---|---|
+| .58 / .54 | 59 083 / 59 082 |
+| appariées | 59 082 (toutes celles de la .54) |
+| identiques, références comprises | 59 051 |
+| différentes au premier tri | 31, toutes du bruit (ci-dessous) |
+| sans homologue | 1 (.58 `180247a50`, repliée, ci-dessous) |
+
+Les 1 714 « différentes » de la première comparaison (2026-12-15) venaient du masquage grossier :
+tables de sauts rangées dans les fonctions (RVA d'image, `[rdx+rax*4+RVA]`), fonctions feuilles
+sans entrée `.pdata` visées comme des données, déplacements `[rip+…]` non masqués. Une fois
+ceux-ci traités, et les cibles comparées par l'appariement (une cible doit être la fonction
+homologue au même décalage, ou une donnée de même contenu), restent 31 paires, toutes expliquées :
+
+- **8 « code » sans différence d'instruction** (`1801003b0`, `1801007fb`, `180100c17`,
+  `180242f44`, `18030fe8d`, `1804121d0`, `180494190`, `180680fba`) : capstone ne donne pas la
+  position du déplacement de certains `movdqa xmm, [rip+…]`, qui reste donc dans les octets
+  comparés ; les instructions, cibles résolues, sont les mêmes.
+- **`180841160`** : faux positif du script (un déplacement d'une autre fonction tombe par hasard
+  dans celle-ci et la fait couper comme une table de sauts) ; relue à la main, identique.
+- **Repli de fonctions identiques (ICF)** : `180247a50` (.58) a le même corps que `18016ca30` ;
+  l'éditeur de liens de la .54 les a fusionnées (`1804872b0`). Ses trois appelants
+  (`18024bc89`, `18024cd07`, `180489074`) appellent donc l'autre copie : même code.
+- **13 morceaux de déroulement** (`1808045b0`, `180807980`, `18080b364`, `180826594`,
+  `180830518`, `180831db2`, `18083aa3d`, `180853cc4`, `1808793d4`, `18087e728`, `1808a0eb2`,
+  `1808aef04`, `1808ef8ed`) : gestionnaires de sortie des accesseurs de la base générés sur un
+  même modèle (`FeatureType`, `GovernmentType`, `UnitType`…), corps identiques ; l'appariement
+  entre jumeaux reste ambigu et le script les croise.
+- **6 tables de pointeurs** (`180202ca0`, `180203900`, `1802224b0`, `180832f60`, `1808baddf`,
+  `1808c439f`) : `lea` d'une petite table de pointeurs vers des fonctions feuilles (sans
+  `.pdata`), rangée ailleurs ; les fonctions pointées ont les mêmes corps.
+
+Aucune de ces 32 fonctions n'est patchée ni appelée par le proxy, ni appelée par une fonction qu'il
+patche (les 160 fonctions qui contiennent une adresse de `MOVED`).
+
+**Données.** Les 25 091 lectures `[rip+…]` du code apparié ont été comparées (taille lue par
+l'instruction ; chaîne ou 8 octets pour un `lea` ; pointeurs relogés par l'appariement ; table des
+imports exclue). 15 diffèrent, toutes du bruit : constantes regroupées dans un autre ordre (même
+valeur, un `lea` dont la taille lue est inconnue), les jumeaux croisés ci-dessus, tables de
+pointeurs vers des objets rangés ailleurs. Aucune n'est lue par une fonction du proxy.
+
+**Tables du proxy.** `verifier_sites.py` refait chaque adresse de `MOVED_54` par l'appariement :
+les 171 adresses des modules sont justes, dans des fonctions identiques (décalages de champs,
+appels et sauts compris) ; les 52 ancres aussi. Les 7 ancres « 0x20 avant » un site qui ouvre une
+fonction déplacée à part (`180044ee0`, `180220980`, `1802e3440`, `180306b60`, `18035b340`,
+`1803c0930`, `1805d9ca1`) prennent, comme voulu, le décalage du site et non celui de la fonction
+qui les précède : leurs octets sont ceux d'une autre fonction, aucun module ne les lit (les
+journaux de `check_hooks.py` sur .54 et .58 sont identiques). La même vérification sur `MOVED`
+(.74) : 171 justes.
+
+`gen_fixups.py` refait `FIXUPS_54` sur des fenêtres de 0x400 octets bornées à la fonction : il y
+manquait 10 octets, dans `180345970` après `180345b40` (`unites_promises`, appels relatifs
+`180345b4f`, `180345ba2` et `180345bd9`). Aucun module ne les compare aujourd'hui (seules les
+instructions sans champ relatif y sont vérifiées) ; ajoutés. Aucune entrée existante n'était
+fausse. Pour `FIXUPS` (.74), 282 octets manquaient de la même façon (aucun lu) : ajoutés aussi.
+
+**Modules.** Tous les modules du proxy de GameCore passent par `MOVED_54`/`FIXUPS_54` ou par
+une recherche (`executions` : chaîne « GameCore RECV », puis ses deux appelants ; relevés .54
+`36e40`, `36643`, `5908a5`, test `sites_in_known_gamecores`). Les 15 correctifs POL ne font pas
+exception. Côté exe, les modules du proxy de GameCore qui cherchent une signature (`depart` :
+minuteur, porte de fin de tour, publication des ordres ; `carte` : bornes de la vue) la trouvent
+une fois dans les deux exe Epic, comme `wmd` et `ui` (tests déjà là). Les exports de
+`HavokScript_FinalRelease.dll` et `Localization_FinalRelease.dll` lus par nom (10 et 2) sont
+présents dans les DLL Epic.
+
+**Tests ajoutés.**
+
+- `patch::tests::tables_sur_les_gamecore` : relit `MOVED_54`/`FIXUPS_54` et `MOVED`/`FIXUPS`
+  sur les GameCore .58, .54 et .74 de `binaires_jeu` (ou `BGE_GAMECORE_TEST`,
+  `CIV6_EXE_58_DIR`) : même décalage dans une fonction de même longueur, et jusqu'à 0x400 octets
+  après chaque adresse (sans sortir de la fonction) égaux une fois les déplacements corrigés.
+- `depart` et `carte` : `signature_unique_dans_les_deux_exe` lit aussi les exe .58, .74 et .54 de
+  `binaires_jeu`.
+
+`cargo test --release` (avec et sans `diag`) : 126 tests, sur le GameCore Steam installé et avec
+`BGE_GAMECORE_TEST` sur celui d'Epic. `check_hooks.py` sur .54, .58 et .74 : OK, journaux .54 et
+.58 identiques une fois adresses et version masquées.
+
+**Ce qui ne se voit qu'en jouant.** Le code étant le même, le risque restant n'est pas dans le
+GameCore : il est dans l'exe Epic (tables `EXES` de l'exe, transport EOS) et dans le proxy de
+démarrage, dont dépendent les correctifs POL (`BgdPolActifs`, verdict du salon), le cache des
+contrôles de synchro (`executions` ne compte rien sans `BgdMessagesGameCore`) et la protection des
+départs. Aucune partie n'a encore été jouée sur la version Epic.
+
+### Scripts
+
+Dans [`scripts/`](scripts), en Python avec `capstone` et `pefile` (déjà installés pour l'utilisateur ;
+le Python du venv `hermes` ne les a pas). Les désassemblages sont mis en cache dans
+`%TEMP%\bge_desasm`.
+
+```
+cd analyses/epic/scripts
+set B=..\..\..\binaires_jeu
+python apparier.py %B%\1.0.12.58\GameCore_XP2_FinalRelease.dll %B%\1.0.12.54\GameCore_XP2_FinalRelease.dll p54.pkl
+python classer.py  <ancien> <nouveau> p54.pkl [RVA… | 0]     # tri des paires non identiques (0 : tout détailler)
+python comparer_donnees.py <ancien> <nouveau> p54.pkl        # contenu des données lues
+python verifier_sites.py <ancien> <nouveau> p54.pkl MOVED_54 # chaque adresse de la table
+python gen_fixups.py <ancien> <nouveau> MOVED_54 [--ecrire]  # FIXUPS_54 complet, ajouté à patch.rs
+```
+
+- `desasm.py` : fonctions de `.pdata` désassemblées, champs relatifs masqués, références
+  relevées (tables de sauts, pointeurs relogés compris) ;
+- `apparier.py` : appariement (ancres uniques, propagation par les appels et les vtables, ordre,
+  jumeaux) et verdict par paire ;
+- `classer.py`, `comparer_donnees.py`, `verifier_sites.py`, `gen_fixups.py` : ci-dessus.
+
+Les mêmes scripts sur .58 contre .74 (même code, par construction) servent de témoin : 59 077
+paires identiques sur 59 083, les 6 autres du même bruit.
 
 ## Version
 
