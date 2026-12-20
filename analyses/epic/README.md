@@ -23,8 +23,9 @@ déplacements relatifs masqués), puis par les appelants, les références `[rip
 vtable ; la même méthode refait exactement les tables .74 depuis la .58. Deux décalages de champ
 diffèrent : `current_view` de `snapshots` (`0x5418`/`0x53f8` au lieu de `0x5420`/`0x5400`) et
 `timescale` de `wmd` (`0x556c`/`0x554c`, l'objet application est plus petit de 0x30).
-`pings`, `relink` et `debit_steam` n'ont pas d'entrée .54 : leurs sites sont dans le transport
-Steam, absent de l'exe Epic ; les tests vérifient qu'aucune entrée ne correspond à l'exe Epic.
+`pings` et `relink` n'ont pas d'entrée .54 : leurs sites sont dans le transport Steam, absent de
+l'exe Epic ; les tests vérifient qu'aucune entrée ne correspond à l'exe Epic. `debit_steam` a une
+entrée .54 depuis le 2026-12-20, sans tampon de réception (voir plus bas).
 
 **GameCore.** `patch.rs` passe d'un booléen « adresses déplacées » à un index de build
 (`Adresses::Connues`, `V74`, `V54`) ; la ligne `("1.0.12.54", 0x64ef_b90c, Adresses::V54)` de
@@ -45,6 +46,55 @@ toujours échouer la vérification.
 - Pas encore d'essai dans le jeu Epic lui-même.
 
 **Installeur.** Voir « Installeur » plus bas.
+
+### Complément du 2026-12-20 : chaque module de l'exe, DX12 et DX11
+
+Revue de tous les modules du proxy de démarrage qui touchent au code de l'exe, sur les deux exe
+Epic. Tous sont pris en charge sauf `pings` et `relink` (transport Steam) :
+
+| Module | Repérage | .54 DX12 | .54 DX11 | Test qui lit les exe .54 |
+|---|---|---|---|---|
+| `absent_turn`, `flush`, `messages`, `rejoin`, `reload_all`, `snapshots`, `sync_notes` | table `EXES` | inscrit (2026-12-15) | inscrit (2026-12-15) | `bytes_in_installed_exes` / `octets_dans_les_exes` |
+| `debit_steam` (réglage, remise à zéro, globale) | table `EXES` | `1407d00e0`, `1407cfdb0`, `141244c58` | `1407cd200`, `1407cced0`, `141232c58` | `chunk_table_on_its_exes`, `chunk_sites_by_pattern` |
+| `cache_synchro` | motifs | hash_call `7c9c02`, hash `d83f10` | `7c6e92`, `d75290` | `sites_in_known_exes` |
+| `reparation_synchro` | motifs | `1407c9510`, `1407ca0dd`, `1407cb820` | `1407c67a0`, `1407c736d`, `1407c8ab0` | `sites_in_installed_exes` |
+| `relecture_sur_place` | motifs | `1407c7aeb`, `140d85070`, `140d85110` | `1407c4d7b`, `140d763f0`, `140d76490` | `sites_in_installed_exes` |
+| `config_gardee`, `fin_chargement` | motifs | trouvés | trouvés | `locate_in_installed_exes`, `sites_in_installed_exes` |
+| `remap_leger`, `pool`, `zones` | motifs | uniques | uniques | `motifs_uniques_dans_les_exes`, `signature_dans_les_exes` |
+| `assets`, `ramasse_miettes`, `bdd` | motifs | trouvés | trouvés | `sites_dans_les_exes` (nouveaux) |
+| `vsync` | motifs | Begin/End, `Present` DX12 | Begin/End, `Present` DX11 | `sites_dans_les_exes` (étendu au DX11 et à toutes les versions) |
+| `chargeur`, `options` | imports `LoadLibraryW/A`, `luaL_loadbuffer` | présents | présents | `imports_dans_les_exes` (nouveau) |
+| `logos` | import `CreateFileA` de `bink2w64.dll` | présent | présent | — (DLL, pas l'exe) |
+| `wmd` (proxy de GameCore) | table `EXES` de `wmd.rs` | CombatVisBegin `1400d14d0`, End `1400d1530` | `1400ce920`, `1400ce980` | `agencement_des_exe_installes` |
+| `pings`, `relink` | table `EXES` | **absent** | **absent** | aucune entrée ne correspond |
+
+Preuves :
+
+- **`debit_steam`** : `SETTER` et `RESET` sont uniques dans les deux exe Epic, et la globale a six
+  références `[rip+…]` dans chacun, aux mêmes places relatives que dans la .58 (réglage, remise à
+  zéro, fonction qui compte les morceaux). L'entrée .54 a `recv_lea: None` : pas de tampon de
+  réception Steam, et pas d'import `steam_api64` (`SteamInternal_FindOrCreateUserInterface`), donc ni
+  trace ni contrôle des pairs. `install_chunks` reconnaît l'exe, ne pose rien, et le journalise ; les
+  morceaux restent à 1 166 octets. La machine annonce `-t0` comme avant : toutes les machines Epic
+  l'annoncent, elles restent donc comptées entre elles (les versions annoncées sont égales).
+- **`wmd`** : les deux prologues (`mov [rsp+8],rbx ; push rdi ; sub rsp,40h ; mov rax,[rip+…]`)
+  sont vérifiés octet par octet par le test ; l'échelle de temps est confirmée par le seul
+  `mov dword [reg+556Ch],3F800000h` (DX12, `554Ch` en DX11) du constructeur de l'application.
+- **Modules à motifs sans test sur les exe** (`assets`, `ramasse_miettes`, `bdd`) : leur repérage
+  est sorti de `install` (`reperer`) et le test le lance sur chaque exe projeté en mémoire
+  (`motifs::pour_chaque_exe` : .74, .58 et .54, DX12 et DX11). Nombre d'occurrences de chaque motif
+  identique dans les six exe.
+
+Ce qui reste :
+
+- **`pings`, `relink`, tampon de réception de `debit_steam`** : à refaire sur
+  `FNetEOSTransportThread` (autre chantier). Pour les morceaux : le SDK EOS borne
+  `EOS_P2P_SendPacket` à 1 170 octets (`EOS_P2P_MAX_PACKET_SIZE`), ce qui expliquerait les 1 166
+  octets du jeu ; des morceaux plus gros demanderaient alors de découper sous le transport, pas
+  seulement d'agrandir un tampon. À vérifier dans l'exe.
+- **En jeu** : rien n'a été essayé dans le jeu Epic. Les vérifications sont statiques (octets,
+  motifs, références) ; le comportement de chaque correctif (renvois, rechargements, synchro,
+  chargement) ne se vérifie qu'en jouant, en DX12 et en DX11.
 
 ## Version
 
