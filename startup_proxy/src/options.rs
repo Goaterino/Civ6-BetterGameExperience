@@ -553,6 +553,7 @@ mod tests {
         lib += include_str!("zones.rs");
         lib += include_str!("debit_steam.rs");
         lib += include_str!("messages.rs");
+        lib += include_str!("messages_regle.rs");
         lib += include_str!("assets.rs");
         lib += include_str!("ramasse_miettes.rs");
         lib += include_str!("bdd.rs");
