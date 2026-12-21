@@ -185,7 +185,7 @@ mod tests {
         assert_eq!(u64::from_le_bytes(c[10..18].try_into().unwrap()), 0x1122_3344_5566_7788);
     }
 
-    /// GameCore 1.0.12.58 et 1.0.12.74 : le test de la boucle et sa sortie.
+    /// GameCore 1.0.12.58, 1.0.12.74 et, pour Epic Games, 1.0.12.54 : le test de la boucle et sa sortie.
     #[test]
     fn sites_in_known_gamecores() {
         let installed = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\DLC\Expansion2\Binaries\Win64";
@@ -195,6 +195,7 @@ mod tests {
         dirs.push(concat!(env!("CARGO_MANIFEST_DIR"), "/../binaires_jeu/1.0.12.58").to_string());
         dirs.push(concat!(env!("CARGO_MANIFEST_DIR"), "/../binaires_jeu/1.0.12.58_gamecore_2024-06-26").to_string());
         dirs.push(concat!(env!("CARGO_MANIFEST_DIR"), "/../binaires_jeu/1.0.12.74").to_string());
+        dirs.push(concat!(env!("CARGO_MANIFEST_DIR"), "/../binaires_jeu/1.0.12.54").to_string());
         let mut seen = 0;
         for dir in dirs {
             let path = std::path::Path::new(&dir).join(crate::noms::GAMECORE);
@@ -202,6 +203,7 @@ mod tests {
             let nt = u32::from_le_bytes(file[0x3c..0x40].try_into().unwrap()) as usize;
             let known = match u32::from_le_bytes(file[nt + 8..nt + 12].try_into().unwrap()) {
                 0x654e_cd4e | 0x667c_6f5b | 0x6af3_bcb5 => Sites { test: 0x3_732d, sortie: 0x3_73c7 },
+                0x64ef_b90c => Sites { test: 0x3_661d, sortie: 0x3_66b7 },
                 _ => continue,
             };
             seen += 1;

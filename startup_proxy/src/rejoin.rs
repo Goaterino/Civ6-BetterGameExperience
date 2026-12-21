@@ -60,7 +60,7 @@ struct Exe {
     set_waiting: u64,
 }
 
-const EXES: [Exe; 4] = [
+const EXES: [Exe; 6] = [
     Exe {
         name: "DX12 1.0.12.74",
         update: 0x1_400f_8130,
@@ -116,6 +116,34 @@ const EXES: [Exe; 4] = [
         snapshot_process: 0x1_4080_af70,
         ack_on_receipt: 0x1_407f_2c00,
         set_waiting: 0x1_4081_1e40,
+    },
+    Exe {
+        name: "DX12 1.0.12.54",
+        update: 0x1_400d_91e0,
+        turn_end: 0x1_400d_7550,
+        round_complete: 0x1_400d_6ee0,
+        start_check: 0x1_407c_bb70,
+        lookup: 0x1_407c_e570,
+        jobs: 0x1_422b_e728,
+        sync: 0x1_4234_3460,
+        net_manager: 0x1_4234_3470,
+        snapshot_process: 0x1_407d_b000,
+        ack_on_receipt: 0x1_407c_bae0,
+        set_waiting: 0x1_407e_1e40,
+    },
+    Exe {
+        name: "DX11 1.0.12.54",
+        update: 0x1_400d_6860,
+        turn_end: 0x1_400d_4bd0,
+        round_complete: 0x1_400d_4560,
+        start_check: 0x1_407c_8e00,
+        lookup: 0x1_407c_b690,
+        jobs: 0x1_4228_70a8,
+        sync: 0x1_4230_bde0,
+        net_manager: 0x1_4230_bdf0,
+        snapshot_process: 0x1_407d_8340,
+        ack_on_receipt: 0x1_407c_8d70,
+        set_waiting: 0x1_407d_f240,
     },
 ];
 
@@ -408,7 +436,7 @@ mod tests {
     use super::*;
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
-    const FILES: [&str; 4] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
+    const FILES: [&str; 6] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
 
     /// File offset of a virtual address, from the PE section table.
     fn offset(file: &[u8], address: u64) -> Option<usize> {
