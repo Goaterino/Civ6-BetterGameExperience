@@ -53,6 +53,8 @@ struct Echec {
     /// FNV-1a 64 de `suite`.
     empreinte: u64,
     site: usize,
+    /// Octets d'origine, contrôlés par les tests (en jeu, `empreinte` les couvre).
+    #[cfg_attr(not(test), allow(dead_code))]
     avant: &'static [u8],
     apres: &'static [u8],
 }
