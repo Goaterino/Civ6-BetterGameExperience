@@ -1,7 +1,7 @@
 //! GameCore retient ses messages tant que les écouteurs Lua de certains événements n'ont pas tourné,
 //! tant que les correctifs POL sont actifs en partie réseau (`attente_ecouteurs=on`, par défaut).
-//! Exe Windows 1.0.12.74, DX11 et DX12 : sites trouvés par motif (test `sites_in_installed_exes`) ;
-//! les adresses citées ici sont celles de l'exe DX11. Sur Mac : macos_attente_ecouteurs.rs, avec la
+//! Exes Windows 1.0.12.58, 1.0.12.74 et 1.0.12.54 (Epic Games), DX11 et DX12 : sites trouvés par motif
+//! (test `sites_in_installed_exes`) ; les adresses citées ici sont celles de l'exe DX11 1.0.12.74. Sur Mac : macos_attente_ecouteurs.rs, avec la
 //! même règle (attente_ecouteurs_regle.rs, les comptes et la réponse à GameCore).
 //!
 //! GameCore annonce un événement (`CityProductionChanged`…) par un message que reçoit une fonction de
