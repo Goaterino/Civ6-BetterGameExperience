@@ -209,6 +209,9 @@ local PROXY_REGLAGES = {
 		choix = PROXY_ON_OFF },
 	{ cle = "ui_ressources_equipe", defaut = "on", nouveaute_ui = true,
 		choix = PROXY_ON_OFF },
+	-- Équipes posées par l'hôte pour les presets d'équipe de MPH (startup_proxy/src/presets_mph.rs).
+	{ cle = "equipes_presets", defaut = "on",
+		choix = PROXY_ON_OFF },
 
 	{ titre = "LOC_BGD_OPT_TITRE_DIAGNOSTIC", avance = true },
 	{ cle = "ui_journal", defaut = "off", diag = true,

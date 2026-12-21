@@ -274,13 +274,15 @@ mod tests {
     }
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
-    /// Sites attendus, dans l'ordre de `crate::test_exe` (1.0.12.74 puis 1.0.12.58, DX12 puis DX11) ;
-    /// `None` : non relevés.
-    const EXPECTED: [(&str, Option<Sites>); 4] = [
-        ("CivilizationVI_DX12.exe", Some(Sites { creation: 0x98_6120, inscription: 0x98_6143, objlen: 0xfa_6430, parcours: 0x98_636c, next: 0xfa_63d8 })),
-        ("CivilizationVI.exe", Some(Sites { creation: 0x97_7660, inscription: 0x97_7683, objlen: 0xf9_7430, parcours: 0x97_78ac, next: 0xf9_73d8 })),
-        ("CivilizationVI_DX12.exe", None),
-        ("CivilizationVI.exe", None),
+    /// Sites attendus, dans l'ordre de `crate::test_exe` (1.0.12.74, 1.0.12.58 puis 1.0.12.54
+    /// d'Epic Games ; DX12 puis DX11).
+    const EXPECTED: [(&str, Sites); 6] = [
+        ("CivilizationVI_DX12.exe", Sites { creation: 0x98_6120, inscription: 0x98_6143, objlen: 0xfa_6430, parcours: 0x98_636c, next: 0xfa_63d8 }),
+        ("CivilizationVI.exe", Sites { creation: 0x97_7660, inscription: 0x97_7683, objlen: 0xf9_7430, parcours: 0x97_78ac, next: 0xf9_73d8 }),
+        ("CivilizationVI_DX12.exe", Sites { creation: 0x97_fd80, inscription: 0x97_fda3, objlen: 0xfa_1428, parcours: 0x97_ffcc, next: 0xfa_13d0 }),
+        ("CivilizationVI.exe", Sites { creation: 0x97_2c20, inscription: 0x97_2c43, objlen: 0xf9_1428, parcours: 0x97_2e6c, next: 0xf9_13d0 }),
+        ("CivilizationVI_DX12.exe", Sites { creation: 0x93_fc10, inscription: 0x93_fc33, objlen: 0xf6_15e0, parcours: 0x93_fe5c, next: 0xf6_1578 }),
+        ("CivilizationVI.exe", Sites { creation: 0x93_1150, inscription: 0x93_1173, objlen: 0xf5_25e0, parcours: 0x93_139c, next: 0xf5_2578 }),
     ];
 
     #[test]
@@ -296,9 +298,7 @@ mod tests {
             let img = Image::file(&file).unwrap();
             let found = locate(&img).unwrap_or_else(|e| panic!("{path}: {e}"));
             eprintln!("{path}: {found:x?}");
-            if let Some(sites) = sites {
-                assert_eq!(&found, sites, "{path}");
-            }
+            assert_eq!(&found, sites, "{path}");
         }
         if seen == 0 {
             eprintln!("no game exe found, test skipped");

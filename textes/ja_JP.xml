@@ -356,6 +356,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="ja_JP">
 			<Text>Team Resource Visibility Sharing（号码菌）に基づく。チームメイトには見えていて自分にはまだ見えない資源を、薄いアイコンでマップに表示します。表示のみで、ゲームには何も影響しません。このMODが有効な場合はそれに代わります。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_NOM" Language="ja_JP">
+			<Text>MPHのプリセットでチームとホストのスロットを自動設定</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="ja_JP">
+			<Text>ゲームをホストしてMultiplayer HelperのプリセットCWC、CivFR Squadrons、CPL Premier League、PPL Duel、PPL Teamのいずれかを選ぶと、各スロットに順番にチームが割り当てられます。1v1は1-2、2v2は1-2-2-1、3v3は1-2-2-1-1-2、4v4は1-2-2-1-2-1-1-2です。チームが再設定されるのはプリセットかスロット数が変わったときだけで、手動で変えたチームはそのまま残ります。ホストの設定だけが有効です。 PPL DuelとPPL Teamでは、ロビーの2番目のスロットが空いているかAIの場合、ホストもそこへ移動します。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="ja_JP">
 			<Text>読み込んだスクリプトと XML を記録</Text>
 		</Row>

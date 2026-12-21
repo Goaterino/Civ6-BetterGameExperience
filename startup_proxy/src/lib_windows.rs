@@ -68,6 +68,8 @@ mod vsync;
 mod fin_chargement;
 mod pool;
 mod remap_leger;
+mod presets_mph;
+mod presets_texte;
 #[cfg(feature = "diag")]
 mod zones;
 mod debit_steam;
@@ -143,13 +145,15 @@ pub extern "system" fn BgdSuiviMessages(on: u32) {
 
 /// Tests: path of the exe a table index stands for, in the order of the tables: 0 and 1 the
 /// 1.0.12.74 build (`CIV6_EXE_74_DIR`, or the installed game when unset), 2 and 3 the 1.0.12.58
-/// build (`CIV6_EXE_58_DIR`). A build whose folder is not set or lacks the file is skipped.
+/// build (`CIV6_EXE_58_DIR`), 4 and 5 the 1.0.12.54 build, Epic's (`CIV6_EXE_54_DIR`, or
+/// `binaires_jeu/1.0.12.54` when unset). A build whose folder is not set or lacks the file is skipped.
 #[cfg(test)]
 pub(crate) fn test_exe(installed: &str, index: usize, name: &str) -> String {
-    let var = ["CIV6_EXE_74_DIR", "CIV6_EXE_58_DIR"][index / 2];
+    let var = ["CIV6_EXE_74_DIR", "CIV6_EXE_58_DIR", "CIV6_EXE_54_DIR"][index / 2];
     match std::env::var(var) {
         Ok(dir) => format!(r"{dir}\{name}"),
         Err(_) if index / 2 == 0 => format!(r"{installed}\{name}"),
+        Err(_) if index / 2 == 2 => format!(concat!(env!("CARGO_MANIFEST_DIR"), r"\..\binaires_jeu\1.0.12.54\{}"), name),
         Err(_) => format!("{var} not set"),
     }
 }

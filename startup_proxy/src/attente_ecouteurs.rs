@@ -528,12 +528,12 @@ mod tests {
     const fn s(puits: u32, sortie: u32, import: u32, fiche: u32, relais: u32, distribution: u32, distributeur: u32) -> Sites {
         Sites { puits, sortie, import, fiche, relais, distribution, distributeur }
     }
-    /// Sites attendus, dans l'ordre de `crate::test_exe` (1.0.12.74 puis 1.0.12.58, DX12 puis DX11), un
-    /// par événement de `EVENEMENTS` ; `None` : non relevés.
-    const EXPECTED: [(&str, Option<([Sites; N], Lancement, Vidange)>); 4] = [
+    /// Sites attendus, dans l'ordre de `crate::test_exe` (1.0.12.74, 1.0.12.58 puis 1.0.12.54
+    /// d'Epic Games ; DX12 puis DX11), un par événement de `EVENEMENTS`.
+    const EXPECTED: [(&str, ([Sites; N], Lancement, Vidange)); 6] = [
         (
             "CivilizationVI_DX12.exe",
-            Some((
+            (
                 [
                     s(0x14_2330, 0x14_23e4, 0xfa_6650, 0x130_00c0, 0xd_89a0, 0xd_89e4, 0x89_e5a0),
                     s(0x14_97c0, 0x14_98a0, 0xfa_6650, 0x130_09c0, 0xd_9b40, 0xd_9b84, 0x89_e5a0),
@@ -541,11 +541,11 @@ mod tests {
                 ],
                 Lancement { porte: 0x7_7a13, condition: 0x16_9e70, lancer: 0xf_4b40 },
                 Vidange { appel: 0x6_e672, gestionnaire: 0x12f_ee40 },
-            )),
+            ),
         ),
         (
             "CivilizationVI.exe",
-            Some((
+            (
                 [
                     s(0x14_1950, 0x14_1a04, 0xf9_7728, 0x12c_8a80, 0xd_7a20, 0xd_7a64, 0xd_b800),
                     s(0x14_8de0, 0x14_8ec0, 0xf9_7728, 0x12c_9380, 0xd_8bc0, 0xd_8c04, 0xd_b800),
@@ -553,10 +553,56 @@ mod tests {
                 ],
                 Lancement { porte: 0x7_6ac3, condition: 0x16_9530, lancer: 0xf_3df0 },
                 Vidange { appel: 0x6_d762, gestionnaire: 0x12c_7800 },
-            )),
+            ),
         ),
-        ("CivilizationVI_DX12.exe", None),
-        ("CivilizationVI.exe", None),
+        (
+            "CivilizationVI_DX12.exe",
+            (
+                [
+                    s(0x13_def0, 0x13_dfa4, 0xfa_1650, 0x12f_b000, 0xd_3dd0, 0xd_3e14, 0xd_7bb0),
+                    s(0x14_5380, 0x14_5460, 0xfa_1650, 0x12f_b900, 0xd_4f70, 0xd_4fb4, 0xd_7bb0),
+                    s(0x14_85d0, 0x14_86be, 0xfa_1650, 0x12f_a130, 0xd_0590, 0xd_05d4, 0xd_7bb0),
+                ],
+                Lancement { porte: 0x7_80b3, condition: 0x16_5990, lancer: 0xf_0330 },
+                Vidange { appel: 0x6_ec82, gestionnaire: 0x12f_9d80 },
+            ),
+        ),
+        (
+            "CivilizationVI.exe",
+            (
+                [
+                    s(0x13_c240, 0x13_c2f4, 0xf9_1728, 0x12c_29c0, 0xd_2670, 0xd_26b4, 0xd_6450),
+                    s(0x14_36d0, 0x14_37b0, 0xf9_1728, 0x12c_32c0, 0xd_3810, 0xd_3854, 0xd_6450),
+                    s(0x14_6920, 0x14_6a0e, 0xf9_1728, 0x12c_1af0, 0xc_ee30, 0xc_ee74, 0xd_6450),
+                ],
+                Lancement { porte: 0x7_6c83, condition: 0x16_3dc0, lancer: 0xe_ea60 },
+                Vidange { appel: 0x6_d912, gestionnaire: 0x12c_1740 },
+            ),
+        ),
+        (
+            "CivilizationVI_DX12.exe",
+            (
+                [
+                    s(0x12_31b0, 0x12_3264, 0xf6_1800, 0x12b_0140, 0xb_a1b0, 0xb_a1f4, 0xb_df90),
+                    s(0x12_a640, 0x12_a720, 0xf6_1800, 0x12b_0a40, 0xb_b350, 0xb_b394, 0xb_df90),
+                    s(0x12_d890, 0x12_d97e, 0xf6_1800, 0x12a_f270, 0xb_6970, 0xb_69b4, 0xb_df90),
+                ],
+                Lancement { porte: 0x7_4ad3, condition: 0x14_aa70, lancer: 0xd_5be0 },
+                Vidange { appel: 0x6_bb32, gestionnaire: 0x12a_eec0 },
+            ),
+        ),
+        (
+            "CivilizationVI.exe",
+            (
+                [
+                    s(0x12_0be0, 0x12_0c94, 0xf5_2808, 0x127_8b00, 0xb_74e0, 0xb_7524, 0xb_b2c0),
+                    s(0x12_8070, 0x12_8150, 0xf5_2808, 0x127_9400, 0xb_8680, 0xb_86c4, 0xb_b2c0),
+                    s(0x12_b2c0, 0x12_b3ae, 0xf5_2808, 0x127_7c30, 0xb_3ca0, 0xb_3ce4, 0xb_b2c0),
+                ],
+                Lancement { porte: 0x7_2663, condition: 0x14_8560, lancer: 0xd_3260 },
+                Vidange { appel: 0x6_9772, gestionnaire: 0x127_7880 },
+            ),
+        ),
     ];
 
     #[test]
@@ -574,11 +620,10 @@ mod tests {
             let lancement = locate_lancement(&img).unwrap_or_else(|e| panic!("{path}: {e}"));
             let vidange = locate_vidage(&img, &found).unwrap_or_else(|e| panic!("{path}: {e}"));
             eprintln!("{path}: {found:x?} {lancement:x?} {vidange:x?}");
-            if let Some((sites, l, v)) = sites {
-                assert_eq!(&found, sites, "{path}");
-                assert_eq!(&lancement, l, "{path}");
-                assert_eq!(&vidange, v, "{path}");
-            }
+            let (sites, l, v) = sites;
+            assert_eq!(&found, sites, "{path}");
+            assert_eq!(&lancement, l, "{path}");
+            assert_eq!(&vidange, v, "{path}");
         }
         if seen == 0 {
             eprintln!("no game exe found, test skipped");
