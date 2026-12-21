@@ -1059,12 +1059,15 @@ mod tests {
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
     /// (recherche-insertion, lecture, archives de l'hôte, archives du client, construction, lecture,
-    /// traitement) attendus, dans l'ordre de `crate::test_exe` ; `None` : non relevés.
-    const EXPECTED: [(&str, Option<[u32; 7]>); 4] = [
-        ("CivilizationVI_DX12.exe", Some([0x7f_2280, 0x80_c1cd, 0x7f_6901, 0x7f_722a, 0x7f_8560, 0x80_c010, 0x7f_65e0])),
-        ("CivilizationVI.exe", Some([0x7f_1080, 0x80_b16d, 0x7f_56f1, 0x7f_601a, 0x7f_7350, 0x80_afb0, 0x7f_53d0])),
-        ("CivilizationVI_DX12.exe", None),
-        ("CivilizationVI.exe", None),
+    /// traitement) attendus, dans l'ordre de `crate::test_exe` (1.0.12.74, 1.0.12.58, puis 1.0.12.54
+    /// d'Epic Games).
+    const EXPECTED: [(&str, [u32; 7]); 6] = [
+        ("CivilizationVI_DX12.exe", [0x7f_2280, 0x80_c1cd, 0x7f_6901, 0x7f_722a, 0x7f_8560, 0x80_c010, 0x7f_65e0]),
+        ("CivilizationVI.exe", [0x7f_1080, 0x80_b16d, 0x7f_56f1, 0x7f_601a, 0x7f_7350, 0x80_afb0, 0x7f_53d0]),
+        ("CivilizationVI_DX12.exe", [0x7e_c8a0, 0x80_69bd, 0x7f_0e91, 0x7f_17ba, 0x7f_2af0, 0x80_6800, 0x7f_0b70]),
+        ("CivilizationVI.exe", [0x7e_c2f0, 0x80_617d, 0x7f_0951, 0x7f_127a, 0x7f_25b0, 0x80_5fc0, 0x7f_0630]),
+        ("CivilizationVI_DX12.exe", [0x7c_5010, 0x7d_620d, 0x7c_9831, 0x7c_a15a, 0x7c_b490, 0x7d_6050, 0x7c_9510]),
+        ("CivilizationVI.exe", [0x7c_2580, 0x7d_34fd, 0x7c_6ac1, 0x7c_73ea, 0x7c_8720, 0x7d_3340, 0x7c_67a0]),
     ];
 
     #[test]
@@ -1080,10 +1083,8 @@ mod tests {
             let img = Image::file(&file).unwrap();
             let s = locate(&img).unwrap_or_else(|e| panic!("{path}: {e}"));
             eprintln!("{path}: {s:x?}");
-            if let Some(x) = expected {
-                assert_eq!([s.a, s.b, s.c, s.d, s.construction, s.lecture, s.gestionnaire], x, "{path}");
-                assert_eq!((s.a2_trouve - s.a, s.b_trouve - s.b), (0x196, 0xd2), "{path}");
-            }
+            assert_eq!([s.a, s.b, s.c, s.d, s.construction, s.lecture, s.gestionnaire], expected, "{path}");
+            assert_eq!((s.a2_trouve - s.a, s.b_trouve - s.b), (0x196, 0xd2), "{path}");
         }
         if seen == 0 {
             eprintln!("no game exe found, test skipped");

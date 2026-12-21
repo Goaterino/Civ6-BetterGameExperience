@@ -59,7 +59,7 @@ struct Exe {
     waiting_test: u64,
 }
 
-const EXES: [Exe; 4] = [
+const EXES: [Exe; 6] = [
     Exe {
         name: "DX12 1.0.12.74",
         request_vtable: 0x1_4105_0cd0,
@@ -107,6 +107,30 @@ const EXES: [Exe; 4] = [
         check_process: 0x1_4080_9b20,
         ignore_call: 0x1_4083_d0c8,
         waiting_test: 0x1_4083_aae0,
+    },
+    Exe {
+        name: "DX12 1.0.12.54",
+        request_vtable: 0x1_4100_4670,
+        request_process: 0x1_407d_b100,
+        request_ctor: 0x1_407d_8060,
+        ack_vtable: 0x1_4100_46e8,
+        ack_process: 0x1_407d_9c80,
+        check_vtable: 0x1_4100_2d88,
+        check_process: 0x1_407d_9bb0,
+        ignore_call: 0x1_4080_8c98,
+        waiting_test: 0x1_4080_66b0,
+    },
+    Exe {
+        name: "DX11 1.0.12.54",
+        request_vtable: 0x1_40ff_50d0,
+        request_process: 0x1_407d_8440,
+        request_ctor: 0x1_407d_5350,
+        ack_vtable: 0x1_40ff_5148,
+        ack_process: 0x1_407d_6fc0,
+        check_vtable: 0x1_40ff_37e8,
+        check_process: 0x1_407d_6ef0,
+        ignore_call: 0x1_4080_6248,
+        waiting_test: 0x1_4080_3c60,
     },
 ];
 
@@ -520,7 +544,7 @@ mod tests {
     use super::*;
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
-    const FILES: [&str; 4] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
+    const FILES: [&str; 6] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
 
     /// File offset of a virtual address, from the PE section table.
     fn offset(file: &[u8], address: u64) -> Option<usize> {

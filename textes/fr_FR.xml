@@ -356,6 +356,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="fr_FR">
 			<Text>D'après Team Resource Visibility Sharing (号码菌). Une ressource qu'un coéquipier voit et que vous ne voyez pas encore est montrée sur la carte en icône pâle. Affichage seulement : rien ne change dans la partie. Remplace le mod s'il est actif.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_NOM" Language="fr_FR">
+			<Text>Équipes et place de l'hôte automatiques pour les presets de MPH</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="fr_FR">
+			<Text>Quand vous hébergez une partie et choisissez le preset Multiplayer Helper CWC, Squadrons CivFR, CPL Premier League, PPL Duel ou Équipe PPL, les emplacements reçoivent leur équipe dans l'ordre : 1-2 en 1v1, 1-2-2-1 en 2v2, 1-2-2-1-1-2 en 3v3, 1-2-2-1-2-1-1-2 en 4v4. Les équipes ne sont reposées que si le preset ou le nombre d'emplacements change ; une équipe modifiée à la main reste. Seul le réglage de l'hôte compte. Avec PPL Duel et Équipe PPL, l'hôte passe aussi au 2e emplacement du salon, s'il est ouvert ou tenu par une IA.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="fr_FR">
 			<Text>Journal des scripts et XML chargés</Text>
 		</Row>

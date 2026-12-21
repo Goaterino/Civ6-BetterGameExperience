@@ -168,13 +168,14 @@ mod tests {
         assert_eq!(7 + s[6] as usize, FIN.len());
     }
 
-    /// Le GameCore installé a les huit fins, ni plus ni moins ; un autre aussi, nommé par
-    /// `CIV6_GAMECORE_AUTRE` (celui de 1.0.12.72, par exemple).
+    /// Le GameCore installé a les huit fins, ni plus ni moins ; ceux de `binaires_jeu` aussi (1.0.12.58,
+    /// 1.0.12.74 et, pour Epic Games, 1.0.12.54).
     #[test]
     fn eight_sites_in_installed_gamecores() {
         let mut vus = 0;
-        let autre = std::env::var("CIV6_GAMECORE_AUTRE").ok();
-        for chemin in std::iter::once(crate::patch::tests::installed_gamecore()).chain(autre) {
+        let autres = ["1.0.12.58", "1.0.12.58_gamecore_2024-06-26", "1.0.12.74", "1.0.12.54"]
+            .map(|d| format!(concat!(env!("CARGO_MANIFEST_DIR"), "/../binaires_jeu/{}/GameCore_XP2_FinalRelease.dll"), d));
+        for chemin in std::iter::once(crate::patch::test_gamecore()).chain(autres) {
             let Ok(octets) = std::fs::read(&chemin) else { continue };
             let image = pe::Image::file(&octets).unwrap();
             assert_eq!(image.find(".text", &FIN).len(), SITES, "{chemin}");

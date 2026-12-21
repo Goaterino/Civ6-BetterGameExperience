@@ -948,10 +948,10 @@ mod tests {
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
     /// Attendus, dans l'ordre de `crate::test_exe` (1.0.12.74 puis 1.0.12.58, DX12 puis DX11) ; `None` :
     /// non relevés.
-    const EXPECTED: [(&str, Option<Sites>); 4] = [
+    const EXPECTED: [(&str, Sites); 6] = [
         (
             "CivilizationVI_DX12.exe",
-            Some(Sites {
+            Sites {
                 handler: 0x7f_3550,
                 slot: 0x104_eb20,
                 net: 0x239_2ef8,
@@ -961,11 +961,11 @@ mod tests {
                 request: 0x7f_84e0,
                 request_call: 0x7f_62dd,
                 decision: 0x7f_4c95,
-            }),
+            },
         ),
         (
             "CivilizationVI.exe",
-            Some(Sites {
+            Sites {
                 handler: 0x7f_2340,
                 slot: 0x103_f5e0,
                 net: 0x235_b878,
@@ -975,10 +975,64 @@ mod tests {
                 request: 0x7f_72d0,
                 request_call: 0x7f_50cd,
                 decision: 0x7f_3a85,
-            }),
+            },
         ),
-        ("CivilizationVI_DX12.exe", None),
-        ("CivilizationVI.exe", None),
+        (
+            "CivilizationVI_DX12.exe",
+            Sites {
+                handler: 0x7e_dae0,
+                slot: 0x104_9850,
+                net: 0x238_ddf8,
+                net_find: 0x7f_5e30,
+                flux: [0x99_9b70, 0x99_9d10, 0xf1_aed0, 0x99_9c00],
+                factory: 0xfc9_e868,
+                request: 0x7f_2a70,
+                request_call: 0x7f_086d,
+                decision: 0x7e_f225,
+            },
+        ),
+        (
+            "CivilizationVI.exe",
+            Sites {
+                handler: 0x7e_d5a0,
+                slot: 0x103_9320,
+                net: 0x235_57f8,
+                net_find: 0x7f_57c0,
+                flux: [0x98_ca50, 0x98_cbf0, 0x98_ce10, 0x98_cae0],
+                factory: 0x354_df68,
+                request: 0x7f_2530,
+                request_call: 0x7f_032d,
+                decision: 0x7e_ece5,
+            },
+        ),
+        (
+            "CivilizationVI_DX12.exe",
+            Sites {
+                handler: 0x7c_6480,
+                slot: 0x100_2dd8,
+                net: 0x234_3470,
+                net_find: 0x7c_e570,
+                flux: [0x95_a560, 0x95_a710, 0x95_a850, 0x95_a5f0],
+                factory: 0xfc5_3558,
+                request: 0x7c_b410,
+                request_call: 0x7c_920d,
+                decision: 0x7c_7bc5,
+            },
+        ),
+        (
+            "CivilizationVI.exe",
+            Sites {
+                handler: 0x7c_3710,
+                slot: 0xff_3838,
+                net: 0x230_bdf0,
+                net_find: 0x7c_b690,
+                flux: [0x94_b6e0, 0x94_b880, 0x94_ba20, 0x94_b770],
+                factory: 0x350_3c58,
+                request: 0x7c_86a0,
+                request_call: 0x7c_649d,
+                decision: 0x7c_4e55,
+            },
+        ),
     ];
 
     #[test]
@@ -994,9 +1048,7 @@ mod tests {
             let found = Image::file(&file).ok_or_else(|| "not a PE file".to_string()).and_then(|img| locate(&img));
             let found = found.unwrap_or_else(|e| panic!("{path}: {e}"));
             eprintln!("{path}: {found:x?}");
-            if let Some(sites) = sites {
-                assert_eq!(&found, sites, "{path}");
-            }
+            assert_eq!(&found, sites, "{path}");
         }
         if seen == 0 {
             eprintln!("no game exe found, test skipped");

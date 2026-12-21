@@ -1572,11 +1572,15 @@ mod tests {
     use super::*;
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
-    /// Adresses attendues dans les exes 1.0.12.74 (ordre de `crate::test_exe`) : table du contrôle,
-    /// table de l'instantané, gestionnaire, parcours de la file.
-    const ATTENDUES: [(&str, u64, u64, u64, u64); 2] = [
+    /// Adresses attendues dans les exes 1.0.12.74, 1.0.12.58 et 1.0.12.54 d'Epic Games (ordre de
+    /// `crate::test_exe`) : table du contrôle, table de l'instantané, gestionnaire, parcours de la file.
+    const ATTENDUES: [(&str, u64, u64, u64, u64); 6] = [
         ("CivilizationVI_DX12.exe", 0x1_4104_ead0, 0x1_4105_0d70, 0x1_407f_65e0, 0x1_407f_9cd0),
         ("CivilizationVI.exe", 0x1_4103_f590, 0x1_4104_1830, 0x1_407f_53d0, 0x1_407f_8ac0),
+        ("CivilizationVI_DX12.exe", 0x1_4104_9800, 0x1_4104_bad0, 0x1_407f_0b70, 0x1_407f_4260),
+        ("CivilizationVI.exe", 0x1_4103_92d0, 0x1_4103_b590, 0x1_407f_0630, 0x1_407f_3d20),
+        ("CivilizationVI_DX12.exe", 0x1_4100_2d88, 0x1_4100_4710, 0x1_407c_9510, 0x1_407c_cc00),
+        ("CivilizationVI.exe", 0x1_40ff_37e8, 0x1_40ff_5170, 0x1_407c_67a0, 0x1_407c_9e90),
     ];
 
     /// Le même état comparé deux fois pour un joueur est reconnu ; un autre état ou un autre joueur non.
@@ -1602,12 +1606,11 @@ mod tests {
         assert_eq!(pattern(SIG_LECTURE).last(), Some(&Some(0xe9)));
     }
 
-    /// Les sites dans chaque exe présent : uniques, recoupés, et aux adresses connues pour .74.
+    /// Les sites dans chaque exe présent : uniques, recoupés, et aux adresses connues.
     #[test]
     fn sites_dans_les_exes() {
         let mut vus = 0;
-        for i in 0..4 {
-            let nom = ["CivilizationVI_DX12.exe", "CivilizationVI.exe"][i % 2];
+        for (i, &(nom, vt, inst, gest, parcours)) in ATTENDUES.iter().enumerate() {
             let chemin = crate::test_exe(EXE_DIR, i, nom);
             let Ok(octets) = std::fs::read(&chemin) else {
                 eprintln!("{chemin} missing, skipped");
@@ -1617,13 +1620,12 @@ mod tests {
             let img = Image::file(&octets).unwrap();
             let s = locate(&img).unwrap_or_else(|e| panic!("{chemin}: {e}"));
             let g = |r: u32| r as u64 + img.base;
-            if let Some(&(_, vt, inst, gest, parcours)) = ATTENDUES.get(i) {
-                assert_eq!(
-                    (g(s.vtable_controle), g(s.vtable_instantane), g(s.gestionnaire), g(s.parcours)),
-                    (vt, inst, gest, parcours),
-                    "{chemin}"
-                );
-            }
+            eprintln!("{chemin}: {:x?}", [s.vtable_controle, s.vtable_instantane, s.gestionnaire, s.parcours].map(g));
+            assert_eq!(
+                (g(s.vtable_controle), g(s.vtable_instantane), g(s.gestionnaire), g(s.parcours)),
+                (vt, inst, gest, parcours),
+                "{chemin}"
+            );
             assert_eq!(s.parcours + PARCOURS_APPEL, s.appel, "{chemin}");
             // L'appel de la file mène au gestionnaire (fichier intact).
             assert_eq!(img.rel32_target(s.appel), Some(s.gestionnaire), "{chemin}");

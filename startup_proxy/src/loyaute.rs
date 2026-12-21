@@ -861,7 +861,7 @@ mod tests {
     /// Chaque exe installé a les sites, et le constructeur cherche sa partie comme `creation_sur_place`.
     #[test]
     fn sites_in_installed_exes() {
-        for (i, name) in ["CivilizationVI_DX12.exe", "CivilizationVI.exe"].iter().cycle().take(4).enumerate() {
+        for (i, name) in ["CivilizationVI_DX12.exe", "CivilizationVI.exe"].iter().cycle().take(6).enumerate() {
             let path = crate::test_exe(EXE_DIR, i, name);
             let Ok(file) = std::fs::read(&path) else {
                 eprintln!("{path} missing, skipped");
