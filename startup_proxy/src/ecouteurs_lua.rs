@@ -1,8 +1,8 @@
 //! Les listes d'écouteurs d'un événement `LuaEvents` (`LuaEvents.X`, et les événements faits par
 //! `LuaEvent()`) appelées dans l'ordre où elles ont été créées, le même sur toutes les machines, tant
-//! que les correctifs POL sont actifs en partie réseau (`ecouteurs_lua=on`, par défaut). Exe
-//! 1.0.12.74, DX11 et DX12 : sites trouvés par motif (test `sites_in_installed_exes`) ; les adresses
-//! citées ici sont celles de l'exe DX11.
+//! que les correctifs POL sont actifs en partie réseau (`ecouteurs_lua=on`, par défaut). Exes
+//! 1.0.12.58, 1.0.12.74 et 1.0.12.54 (Epic Games), DX11 et DX12 : sites trouvés par motif (test
+//! `sites_in_installed_exes`) ; les adresses citées ici sont celles de l'exe DX11 1.0.12.74.
 //!
 //! Un événement `LuaEvents` est une table partagée par les contextes Lua, aux valeurs faibles
 //! (`__mode = "v"`). Chaque contexte qui touche l'événement y range sa propre liste : la fonction que
