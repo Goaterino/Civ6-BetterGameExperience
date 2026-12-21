@@ -1,6 +1,6 @@
 //! Contrôle de synchro compact (`controle_compact=on`) et réparations compressées
-//! (`reparations_compressees=on`), on par défaut. Jeu 1.0.12.74, exes DX11 et DX12, sites trouvés
-//! par motifs. Les règles indépendantes de l'exe (SHA-256, trames, esquisse, reconstruction) sont
+//! (`reparations_compressees=on`), on par défaut. Jeu 1.0.12.58, 1.0.12.74 et 1.0.12.54
+//! (Epic Games), exes DX11 et DX12, sites trouvés par motifs. Les règles indépendantes de l'exe (SHA-256, trames, esquisse, reconstruction) sont
 //! dans `synchro_compacte_regle.rs`.
 //!
 //! **Le contrôle d'origine.** À la fin d'un tour, chaque client envoie à l'hôte `NetGameSyncCheck` :
