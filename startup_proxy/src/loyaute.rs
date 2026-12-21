@@ -1,5 +1,5 @@
 //! La loyauté des villes entre dans le contrôle de synchro (`loyaute_synchro=on`, par défaut). Jeu
-//! 1.0.12.74, exes DX11 et DX12 ; tout est trouvé par motif (tests `sites_in_installed_exes` et
+//! 1.0.12.58, 1.0.12.74 et 1.0.12.54 (Epic Games), exes DX11 et DX12 ; tout est trouvé par motif (tests `sites_in_installed_exes` et
 //! `offset_in_installed_gamecore`) ; les adresses citées ici viennent de la 1.0.12.72.
 //!
 //! La loyauté d'une ville est une archive, `City::CulturalIdentity` (`180112100`, ville +0x1630), avec
