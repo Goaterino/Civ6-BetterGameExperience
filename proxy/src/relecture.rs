@@ -2032,7 +2032,8 @@ mod tests {
     /// sauté sans lui).
     #[test]
     fn sites_match_installed_gamecore() {
-        let Ok(file) = std::fs::read(crate::patch::tests::installed_gamecore()) else {
+        let path = &crate::patch::test_gamecore();
+        let Ok(file) = std::fs::read(path) else {
             eprintln!("GameCore missing, test skipped");
             return;
         };

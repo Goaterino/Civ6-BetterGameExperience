@@ -14,10 +14,10 @@
 
 use crate::exe::rd;
 use crate::{log, patch, win};
-use std::collections::HashMap;
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
+use crate::sync_notes_texte::{enabled, Notes};
 
 /// Base of the exe's Ghidra addresses.
 const BASE: u64 = 0x1_4000_0000;
@@ -39,7 +39,7 @@ struct Exe {
     add_create: u64,
 }
 
-const EXES: [Exe; 4] = [
+const EXES: [Exe; 6] = [
     Exe {
         name: "DX12 1.0.12.74",
         check_call: 0x1_407f_9d26,
@@ -83,6 +83,28 @@ const EXES: [Exe; 4] = [
         map_insert: 0x1_407e_c4d0,
         missing_call: 0x1_407f_171f,
         add_create: 0x1_407f_2940,
+    },
+    Exe {
+        name: "DX12 1.0.12.54",
+        check_call: 0x1_407c_cc56,
+        handler: 0x1_407c_9510,
+        repair_call: 0x1_407c_a0dd,
+        add_repair: 0x1_407c_b950,
+        extra_call: 0x1_407c_9be9,
+        map_insert: 0x1_407c_51f0,
+        missing_call: 0x1_407c_a5ff,
+        add_create: 0x1_407c_b820,
+    },
+    Exe {
+        name: "DX11 1.0.12.54",
+        check_call: 0x1_407c_9ee6,
+        handler: 0x1_407c_67a0,
+        repair_call: 0x1_407c_736d,
+        add_repair: 0x1_407c_8be0,
+        extra_call: 0x1_407c_6e79,
+        map_insert: 0x1_407c_2760,
+        missing_call: 0x1_407c_788f,
+        add_create: 0x1_407c_8ab0,
     },
 ];
 
@@ -132,108 +154,6 @@ const MSG_TEST: usize = 0x38;
 /// The archive: begin and end of its type name.
 const ARCHIVE_NAME: usize = 0x60;
 const ARCHIVE_NAME_END: usize = 0x68;
-/// Notes kept while `partie.lua` does not read them.
-const MAX_NOTES: usize = 64;
-
-/// The `sync_notes` setting (last occurrence wins; `on` by default).
-fn enabled(cfg: &str) -> bool {
-    cfg.lines().filter_map(|l| l.trim().strip_prefix("sync_notes=")).last().map(str::trim) != Some("off")
-}
-
-/// What a differing archive is called in the chat, or `None` for those the game repairs silently
-/// all the time (AI caches, visibility, modifiers).
-pub fn category(type_name: &str) -> Option<&'static str> {
-    if type_name.starts_with("AI::") || type_name.starts_with("Visibility") || type_name.starts_with("DynamicModifier") {
-        return None;
-    }
-    Some(match type_name {
-        "Unit" | "Formation" | "Player::Units" => "units",
-        "Control::Contract" => "contracts",
-        "Map" => "map",
-        t if t.starts_with("City") || t.starts_with("District") || t == "Player::Cities" => "cities",
-        t if t.starts_with("Player") => "players",
-        _ => "game state",
-    })
-}
-
-/// The check being handled.
-struct Check {
-    player: i32,
-    major: u32,
-    categories: Vec<&'static str>,
-    /// Objects the host has and the client not, and the other way round.
-    missing: u32,
-    extra: u32,
-    /// Every repaired archive (silent ones included) and the bytes of their deltas.
-    archives: u32,
-    bytes: u64,
-}
-
-#[derive(Default)]
-struct Notes {
-    current: Option<Check>,
-    /// Per client, checks in a row with a difference.
-    streaks: HashMap<i32, u32>,
-    /// For `partie.lua`: "player|major archives|checks in a row|missing|extra|category, category".
-    notes: Vec<String>,
-}
-
-impl Notes {
-    fn begin(&mut self, player: i32) {
-        self.current = Some(Check { player, major: 0, categories: Vec::new(), missing: 0, extra: 0, archives: 0, bytes: 0 });
-    }
-
-    /// One archive's delta added to the repair.
-    fn repaired(&mut self, bytes: u64) {
-        let Some(c) = self.current.as_mut() else { return };
-        c.archives += 1;
-        c.bytes += bytes;
-    }
-
-    fn differs(&mut self, type_name: &str) {
-        let Some(c) = self.current.as_mut() else { return };
-        if let Some(name) = category(type_name) {
-            c.major += 1;
-            if !c.categories.contains(&name) {
-                c.categories.push(name);
-            }
-        }
-    }
-
-    /// An object on one side only: `missing` on the client, otherwise extra on it.
-    fn one_sided(&mut self, missing: bool) {
-        let Some(c) = self.current.as_mut() else { return };
-        if missing {
-            c.missing += 1;
-        } else {
-            c.extra += 1;
-        }
-    }
-
-    /// The check is over; `handled` is false when the handler kept it queued (nothing compared).
-    /// Returns (player, repaired archives, bytes) of a handled check.
-    fn end(&mut self, handled: bool) -> Option<(i32, u32, u64)> {
-        let c = self.current.take()?;
-        if !handled {
-            return None;
-        }
-        let volume = Some((c.player, c.archives, c.bytes));
-        if c.major == 0 && c.missing == 0 && c.extra == 0 {
-            self.streaks.remove(&c.player);
-            return volume;
-        }
-        let streak = self.streaks.entry(c.player).or_insert(0);
-        *streak += 1;
-        if self.notes.len() < MAX_NOTES {
-            self.notes.push(format!("{}|{}|{streak}|{}|{}|{}", c.player, c.major, c.missing, c.extra, c.categories.join(", ")));
-        }
-        volume
-    }
-
-    fn take(&mut self) -> String {
-        std::mem::take(&mut self.notes).join(";")
-    }
-}
 
 static HANDLER: AtomicUsize = AtomicUsize::new(0);
 static ADD_REPAIR: AtomicUsize = AtomicUsize::new(0);
@@ -442,7 +362,7 @@ mod tests {
     use super::*;
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
-    const FILES: [&str; 4] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
+    const FILES: [&str; 6] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
 
     /// File offset of a virtual address, from the PE section table.
     fn offset(file: &[u8], address: u64) -> Option<usize> {
@@ -475,88 +395,5 @@ mod tests {
                 }
             }
         }
-    }
-
-    #[test]
-    fn silent_and_major_archives() {
-        for silent in ["AI::CityBuild", "AI::CultureAi", "Visibility::Instance", "DynamicModifier"] {
-            assert_eq!(category(silent), None, "{silent}");
-        }
-        assert_eq!(category("Unit"), Some("units"));
-        assert_eq!(category("Player::Units"), Some("units"));
-        assert_eq!(category("Control::Contract"), Some("contracts"));
-        assert_eq!(category("City"), Some("cities"));
-        assert_eq!(category("PlayerCulture"), Some("players"));
-        assert_eq!(category("Game::Instance"), Some("game state"));
-    }
-
-    #[test]
-    fn notes_only_major_differences() {
-        let mut n = Notes::default();
-        n.begin(3);
-        n.differs("AI::CityBuild");
-        n.differs("Visibility::Instance");
-        n.end(true);
-        assert_eq!(n.take(), "", "silent repairs are not noted");
-        n.begin(3);
-        n.differs("Unit");
-        n.differs("Unit");
-        n.differs("Control::Contract");
-        n.differs("AI::Operation");
-        n.end(true);
-        n.begin(3);
-        n.differs("City");
-        n.end(true);
-        assert_eq!(n.take(), "3|3|1|0|0|units, contracts;3|1|2|0|0|cities");
-        n.begin(3);
-        n.differs("Unit");
-        n.end(false);
-        assert_eq!(n.take(), "", "a check kept queued was not compared");
-        n.begin(3);
-        n.end(true);
-        n.begin(3);
-        n.differs("Unit");
-        n.end(true);
-        assert_eq!(n.take(), "3|1|1|0|0|units", "a clean check ends the streak");
-    }
-
-    /// Every repaired archive counts in the volume, silent ones too; a check kept queued gives none.
-    #[test]
-    fn volume_of_a_check() {
-        let mut n = Notes::default();
-        n.begin(6);
-        n.differs("AI::CityBuild");
-        n.repaired(70_000);
-        n.differs("Unit");
-        n.repaired(1_000);
-        assert_eq!(n.end(true), Some((6, 2, 71_000)));
-        n.begin(6);
-        n.repaired(5);
-        assert_eq!(n.end(false), None);
-        n.begin(2);
-        assert_eq!(n.end(true), Some((2, 0, 0)), "a clean check still reports");
-        n.repaired(9);
-        assert_eq!(n.end(true), None, "outside a check nothing is counted");
-    }
-
-    #[test]
-    fn objects_on_one_side_are_noted() {
-        let mut n = Notes::default();
-        n.begin(1);
-        n.differs("AI::Operation");
-        n.one_sided(true);
-        n.one_sided(true);
-        n.one_sided(false);
-        n.end(true);
-        assert_eq!(n.take(), "1|0|1|2|1|", "noted even without a major repair");
-        n.one_sided(true);
-        assert_eq!(n.take(), "", "outside a check nothing is counted");
-    }
-
-    #[test]
-    fn setting() {
-        assert!(enabled(""));
-        assert!(!enabled("sync_notes=off\r\n"));
-        assert!(enabled("sync_notes=off\nsync_notes=on\n"), "the last occurrence wins");
     }
 }

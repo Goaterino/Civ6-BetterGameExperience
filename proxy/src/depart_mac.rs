@@ -133,6 +133,8 @@ mod adresses {
     pub const MINUTEUR: Fonction = Fonction { nom: "pause du minuteur", adresse: 0x1_0137_cf24, taille: 0x10c, empreinte: 0x1098_f180_9e8c_1520 };
     /// `stp x22,x21,[sp,#-0x30]! ; stp x20,x19 ; stp x29,x30 ; add x29,sp,#0x20`.
     pub const MINUTEUR_PROLOGUE: usize = 16;
+    /// Porte de la fin de tour automatique (même `this` que le minuteur), seulement appelée.
+    pub const PORTE: Fonction = Fonction { nom: "porte de la fin de tour automatique", adresse: 0x1_0137_c6e4, taille: 0xe0, empreinte: 0xd043_c372_a09f_f488 };
     /// `bl Platform::QueryPlatformCounter` dans le minuteur.
     pub const APPEL_COMPTEUR: usize = 0x5c;
     pub const PUBLIER: Fonction = Fonction { nom: "publication des événements", adresse: 0x1_011e_d270, taille: 0x2dc, empreinte: 0x8ecf_c8de_92a9_3d10 };
@@ -155,6 +157,8 @@ mod adresses {
     /// `push rbp ; mov rbp,rsp ; push r15 ; push r14 ; push rbx ; push rax ; mov rbx,rdi`, puis
     /// `call rel32` (5 octets) : reprise en +18.
     pub const MINUTEUR_PROLOGUE: usize = 13;
+    /// Porte de la fin de tour automatique (même `this` que le minuteur), seulement appelée.
+    pub const PORTE: Fonction = Fonction { nom: "porte de la fin de tour automatique", adresse: 0x1_0142_1de0, taille: 0xc0, empreinte: 0xac5e_4a33_caf7_38fa };
     pub const MINUTEUR_REPRISE: usize = 18;
     pub const APPEL_COMPTEUR: usize = 0x50;
     pub const PUBLIER: Fonction = Fonction { nom: "publication des événements", adresse: 0x1_0128_6e00, taille: 0x330, empreinte: 0xb304_0d13_032f_5a80 };
@@ -205,6 +209,8 @@ const MAX_DIAG: u32 = 40;
 static ENVOI_TRAMP: AtomicUsize = AtomicUsize::new(0);
 static MINUTEUR_TRAMP: AtomicUsize = AtomicUsize::new(0);
 static MINUTEUR_THIS: AtomicUsize = AtomicUsize::new(0);
+/// Porte de la fin de tour automatique en mémoire (0 si introuvable).
+static PORTE_ADR: AtomicUsize = AtomicUsize::new(0);
 static COMPTEUR: AtomicUsize = AtomicUsize::new(0);
 static PUBLIER_SITE: AtomicUsize = AtomicUsize::new(0);
 static TASSER_F: AtomicUsize = AtomicUsize::new(0);
@@ -495,6 +501,21 @@ unsafe fn fin_forcer() -> bool {
     true
 }
 
+/// La fin de tour automatique de l'exe partirait-elle si le minuteur était écoulé ? None tant que
+/// le gestionnaire du tour n'a pas été vu ou si la porte est introuvable. La porte (comme sous
+/// Windows, depart.rs) ne fait que lire : type de minuteur, drapeaux `+0xe` et `+0xf`, tour en
+/// cours différent de `GAME_START_TURN`. Fermée au premier tour d'une partie et après un
+/// chargement. Appelée depuis le Lua de l'interface, sur le fil principal.
+unsafe fn fin_auto() -> Option<bool> {
+    let this = MINUTEUR_THIS.load(Ordering::Relaxed);
+    let porte = PORTE_ADR.load(Ordering::Relaxed);
+    if this == 0 || porte == 0 || MINUTEUR_TRAMP.load(Ordering::Relaxed) == 0 {
+        return None;
+    }
+    let f: unsafe extern "C" fn(usize) -> u8 = std::mem::transmute(porte);
+    Some(f(this) & 1 != 0)
+}
+
 unsafe fn fin_lever() {
     if !FORCE.swap(false, Ordering::Relaxed) {
         return;
@@ -719,6 +740,14 @@ unsafe fn poser_exe(quand: &str) -> String {
         return "section __text de l'exe introuvable, minuteur et publication laissés tels quels".into();
     };
     let s = slide as usize;
+    let porte = match verifier(&PORTE, s, text) {
+        Ok(at) => {
+            PORTE_ADR.store(at, Ordering::Relaxed);
+            "porte de la fin de tour automatique lue".to_string()
+        }
+        Err(e) => format!("porte de la fin de tour automatique introuvable, accords bloqués au minuteur écoulé seul : {e}"),
+    };
+    log(&format!("depart : {porte}"));
     let minuteur = poser_minuteur(s, text).map_or_else(|e| format!("minuteur laissé tel quel : {e}"), |m| format!("minuteur détourné ({m})"));
     let publication = poser_publication(s, text).map_or_else(
         |e| format!("publication laissée telle quelle, attente après le début du tour : {e}"),
@@ -892,6 +921,15 @@ pub unsafe extern "C" fn BgdDepartEtat(sortie: *mut f64) {
 }
 
 /// 1 si la fin du tour local est forcée, 0 si le minuteur n'a pas encore été vu.
+/// 1 si la fin de tour automatique est ouverte, 0 si fermée, -1 si on ne sait pas.
+#[no_mangle]
+pub unsafe extern "C" fn BgdDepartFinAuto() -> i32 {
+    match fin_auto() {
+        Some(o) => o as i32,
+        None => -1,
+    }
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn BgdDepartFinForcer() -> u32 {
     fin_forcer() as u32
@@ -1086,12 +1124,13 @@ mod tests {
             Fonction { nom: "données", adresse: 0x1_00b0_5af0, taille: 0xc4, empreinte: 0xdece_16fc_c104_2886 },
             Fonction { nom: "operator()", adresse: 0x1_011f_4048, taille: 0x1c, empreinte: 0x8dfd_0b08_96d1_f554 },
             Fonction { nom: "destroy()", adresse: 0x1_011f_4040, taille: 4, empreinte: 0x2fe4_2bc0_3800_fb45 },
+            Fonction { nom: "porte", adresse: 0x1_0137_c6e4, taille: 0xe0, empreinte: 0xd043_c372_a09f_f488 },
         ];
         for f in &fs {
             empreinte(&img, f);
         }
         #[cfg(target_arch = "aarch64")]
-        for (f, g) in [&MINUTEUR, &PUBLIER, &TASSER, &TRANSFERER, &DONNEES, &OPERATEUR, &DETRUIRE].into_iter().zip(&fs) {
+        for (f, g) in [&MINUTEUR, &PUBLIER, &TASSER, &TRANSFERER, &DONNEES, &OPERATEUR, &DETRUIRE, &PORTE].into_iter().zip(&fs) {
             assert_eq!(a(f), a(g), "{}", f.nom);
         }
         let _ = a;
@@ -1132,12 +1171,13 @@ mod tests {
             Fonction { nom: "données", adresse: 0x1_00e2_0080, taille: 0xc0, empreinte: 0xcf03_afc9_263e_15bf },
             Fonction { nom: "operator()", adresse: 0x1_0128_e670, taille: 0x20, empreinte: 0xf843_b151_d010_81e8 },
             Fonction { nom: "destroy()", adresse: 0x1_0128_e650, taille: 0x10, empreinte: 0x83df_ea89_27c0_8670 },
+            Fonction { nom: "porte", adresse: 0x1_0142_1de0, taille: 0xc0, empreinte: 0xac5e_4a33_caf7_38fa },
         ];
         for f in &fs {
             empreinte(&img, f);
         }
         #[cfg(target_arch = "x86_64")]
-        for (f, g) in [&MINUTEUR, &PUBLIER, &TASSER, &TRANSFERER, &DONNEES, &OPERATEUR, &DETRUIRE].into_iter().zip(&fs) {
+        for (f, g) in [&MINUTEUR, &PUBLIER, &TASSER, &TRANSFERER, &DONNEES, &OPERATEUR, &DETRUIRE, &PORTE].into_iter().zip(&fs) {
             assert_eq!((f.adresse, f.taille, f.empreinte), (g.adresse, g.taille, g.empreinte), "{}", f.nom);
         }
         let (pause, publier) = (0x1_0142_25e0usize, 0x1_0128_6e00usize);
@@ -1362,5 +1402,22 @@ mod tests {
             SUITE_DESTRUCTION.store(0, Ordering::Relaxed);
         }
         drop((p_mem, recs, fvt));
+    }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        // `adresses` ne contient que l'architecture en cours : les valeurs sont celles d'exe_arm64 et
+        // d'exe_x86_64.
+        let paires = [
+            ("porte de la fin de tour automatique", 0x1_0137_c6e4, 0x1_0142_1de0),
+            ("tassement de la file", 0x1_011f_35f0, 0x1_0128_dc80),
+            ("transfert de la file", 0x1_011f_3704, 0x1_0128_dda0),
+            ("données d'un tampon", 0x1_00b0_5af0, 0x1_00e2_0080),
+        ];
+        super::super::cibles::verifier("Civ6_Exe_Child", &paires);
+        let ici: Vec<usize> = paires.iter().map(|p| if cfg!(target_arch = "x86_64") { p.2 } else { p.1 }).collect();
+        assert_eq!(ici, [PORTE.adresse, TASSER.adresse, TRANSFERER.adresse, DONNEES.adresse]);
     }
 }

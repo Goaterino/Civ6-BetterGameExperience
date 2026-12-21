@@ -58,7 +58,7 @@
 
 use crate::{log, patch, win};
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// Base des adresses Ghidra de l'exe.
 const BASE: u64 = 0x1_4000_0000;
@@ -68,41 +68,11 @@ const BASE: u64 = 0x1_4000_0000;
 /// relative addressing, copied into the trampoline. The same in both exes.
 const PROLOGUE: [u8; 16] = [0x48, 0x89, 0x5c, 0x24, 0x08, 0x57, 0x48, 0x83, 0xec, 0x70, 0x49, 0x8b, 0xc0, 0x48, 0x8b, 0xda];
 
-/// Plus d'entrées qu'aucune carte ou liste d'un message n'en a (quelques dizaines en pratique).
-pub const MAX_ENTREES: u32 = 100_000;
-/// Tampon brut d'un variant (chaîne, tableau d'octets) : un message fait quelques Ko.
-pub const MAX_TAMPON: u64 = 16 << 20;
-/// Scalaire d'un variant : élément × longueur, 8 octets en pratique.
-pub const MAX_SCALAIRE: u64 = 4096;
+#[path = "messages_regle.rs"]
+mod regle;
+pub use regle::{a_annoncer, wipes_to_announce};
+use regle::*;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Regle {
-    /// Un nombre d'entrées.
-    Compte,
-    /// Un nombre d'entrées, ou, négatif, le mot de drapeaux du format nommé (laissé tel quel).
-    CompteOuDrapeaux,
-    /// La longueur d'un variant. Ses drapeaux sont lus avant elle, et rangés juste après elle en
-    /// mémoire : à destination + 4 (`DeserializeDataVariant`, drapeaux en variant + 0xC, longueur
-    /// en variant + 8 ; vérifié dans Ghidra le 2026-11-10).
-    Longueur,
-}
-
-/// The seven reads, in the order of `Exe::retours`.
-const SITES: [(&str, Regle); 7] = [
-    ("carte : paires", Regle::Compte),
-    ("carte : entrées", Regle::Compte),
-    ("carte nommée : compte", Regle::CompteOuDrapeaux),
-    ("carte nommée : compte après drapeaux", Regle::Compte),
-    ("liste : compte", Regle::Compte),
-    ("variant : longueur", Regle::Longueur),
-    ("configuration : clés changées", Regle::Compte),
-];
-/// The read where test mode injects the freeze count: "carte : entrées".
-const SITE_INJECTION: usize = 1;
-/// The root map count of `NetGameConfig` and `NetPlayerInfo`: "carte nommée : compte".
-const SITE_RACINE: usize = 2;
-/// Written before that read; still there after it, the read failed. Not a possible count.
-const NON_LU: u32 = 0x7fff_fffe;
 /// `call qword ptr [rax+30h]`, juste avant chaque adresse de retour.
 const APPEL: [u8; 3] = [0xff, 0x50, 0x30];
 
@@ -116,14 +86,13 @@ const FONCTIONS: [(&str, [u8; 12]); 5] = [
     ("NetGameConfig : clés changées", [0x48, 0x89, 0x5c, 0x24, 0x18, 0x48, 0x89, 0x74, 0x24, 0x20, 0x55, 0x57]),
 ];
 
-/// The messages whose handler clears a configuration before copying the received map into it (map
-/// entry `+0x178`, `1407a6660`, fourth argument 0: cleared through `+0x160`), in the order of
-/// `Exe::vtables`.
-/// - `NetGameConfig`, handler `140266e00`: `1401033f0(configuration, map, changed keys)`. With no
-///   changed key, the whole game configuration is cleared, then rebuilt.
-/// - `NetPlayerInfo`, handler `140267330`: `140116630(slots + id × 0x40, map, null)`, the player's
-///   configuration cleared, then copied. Player ID at message + 0x38.
-const MESSAGES: [&str; 2] = ["NetGameConfig", "NetPlayerInfo"];
+// The messages of `MESSAGES` (messages_regle.rs): their handler clears a configuration before copying
+// the received map into it (map entry `+0x178`, `1407a6660`, fourth argument 0: cleared through
+// `+0x160`), in the order of `Exe::vtables`.
+// - `NetGameConfig`, handler `140266e00`: `1401033f0(configuration, map, changed keys)`. With no
+//   changed key, the whole game configuration is cleared, then rebuilt.
+// - `NetPlayerInfo`, handler `140267330`: `140116630(slots + id × 0x40, map, null)`, the player's
+//   configuration cleared, then copied. Player ID at message + 0x38.
 /// Vtable entries: destructor, text, write, read, process.
 const LIRE: usize = 3;
 const TRAITER: usize = 4;
@@ -161,7 +130,7 @@ struct Exe {
 
 /// Both exes of 2026-11-05. DX11 was found function by function: the same bytes as DX12 except
 /// relative displacements, the same size (`.pdata` table), and the same context around each read.
-const EXES: [Exe; 4] = [
+const EXES: [Exe; 6] = [
     Exe {
         nom: "DX12 1.0.12.74",
         lecture: 0x1_409a_0240,
@@ -234,12 +203,40 @@ const EXES: [Exe; 4] = [
             [0x83, 0x79, 0x38, 0xff, 0x48, 0x8b, 0xf2, 0x48, 0x8b, 0xd9, 0x0f, 0x84, 0x62, 0x02, 0x00, 0x00, 0x48, 0x89, 0xbc, 0x24, 0x90, 0x20, 0x00, 0x00, 0xe8, 0x93, 0x98, 0xe9, 0xff, 0x8b, 0x4b, 0x38, 0x48, 0x8d, 0x53, 0x40, 0x48, 0xc1, 0xe1, 0x06, 0x45, 0x33, 0xc0, 0x48, 0x8b, 0xf8, 0x48, 0x03, 0x88, 0xe0, 0x02, 0x00, 0x00],
         ),
     },
+    Exe {
+        nom: "DX12 1.0.12.54",
+        lecture: 0x1_4095_b170,
+        retours: [0x1_4077_3c44, 0x1_4077_3d9f, 0x1_4077_fd93, 0x1_4077_fdea, 0x1_4077_f6b1, 0x1_4077_5154, 0x1_4023_a25b],
+        fonctions: [0x1_4077_3b20, 0x1_4077_50b0, 0x1_4077_fd00, 0x1_4077_f640, 0x1_4023_a200],
+        vtables: [
+            (0x1_40f9_7480, [0x1_4023_aa80, 0x1_4023_ad60, 0x1_4023_b740, 0x1_4023_ba90, 0x1_4023_aec0]),
+            (0x1_40f9_74a8, [0x1_4023_ab60, 0x1_4023_ae60, 0x1_4023_b8d0, 0x1_4023_bd00, 0x1_4023_b3f0]),
+        ],
+        configuration: 0x1_422c_00a0,
+        singleton: (0x1_400e_1990, [0x48, 0x83, 0xec, 0x38, 0x48, 0x8b, 0x05, 0x05, 0xe7, 0x1d, 0x02]),
+        traitement_joueur: (
+            0x1_4023_b400,
+            [0x83, 0x79, 0x38, 0xff, 0x48, 0x8b, 0xf2, 0x48, 0x8b, 0xd9, 0x0f, 0x84, 0x62, 0x02, 0x00, 0x00, 0x48, 0x89, 0xbc, 0x24, 0x90, 0x20, 0x00, 0x00, 0xe8, 0x73, 0x65, 0xea, 0xff, 0x8b, 0x4b, 0x38, 0x48, 0x8d, 0x53, 0x40, 0x48, 0xc1, 0xe1, 0x06, 0x45, 0x33, 0xc0, 0x48, 0x8b, 0xf8, 0x48, 0x03, 0x88, 0xe0, 0x02, 0x00, 0x00],
+        ),
+    },
+    Exe {
+        nom: "DX11 1.0.12.54",
+        lecture: 0x1_4094_c2f0,
+        retours: [0x1_4077_0d94, 0x1_4077_0eef, 0x1_4077_d123, 0x1_4077_d17a, 0x1_4077_ca41, 0x1_4077_2574, 0x1_4023_86bb],
+        fonctions: [0x1_4077_0c70, 0x1_4077_24d0, 0x1_4077_d090, 0x1_4077_c9d0, 0x1_4023_8660],
+        vtables: [
+            (0x1_40f8_7fd0, [0x1_4023_8ee0, 0x1_4023_91c0, 0x1_4023_9b90, 0x1_4023_9ee0, 0x1_4023_9320]),
+            (0x1_40f8_7ff8, [0x1_4023_8fc0, 0x1_4023_92c0, 0x1_4023_9d20, 0x1_4023_a150, 0x1_4023_9850]),
+        ],
+        configuration: 0x1_4228_8a20,
+        singleton: (0x1_400d_f0f0, [0x48, 0x83, 0xec, 0x38, 0x48, 0x8b, 0x05, 0x25, 0x99, 0x1a, 0x02]),
+        traitement_joueur: (
+            0x1_4023_9860,
+            [0x83, 0x79, 0x38, 0xff, 0x48, 0x8b, 0xf2, 0x48, 0x8b, 0xd9, 0x0f, 0x84, 0x62, 0x02, 0x00, 0x00, 0x48, 0x89, 0xbc, 0x24, 0x90, 0x20, 0x00, 0x00, 0xe8, 0x73, 0x58, 0xea, 0xff, 0x8b, 0x4b, 0x38, 0x48, 0x8d, 0x53, 0x40, 0x48, 0xc1, 0xe1, 0x06, 0x45, 0x33, 0xc0, 0x48, 0x8b, 0xf8, 0x48, 0x03, 0x88, 0xe0, 0x02, 0x00, 0x00],
+        ),
+    },
 ];
 
-/// Messages lus avec une correction et pas encore traités (adresses). Borné : un message détruit
-/// sans traitement ne reste pas.
-static ABIMES: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
-const MAX_ABIMES: usize = 64;
 /// Lecture et traitement d'origine de chaque message de `MESSAGES`.
 static ORIGINES: [[AtomicUsize; 2]; 2] = [[AtomicUsize::new(0), AtomicUsize::new(0)], [AtomicUsize::new(0), AtomicUsize::new(0)]];
 
@@ -256,11 +253,6 @@ static RETOURS: [AtomicUsize; 7] = [
 /// Address of the configuration singleton in the loaded exe.
 static CONFIGURATION: AtomicUsize = AtomicUsize::new(0);
 static TRAMP: AtomicUsize = AtomicUsize::new(0);
-static CORRECTIONS: AtomicU32 = AtomicU32::new(0);
-/// Impossible counts not yet said in the chat (`a_annoncer`): each would have frozen the game.
-static A_ANNONCER: AtomicU32 = AtomicU32::new(0);
-/// Configuration wipes refused, not yet said in the chat (`wipes_to_announce`).
-static WIPES: AtomicU32 = AtomicU32::new(0);
 /// Mode test : injection du compte du gel encore à faire.
 static INJECTION: AtomicBool = AtomicBool::new(false);
 /// The game version is not supported (no line in `patch::BUILDS`, or unreadable): BGE installs
@@ -270,81 +262,10 @@ pub fn unknown_exe() -> bool {
     crate::patch::unsupported_game().is_some()
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Mode {
-    Off,
-    On,
-    /// La garde, plus une injection du compte du gel à la première lecture « carte : entrées ».
-    Test,
-}
-
-/// Le réglage `garde_messages` de `rollover_proxy.cfg` (dernière occurrence ; `on` par défaut).
-/// Lu seulement avec la feature `diag`.
-#[cfg_attr(not(feature = "diag"), allow(dead_code))]
-pub fn mode(cfg: &str) -> Mode {
-    match cfg.lines().filter_map(|l| l.trim().strip_prefix("garde_messages=")).last().map(str::trim) {
-        Some("off") => Mode::Off,
-        Some("test") => Mode::Test,
-        _ => Mode::On,
-    }
-}
-
-/// Pourquoi la valeur lue est impossible, ou `None` si elle est plausible. `drapeaux` ne sert qu'à
-/// la règle `Longueur`.
-pub fn absurde(regle: Regle, valeur: u32, drapeaux: u32) -> Option<&'static str> {
-    match regle {
-        Regle::CompteOuDrapeaux if valeur & 0x8000_0000 != 0 => None,
-        Regle::Compte | Regle::CompteOuDrapeaux => (valeur > MAX_ENTREES).then_some("compte"),
-        Regle::Longueur => {
-            // Carte ou liste (bits 25 à 28, 30) : la longueur ne sert pas.
-            if drapeaux & 0x5e00_0000 != 0 {
-                return None;
-            }
-            let octets = u64::from(drapeaux & 0xff_ffff) * u64::from(valeur);
-            let limite = if drapeaux & 0x0100_0000 != 0 { MAX_TAMPON } else { MAX_SCALAIRE };
-            (octets > limite).then_some("longueur")
-        }
-    }
-}
-
-/// L'identifiant d'un `NetPlayerInfo` est-il applicable ? -1 (aucun joueur) : le jeu ne fait rien ;
-/// sinon, un emplacement existant.
-pub fn joueur_valide(id: i32, emplacements: usize) -> bool {
-    id == -1 || usize::try_from(id).is_ok_and(|i| i < emplacements)
-}
-
-/// Would this `NetGameConfig` wipe the game configuration? No changed key (whole replacement) and an
-/// empty map (first entry = end marker).
-pub fn wipes_configuration(changed_keys: u32, first: usize, end: usize) -> bool {
-    changed_keys == 0 && first == end
-}
-
 unsafe fn config_wipes(msg: *mut u8) -> bool {
     let changed_keys = std::ptr::read_unaligned(msg.add(CONFIG_CHANGED_KEYS) as *const u32);
     let map = msg as usize + CONFIG_MAP;
     wipes_configuration(changed_keys, std::ptr::read_unaligned((map + MAP_FIRST) as *const usize), map + MAP_END)
-}
-
-/// An impossible count replaced (log, chat: a freeze prevented); the total of corrections.
-fn compter() -> u32 {
-    A_ANNONCER.fetch_add(1, Ordering::Relaxed);
-    compter_seul()
-}
-
-/// A correction logged only; the total.
-fn compter_seul() -> u32 {
-    CORRECTIONS.fetch_add(1, Ordering::Relaxed) + 1
-}
-
-/// Freezes prevented since the last call, reset to 0: `Civ6Proxy_GardeMessages()`, which
-/// `partie.lua` asks in game to say it in the chat.
-pub fn a_annoncer() -> u32 {
-    A_ANNONCER.swap(0, Ordering::Relaxed)
-}
-
-/// Configuration wipes refused since the last call, reset to 0: `Civ6Proxy_GardeWipes()`.
-pub fn wipes_to_announce() -> u32 {
-    WIPES.swap(0, Ordering::Relaxed)
 }
 
 // `C-unwind` : si la lecture d'origine levait une exception C++, elle traverserait ces cadres au
@@ -371,13 +292,13 @@ unsafe extern "C-unwind" fn lecture(lecteur: *mut c_void, desc: *mut c_void, des
     if racine && std::ptr::read_unaligned(dest as *const u32) == NON_LU {
         std::ptr::write_unaligned(dest as *mut u32, 0);
         let total = compter();
-        if total <= 20 || total % 100 == 0 {
+        if journaliser(total) {
             log(&format!("messages: {nom}: read failed, count set to 0 ({total} corrections)"));
         }
         return r;
     }
     if i == SITE_INJECTION && INJECTION.swap(false, Ordering::Relaxed) {
-        std::ptr::write_unaligned(dest as *mut u32, 0x6174_6143);
+        std::ptr::write_unaligned(dest as *mut u32, COMPTE_DU_GEL);
         log("messages : test : compte du gel (0x61746143) injecté à la lecture « carte : entrées », la garde doit le remplacer");
     }
     let valeur = std::ptr::read_unaligned(dest as *const u32);
@@ -385,7 +306,7 @@ unsafe extern "C-unwind" fn lecture(lecteur: *mut c_void, desc: *mut c_void, des
     if let Some(motif) = absurde(regle, valeur, drapeaux) {
         std::ptr::write_unaligned(dest as *mut u32, 0);
         let total = compter();
-        if total <= 20 || total % 100 == 0 {
+        if journaliser(total) {
             log(&format!("messages : {nom} : {motif} impossible ({valeur:#x}, drapeaux {drapeaux:#x}) remplacé par 0 ({total} corrections)"));
         }
     }
@@ -425,15 +346,8 @@ unsafe fn lire(i: usize, msg: *mut u8, lecteur: *mut c_void) {
     let avant = CORRECTIONS.load(Ordering::Relaxed);
     origine(msg, lecteur);
     let abime = CORRECTIONS.load(Ordering::Relaxed) != avant;
-    let mut liste = ABIMES.lock().unwrap_or_else(|e| e.into_inner());
-    // Une adresse réemployée par un nouveau message repart propre.
-    liste.retain(|&m| m != msg as usize);
+    noter_lecture(msg as usize, abime);
     if abime {
-        if liste.len() >= MAX_ABIMES {
-            liste.remove(0);
-        }
-        liste.push(msg as usize);
-        drop(liste);
         log(&format!("messages: {} damaged when read, it will not be applied", MESSAGES[i]));
     }
 }
@@ -452,18 +366,12 @@ unsafe fn emplacements() -> Option<usize> {
 /// Traitement d'un message de `MESSAGES` : pas appliqué s'il est abîmé, ni pour un `NetPlayerInfo`
 /// dont l'identifiant n'est pas un emplacement.
 unsafe fn traiter(i: usize, msg: *mut u8, contexte: *mut c_void) {
-    let abime = {
-        let mut liste = ABIMES.lock().unwrap_or_else(|e| e.into_inner());
-        let position = liste.iter().position(|&m| m == msg as usize);
-        position.map(|p| liste.remove(p)).is_some()
-    };
-    if abime {
+    if prendre_abime(msg as usize) {
         log(&format!("messages: damaged {} not applied, the configuration is kept", MESSAGES[i]));
         return;
     }
     if i == 0 && config_wipes(msg) {
-        WIPES.fetch_add(1, Ordering::Relaxed);
-        let total = compter_seul();
+        let total = compter_wipe();
         log(&format!("messages: NetGameConfig replacing the whole configuration with nothing, not applied ({total} corrections)"));
         return;
     }
@@ -622,60 +530,6 @@ mod tests {
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
 
-    #[test]
-    fn reglage() {
-        assert_eq!(mode(""), Mode::On);
-        assert_eq!(mode("mode=coalesce\r\n"), Mode::On);
-        assert_eq!(mode("garde_messages=off\r\n"), Mode::Off);
-        assert_eq!(mode("garde_messages=test\r\n"), Mode::Test);
-        assert_eq!(mode("garde_messages=off\ngarde_messages=on\n"), Mode::On, "la dernière occurrence compte");
-    }
-
-    #[test]
-    fn annonce_remise_a_zero() {
-        A_ANNONCER.store(3, Ordering::Relaxed);
-        assert_eq!(a_annoncer(), 3);
-        assert_eq!(a_annoncer(), 0, "une correction n'est annoncée qu'une fois");
-        WIPES.store(2, Ordering::Relaxed);
-        assert_eq!(wipes_to_announce(), 2);
-        assert_eq!(wipes_to_announce(), 0, "a wipe is said once");
-    }
-
-    #[test]
-    fn empty_whole_replacement_wipes() {
-        let end = 0x1000_0030;
-        assert!(wipes_configuration(0, end, end), "no changed key, empty map");
-        assert!(!wipes_configuration(0, 0x2000_0000, end), "whole replacement with entries");
-        assert!(!wipes_configuration(3, end, end), "only the changed keys are touched");
-    }
-
-    #[test]
-    fn identifiant_du_joueur() {
-        assert!(joueur_valide(-1, 0), "aucun joueur : le jeu ne fait rien");
-        assert!(joueur_valide(0, 12));
-        assert!(joueur_valide(11, 12));
-        assert!(!joueur_valide(12, 12), "hors des emplacements");
-        assert!(!joueur_valide(0x6174_6143, 64), "identifiant abîmé");
-        assert!(!joueur_valide(-2, 64));
-    }
-
-    #[test]
-    fn regles() {
-        assert_eq!(absurde(Regle::Compte, 50, 0), None);
-        assert_eq!(absurde(Regle::Compte, MAX_ENTREES, 0), None);
-        assert_eq!(absurde(Regle::Compte, 0x6174_6143, 0), Some("compte"), "le compte du gel");
-        assert_eq!(absurde(Regle::CompteOuDrapeaux, 0x8000_0001, 0), None, "mot de drapeaux");
-        assert_eq!(absurde(Regle::CompteOuDrapeaux, 0x7fff_ffff, 0), Some("compte"));
-        // Chaîne de 1 000 octets : plausible ; 20 Mo : non.
-        assert_eq!(absurde(Regle::Longueur, 1000, 0x0100_0001), None);
-        assert_eq!(absurde(Regle::Longueur, 20 << 20, 0x0100_0001), Some("longueur"));
-        // Carte imbriquée : la longueur ne sert pas, quelle qu'elle soit.
-        assert_eq!(absurde(Regle::Longueur, 0xffff_ffff, 0x0200_0000), None);
-        // Scalaire de 4 octets : 1 élément oui, 2 000 non.
-        assert_eq!(absurde(Regle::Longueur, 1, 4), None);
-        assert_eq!(absurde(Regle::Longueur, 2000, 4), Some("longueur"));
-    }
-
     /// Décalage dans le fichier d'une adresse virtuelle, par les en-têtes de section du PE.
     fn offset(file: &[u8], adresse: u64) -> Option<usize> {
         let rd32 = |o: usize| u32::from_le_bytes(file[o..o + 4].try_into().unwrap()) as usize;
@@ -690,7 +544,7 @@ mod tests {
     }
 
     /// The file of each exe, in the order of `EXES`.
-    const FICHIERS: [&str; 4] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
+    const FICHIERS: [&str; 6] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
 
     /// The table applied to an exe file. In the file, the vtables hold addresses at the preferred
     /// base (0x140000000), without relocation.

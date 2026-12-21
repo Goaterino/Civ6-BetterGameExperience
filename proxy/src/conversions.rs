@@ -18,10 +18,9 @@
 //! calcul d'origine : le test est refait à chaque appel.
 //!
 //! Correctif POL (`pol::actifs`) : il change le contenu d'une archive de synchro, il faut que
-//! chaque machine fasse de même. Sans réglage, comme les autres correctifs de bug. Non porté sous
-//! macOS : un humain sur Mac garde le calcul et ses réparations, comme avant (pas d'effet sur la
-//! partie, l'IA seule lit la liste). Pour la même raison, un détour non posé ne retire pas
-//! `ST_POL` : la machine garde le calcul d'origine et l'hôte répare comme avant.
+//! chaque machine fasse de même. Sans réglage, comme les autres correctifs de bug. Porté sous macOS
+//! (conversions_mac.rs). Un détour non posé ne retire pas `ST_POL` (pas d'effet sur la partie,
+//! l'IA seule lit la liste) : la machine garde le calcul d'origine et l'hôte répare comme avant.
 //!
 //! **Sites** (GameCore du 2026-11-02, même code et mêmes adresses en 1.0.12.58 ; 1.0.12.74 par
 //! `patch::MOVED`) :
@@ -189,14 +188,15 @@ mod tests {
         sections.iter().find_map(|&(va, size, raw)| (va..va + size).contains(&rva).then(|| rva - va + raw)).unwrap()
     }
 
-    /// Les GameCore de `binaires_jeu` (1.0.12.58 aux adresses du tableau, 1.0.12.74 par `MOVED`) ;
-    /// une version absente est sautée.
+    /// Les GameCore de `binaires_jeu` (1.0.12.58 aux adresses du tableau, 1.0.12.74 par `MOVED`,
+    /// 1.0.12.54 par `MOVED_54`) ; une version absente est sautée.
     #[test]
     fn sites_dans_les_gamecore() {
         let racine = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("binaires_jeu");
-        for (version, decale) in [("1.0.12.58", false), ("1.0.12.74", true)] {
+        use crate::patch::Adresses;
+        for (version, build) in [("1.0.12.58", Adresses::Connues), ("1.0.12.74", Adresses::V74), ("1.0.12.54", Adresses::V54)] {
             let Some((b, sections)) = gamecore(&racine.join(version).join("GameCore_XP2_FinalRelease.dll")) else { continue };
-            let ou = |a: u64| (if decale { crate::patch::moved_for_tests(a) } else { a }) as usize;
+            let ou = |a: u64| crate::patch::moved_in_build_for_tests(build, a) as usize;
             let m = motif(SIGNATURE_CONVERSIONS);
             let trouve: Vec<usize> =
                 (0..b.len() - m.len()).filter(|&o| correspond(&m, &b[o..o + m.len()])).filter_map(|o| adresse(&sections, o)).collect();

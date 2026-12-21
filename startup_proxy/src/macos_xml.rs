@@ -81,13 +81,18 @@ unsafe fn chemin(p: *const u32) -> String {
 }
 
 /// Le fichier est-il `nom`, quel que soit le séparateur ou la casse ?
+fn nom_minuscule(chemin: &str) -> String {
+    chemin.rsplit(['/', '\\']).next().unwrap_or("").to_ascii_lowercase()
+}
+
 fn est(chemin: &str, nom: &str) -> bool {
     chemin.rsplit(['/', '\\']).next().is_some_and(|n| n.eq_ignore_ascii_case(nom))
 }
 
 /// Texte de remplacement pour ce fichier, s'il y en a un : Options.xml avec l'onglet
 /// BetterGameExperience, StagingRoom.xml avec le BGE Check, WorldCongressBetweenTurns.xml avec le
-/// bouton de retour au vote (textes communs avec Windows).
+/// bouton de retour au vote, InGameTopOptionsMenu.xml et InGame.xml avec le rapport de bug (textes
+/// communs avec Windows).
 fn remplacement(chemin: &str, texte: &[u8]) -> Option<Vec<u8>> {
     let (r, quoi) = if est(chemin, "Options.xml") {
         (super::options_texte::patch_options_xml(texte), "options")
@@ -97,6 +102,20 @@ fn remplacement(chemin: &str, texte: &[u8]) -> Option<Vec<u8>> {
         (super::recherche_dirigeants::patch_xml_solo(texte), "configuration solo")
     } else if est(chemin, super::congres::XML_ATTENTE) {
         (super::congres::xml_attente(texte), "congrès")
+    } else if est(chemin, super::rapport::XML) {
+        (super::rapport::patch_menu_xml(texte), "rapport")
+    } else if est(chemin, super::rapport::XML_PARTIE) {
+        (super::rapport::patch_in_game_xml(texte), "rapport")
+    } else if let Some(r) = super::ui::xml(&nom_minuscule(chemin), texte) {
+        r
+    } else if let Some((r, quoi)) = super::mods::xml(chemin, texte) {
+        match r {
+            Ok(t) => {
+                log(&format!("mods : {chemin} : {quoi} ({} → {} octets)", texte.len(), t.len()));
+                return Some(t);
+            }
+            Err(e) => (Err(e), "mods"),
+        }
     } else {
         return None;
     };

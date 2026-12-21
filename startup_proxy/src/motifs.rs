@@ -66,6 +66,45 @@ pub unsafe fn rediriger_appel(site: usize, hook: usize) -> Result<usize, String>
     Ok(ancienne)
 }
 
+/// Tests : chaque exe connu qui est là (DX12 puis DX11 des 1.0.12.74, 1.0.12.58 et 1.0.12.54, dans
+/// l'ordre de `crate::test_exe`), projeté à ses RVA comme par le chargeur de Windows :
+/// `f(chemin, dx11, image)`. Rend le nombre d'exes vus.
+#[cfg(test)]
+pub fn pour_chaque_exe(mut f: impl FnMut(&str, bool, usize)) -> usize {
+    const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
+    let mut vus = 0;
+    for (i, &(nom, dx11)) in [("CivilizationVI_DX12.exe", false), ("CivilizationVI.exe", true)].iter().cycle().take(6).enumerate() {
+        let chemin = crate::test_exe(EXE_DIR, i, nom);
+        let Ok(fichier) = std::fs::read(&chemin) else { continue };
+        let image = projeter(&fichier);
+        f(&chemin, dx11, image.as_ptr() as usize);
+        vus += 1;
+    }
+    if vus == 0 {
+        eprintln!("aucun exe du jeu, test sauté");
+    }
+    vus
+}
+
+/// En-têtes et sections d'un fichier PE projetés à leurs RVA.
+#[cfg(test)]
+fn projeter(file: &[u8]) -> Vec<u8> {
+    let rd32 = |o: usize| u32::from_le_bytes(file[o..o + 4].try_into().unwrap()) as usize;
+    let rd16 = |o: usize| u16::from_le_bytes(file[o..o + 2].try_into().unwrap()) as usize;
+    let pe = rd32(0x3c);
+    let mut image = vec![0u8; rd32(pe + 24 + 56)];
+    let headers = rd32(pe + 24 + 60);
+    image[..headers].copy_from_slice(&file[..headers]);
+    let first = pe + 24 + rd16(pe + 20);
+    for i in 0..rd16(pe + 6) {
+        let s = first + 40 * i;
+        let (vsize, rva, raw_size, raw) = (rd32(s + 8), rd32(s + 12), rd32(s + 16), rd32(s + 20));
+        let n = raw_size.min(vsize.max(raw_size)).min(file.len() - raw).min(image.len() - rva);
+        image[rva..rva + n].copy_from_slice(&file[raw..raw + n]);
+    }
+    image
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

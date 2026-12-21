@@ -483,7 +483,9 @@ unsafe fn unique(exe_base: usize, nom: &str, m: &str) -> Result<Vec<usize>, Stri
     Ok(v)
 }
 
-unsafe fn installer(exe_base: usize) -> Result<(), String> {
+/// `UpdateContent` et ses cinq appels détournés (remise, données embarquées, composants, copie de
+/// débogage, remise de la localisation), dans l'exe projeté en `exe_base`.
+unsafe fn reperer(exe_base: usize) -> Result<(usize, [usize; 5]), String> {
     let uc = unique(exe_base, "UpdateContent", UPDATE_CONTENT)?;
     let [uc] = uc[..] else { return Err(format!("UpdateContent found {} times", uc.len())) };
     let cibles: [(&str, Vec<usize>); 5] = [
@@ -504,6 +506,11 @@ unsafe fn installer(exe_base: usize) -> Result<(), String> {
         let [s] = trouves[..] else { return Err(format!("{} calls to {nom} in UpdateContent", trouves.len())) };
         sites[i] = s;
     }
+    Ok((uc, sites))
+}
+
+unsafe fn installer(exe_base: usize) -> Result<(), String> {
+    let (uc, sites) = reperer(exe_base)?;
     let hooks = [
         remise as *const () as usize,
         embarquees as *const () as usize,
@@ -534,6 +541,16 @@ mod tests {
     fn reglage() {
         assert!(enabled(""));
         assert!(!enabled("bdd_gardee=off"));
+    }
+
+    /// `UpdateContent` et ses cinq appels dans chaque exe connu qui est là (1.0.12.74, 1.0.12.58,
+    /// 1.0.12.54 d'Epic ; DX12 et DX11).
+    #[test]
+    fn sites_dans_les_exes() {
+        crate::motifs::pour_chaque_exe(|chemin, _, image| {
+            let (uc, sites) = unsafe { reperer(image) }.unwrap_or_else(|e| panic!("{chemin}: {e}"));
+            assert!(sites.iter().all(|&s| s > uc && s < uc + UPDATE_CONTENT_TAILLE), "{chemin}");
+        });
     }
 
     #[test]

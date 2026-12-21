@@ -36,21 +36,31 @@ emplacement fixe, il s'appelle `BetterGameExperience.exe`.
 - **`--after-game [<dossier>]`** : lancé par la notification de mise à jour du jeu
   ([startup_proxy](../startup_proxy/README.md#la-notification-de-mise-à-jour)), qui se ferme
   aussitôt. Attend la fin du jeu (une minute au plus), installe la dernière release, puis propose
-  de relancer Civilization VI par Steam (`steam://rungameid/289070`). Le dossier, celui de l'exe du
-  jeu, sert à retrouver le jeu même hors des bibliothèques Steam.
+  de relancer Civilization VI par Steam (`steam://rungameid/289070`), sauf pour le jeu d'Epic Games.
+  Le dossier, celui de l'exe du jeu, sert à retrouver le jeu même hors des bibliothèques Steam.
 
 ## Fonctionnement
 
 - **Jeu** : le dossier qui contient `DLC/Expansion2/Binaries/Win64/GameCore_XP2_FinalRelease.dll`,
   cherché parmi les parents de l'exe lancé par Steam, sinon dans les bibliothèques de
-  `steamapps/libraryfolders.vdf` (dossier de Steam lu dans `HKCU\Software\Valve\Steam`).
+  `steamapps/libraryfolders.vdf` (dossier de Steam lu dans `HKCU\Software\Valve\Steam`), sinon
+  parmi les installations d'Epic Games : les manifestes
+  `%ProgramData%\Epic\EpicGamesLauncher\Data\Manifests\*.item`, puis
+  `%ProgramData%\Epic\UnrealEngineLauncher\LauncherInstalled.dat`, entrées du catalogue de
+  Civilization VI (`cd14dcaa4f3443f19f7169a980559c62`, voir [analyses/epic](../analyses/epic/README.md)).
+  Avec Steam et Epic, c'est le jeu Steam ; l'autre se désigne par `--game-dir`.
 - **Téléchargement** : par WinHTTP, la pile HTTP de Windows ([src/http.rs](src/http.rs), proxy du
   système, deux nouveaux essais sur une erreur réseau ou serveur passagère), dans
   `%TEMP%\BetterGameExperience`. Le manifeste doit
   porter une signature valide pour la clé publique embarquée, et chaque DLL le SHA-256 du manifeste.
 - **Pose**, comme les `install.ps1` : à côté des fichiers du jeu, sans en remplacer aucun
-  ([proxy/src/noms.rs](../proxy/src/noms.rs)) : `winmm.dll` dans `Base/Binaries/Win64Steam`,
-  `BGD_GameCore_XP2.dll` dans `DLC/Expansion2/Binaries/Win64`. Une vérification des fichiers ou une
+  ([proxy/src/noms.rs](../proxy/src/noms.rs)) : `winmm.dll` à côté de l'exe, dans
+  `Base/Binaries/Win64Steam` (Steam) ou `Base/Binaries/Win64EOS` (Epic Games, celui des deux qui
+  contient `CivilizationVI.exe` ou `CivilizationVI_DX12.exe`), `BGD_GameCore_XP2.dll` dans
+  `DLC/Expansion2/Binaries/Win64`. Aucun dossier n'est créé dans le jeu. Le manifeste garde
+  `Win64Steam` comme destination de `winmm.dll`, pour les installeurs déjà distribués. L'installeur
+  0.16 et d'avant posait `winmm.dll` dans un `Win64Steam` créé exprès sur un jeu Epic, où le jeu ne la
+  charge pas : l'installation et la désinstallation la retirent, avec le dossier s'il est vide. Une vérification des fichiers ou une
   mise à jour du jeu par Steam ne les retire pas. Un proxy se reconnaît à une chaîne qu'il contient
   (`StartupProxyStatus`, `RolloverProxyStatus`). Une `winmm.dll` qui n'est pas la nôtre (un autre
   mod) n'est pas écrasée : l'installation s'arrête et le dit. `rollover_proxy.cfg` n'est jamais
@@ -92,9 +102,11 @@ emplacement fixe, il s'appelle `BetterGameExperience.exe`.
   shell (`steam://`). Un `curl.exe` ou un `tasklist` lancé en cachette est l'un des comportements
   que les antivirus prêtent aux logiciels malveillants.
 - **Ressources** ([build.rs](build.rs), [ressources/](ressources/)) : un manifeste (pas d'élévation
-  au lancement, `asInvoker` ; comctl32 v6 ; Windows 7 à 11 ; DPI du système) et les informations de
-  version (Propriétés > Détails : description, éditeur, version de l'installeur, celle de
-  [Cargo.toml](Cargo.toml), et non celle de la release : voir « Hash stable »). La release compile
+  au lancement, `asInvoker` ; comctl32 v6 ; Windows 7 à 11 ; DPI du système), l'icône et les
+  informations de version (Propriétés > Détails : description, éditeur, version de l'installeur, celle de
+  [Cargo.toml](Cargo.toml), et non celle de la release : voir « Hash stable »). L'icône, comme celle
+  du bundle macOS (`macos/BetterGameExperience.icns`), vient du logo `ressources/BetterGameExperience.png`
+  par `python3 updater/ressources/icones.py` ; les deux sont versionnées. La release compile
   l'installeur avec la chaîne MSVC, dont `rc.exe` compile les ressources, CRT liée statiquement
   ([.cargo/config.toml](.cargo/config.toml)) : `cargo +stable-x86_64-pc-windows-msvc build --release`,
   avec les Build Tools de Visual Studio. La chaîne GNU compile aussi l'installeur, sans ressources si
@@ -180,6 +192,9 @@ Différences avec Windows :
   sous Windows, puis lance le jeu avec `DYLD_INSERT_LIBRARIES` sur le chargeur, que les droits du jeu autorisent
   (`allow-dyld-environment-variables`), et `BGE_DYLIBS` sur le dossier des dylibs. Si les deux dylibs
   ne sont pas là (désinstallation), le jeu se lance tel quel.
+  Une ligne `maj_auto=off` dans `~/Library/Application Support/BetterGameExperience/rollover_proxy.cfg`
+  saute la mise à jour du lancement : les dylibs posées à la main (`macos_dylibs.sh`) sont gardées,
+  et toujours injectées.
 - **Steam configuré par le lanceur** : après l'installation, il écrit cette option pour Civilization VI
   (`apps > 289070 > LaunchOptions`) dans `userdata/*/config/localconfig.vdf` de chaque compte Steam
   du Mac, en gardant les options du joueur (le lanceur se place devant `%command%`) et en remplaçant
