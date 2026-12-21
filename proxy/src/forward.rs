@@ -81,6 +81,7 @@ pub(crate) fn real_module() -> usize {
         crate::progression_unites::on_gamecore_loaded(h);
         crate::fin_tour::on_gamecore_loaded(h);
         crate::absent_reactivation::on_gamecore_loaded(h);
+        crate::conversions::on_gamecore_loaded(h);
         crate::empilement::on_gamecore_loaded(h);
         crate::vision_guerre::on_gamecore_loaded(h);
         crate::echange::on_gamecore_loaded(h);
@@ -127,6 +128,7 @@ macro_rules! forward {
                 crate::fin_tour::reset();
                 crate::drop_slot::reset();
                 crate::absent_reactivation::reset();
+                crate::conversions::reset();
                 crate::empilement::reset();
                 crate::echange::reset();
                 crate::depart::reset();

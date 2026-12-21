@@ -2,8 +2,10 @@
 //!
 //! - `Civ6Proxy_EndTurnFor(player)` pour `partie.lua` (bloc commun, salon_texte.rs) : l'hôte termine
 //!   le tour d'un joueur humain qui n'est plus connecté (son slot reste humain : le proxy de GameCore,
-//!   proxy/src/drop_slot_mac.rs). Comme sous Windows, par le « send turn complete » du contrôleur de
-//!   partie de l'exe, qui envoie le `PlayerTurnComplete` synchronisé.
+//!   proxy/src/drop_slot_mac.rs, quand la protection des départs est active, avec les correctifs POL
+//!   ou au même `NIVEAU_DEPARTS` que les autres, `Civ6Proxy_DepartsActifs`). Comme sous Windows, par
+//!   le « send turn complete » du contrôleur de partie de l'exe, qui envoie le `PlayerTurnComplete`
+//!   synchronisé.
 //! - `BgdPartieReseau`, lu par proxy/src/absent_reactivation_mac.rs, et `Civ6Proxy_PartieReseau(actif)`
 //!   pour `chargement.lua`, qui le pose à chaque écran de chargement.
 //!
@@ -228,5 +230,18 @@ mod tests {
         assert!(!unsafe { end_turn(3) }, "non posé");
         assert!(!unsafe { end_turn(-1) } && !unsafe { end_turn(64) }, "pas de tels joueurs");
         assert_eq!(BgdPartieReseau(), 0, "non tant que l'interface n'a rien dit");
+    }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        super::super::cibles::verifier(
+            "Civ6_Exe_Child",
+            &[
+                ("send turn complete", ARM_ENVOI.adresse, X86_ENVOI.adresse),
+                ("contrôleur de partie", ARM_CONTROLEUR.adresse, X86_CONTROLEUR.adresse),
+            ],
+        );
     }
 }

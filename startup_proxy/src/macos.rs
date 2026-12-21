@@ -53,6 +53,10 @@ mod salon;
 mod salon_texte;
 #[path = "recherche_dirigeants.rs"]
 mod recherche_dirigeants;
+#[path = "macos_presets.rs"]
+mod presets;
+#[path = "presets_texte.rs"]
+mod presets_texte;
 #[path = "xml_texte.rs"]
 mod xml_texte;
 #[path = "macos_absent.rs"]
@@ -63,12 +67,68 @@ mod congres;
 mod congres_texte;
 #[path = "macos_depart.rs"]
 mod depart;
+#[path = "macos_mph.rs"]
+mod mph;
+#[path = "macos_ui.rs"]
+mod ui;
+#[path = "macos_mods.rs"]
+mod mods;
+#[path = "macos_plantage.rs"]
+mod plantage;
+#[path = "../../proxy/src/mods_texte.rs"]
+#[allow(dead_code)]
+mod mods_texte;
+#[path = "../../proxy/src/ui_texte.rs"]
+#[allow(dead_code)]
+mod ui_texte;
+#[path = "macos_bsm.rs"]
+mod bsm;
+#[path = "../../proxy/src/bsm_texte.rs"]
+mod bsm_texte;
+#[path = "../../proxy/src/mph_texte.rs"]
+mod mph_texte;
 #[path = "macos_reload.rs"]
 mod reload;
+#[cfg(test)]
+#[path = "../../proxy/src/cibles_mac.rs"]
+mod cibles;
+#[path = "macos_messages.rs"]
+mod messages;
+#[path = "macos_flush.rs"]
+mod flush;
+#[path = "macos_carte.rs"]
+mod carte;
+#[path = "macos_pings.rs"]
+mod pings;
+#[path = "macos_signaux.rs"]
+mod signaux;
+#[path = "macos_remap.rs"]
+mod remap;
+#[path = "remap_texte.rs"]
+mod remap_texte;
+#[path = "macos_sync_notes.rs"]
+mod sync_notes;
+#[path = "sync_notes_texte.rs"]
+mod sync_notes_texte;
+#[path = "macos_resynchro_volume.rs"]
+mod resynchro_volume;
+#[path = "macos_cache_synchro.rs"]
+mod cache_synchro;
+#[path = "macos_reparation_synchro.rs"]
+mod reparation_synchro;
+#[path = "../../proxy/src/pings_texte.rs"]
+#[allow(dead_code)]
+mod pings_texte;
 #[path = "macos_debit.rs"]
 mod debit;
+#[path = "macos_relink.rs"]
+mod relink;
 #[path = "macos_logos.rs"]
 mod logos;
+#[path = "rapport_texte.rs"]
+mod rapport_texte;
+#[path = "macos_rapport.rs"]
+mod rapport;
 
 use journal::log;
 
@@ -187,6 +247,7 @@ unsafe fn ouvrir_proxy(original: &str, mode: c_int) -> Option<*mut c_void> {
     STATUS.fetch_or(ST_PROXY, Ordering::Relaxed);
     salon::PROXY.store(h as usize, Ordering::Relaxed);
     log(&format!("chargeur : {original} demandé, {} chargé à sa place", noms::MAC_GAMECORE_PROXY));
+    plantage::installer("au chargement de GameCore");
     Some(h)
 }
 
@@ -217,11 +278,37 @@ unsafe fn installer() {
     if let Err(e) = absent::installer(mh, slide) {
         log(&format!("absent : {e}"));
     }
+    if let Err(e) = messages::installer(mh, slide) {
+        log(&format!("messages : {e}"));
+    }
+    if let Err(e) = flush::installer(mh, slide) {
+        log(&format!("queue flush: {e}"));
+    }
+    if let Err(e) = carte::installer(mh, slide) {
+        log(&format!("carte : {e}"));
+    }
+    if let Err(e) = pings::installer(mh, slide) {
+        log(&format!("pings: {e}"));
+    }
+    if let Err(e) = remap::installer(mh, slide) {
+        log(&format!("remap : {e}"));
+    }
+    // Le gestionnaire de l'hôte est vérifié avant que le cache ne réécrive son appel au hachage.
+    let notes_verifiees = sync_notes::verifier(slide);
+    if let Err(e) = cache_synchro::installer(mh, slide) {
+        log(&format!("sync hash cache: {e}"));
+    }
+    if let Err(e) = sync_notes::installer(mh, slide, notes_verifiees) {
+        log(&format!("sync notes: {e}"));
+    }
     if let Err(e) = reload::installer(mh, slide) {
         log(&format!("reload : {e}"));
     }
     if let Err(e) = debit::installer(mh, slide) {
         log(&format!("debit steam : {e}"));
+    }
+    if let Err(e) = relink::installer(mh, slide) {
+        log(&format!("relink: {e}"));
     }
     if let Err(e) = logos::installer(mh, slide) {
         log(&format!("logos : {e}"));
@@ -240,7 +327,10 @@ extern "C" fn demarrage() {
         return;
     }
     log(&format!("démarrage : chargeur macOS chargé dans {}, BetterGameExperience {} ({})", exe.display(), version::VERSION, std::env::consts::ARCH));
-    unsafe { installer() };
+    unsafe {
+        plantage::installer("au démarrage");
+        installer();
+    }
 }
 
 /// Constructeur de la dylib, appelé par dyld au chargement.

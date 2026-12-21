@@ -11,9 +11,11 @@ local calls = {
 }
 
 -- Installed with BGE. The same artwork and Wwise cues apply to every client.
+-- BGD_PingsSansMedias (set by the macOS proxy, which installs no media): font glyphs and the
+-- proxy's WAVs instead of the mod's textures and Wwise events.
 local pingSkin = {wheel="TPWheel.dds", focus="TPFocus.dds", ripple="TPRipple.dds", denied="TPDenied.dds"}
 for _, call in ipairs(calls) do
-    if call.skin then
+    if call.skin and not BGD_PingsSansMedias then
         call.texture = "TP" .. call.skin .. ".dds"
         call.event = "Play_TeamPing_" .. call.skin
         call.eventsByVolume = {}

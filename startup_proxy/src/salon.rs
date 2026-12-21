@@ -332,10 +332,10 @@ unsafe extern "C-unwind" fn lua_fix_pol(l: *mut std::ffi::c_void) -> i32 {
     if POL.swap(actif, Ordering::Relaxed) != actif {
         let raison = arg_str(l, 2).unwrap_or_default();
         crate::log(&format!("pol : correctifs POL {} ({raison})", if actif { "actifs" } else { "désactivés" }));
-        // Une seule voie de calcul flottant sur toutes les machines tant que les correctifs POL sont
-        // actifs (`maths_communes`).
-        crate::maths_communes::pol_changed(actif);
     }
+    // Une seule voie de calcul flottant, POL actif ou non (`maths_communes`) : posée au premier appel,
+    // avant toute simulation.
+    crate::maths_communes::appliquer();
     // Gros morceaux réseau : jamais sans les correctifs POL.
     if !actif {
         crate::debit_steam::pol_off();
@@ -537,6 +537,7 @@ mod tests {
             ("1.0.12.58", "1.0.12.58", 0x654e_cd4e),
             ("1.0.12.58_gamecore_2024-06-26", "1.0.12.58", 0x667c_6f5b),
             ("1.0.12.74", "1.0.12.74", 0x6af3_bcb5),
+            ("1.0.12.54", "1.0.12.54", 0x64ef_b90c),
         ] {
             let Ok(data) = std::fs::read(format!("{racine}{dossier}/{}", crate::noms::GAMECORE)) else { continue };
             assert_eq!(date_edition(&data[..0x400]), Some(date), "{dossier}");

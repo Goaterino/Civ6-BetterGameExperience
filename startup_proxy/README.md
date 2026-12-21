@@ -169,8 +169,10 @@ entrées. Si la liste du jeu change de forme, elle reste telle quelle (journal :
 
 ## Passer les logos au démarrage (`sauter_logos`)
 
-Activé par défaut sous Windows, Steam Play et macOS. Pour revoir les deux logos, désactiver le réglage
-dans **Options → BetterGameExperience**, puis relancer le jeu. Le réglage général `actif=off`
+Activé par défaut sous Windows et Steam Play, désactivé par défaut sous macOS : sur Apple Silicon,
+le démarrage restait bloqué à 95 % (essai du 2026-12-09), et l'onglet y montre « désactivé » tant
+que la clé manque au fichier. Pour revoir les deux logos, désactiver le réglage dans
+**Options → BetterGameExperience**, puis relancer le jeu. Le réglage général `actif=off`
 les laisse aussi s'afficher. La cinématique d'introduction garde son réglage `PlayIntroVideo`.
 
 Le proxy détourne l'import `CreateFileA` de `bink2w64.dll` au démarrage. Seuls `logos.bk2` et
@@ -371,6 +373,43 @@ causes, cinq correctifs d'interface (sans effet sur la synchro, pas de réglage 
 
 Tests : `tests/test_salon_rafraichissement.lua`, `tests/test_option_partie.lua` (bans),
 `corriger_criteres` dans les tests de salon.rs.
+
+## Presets de Multiplayer Helper
+
+Voir [analyses/lobby/README.md](../analyses/lobby/README.md), L2 et L2b.
+
+- **Lignes des presets PPL** (`MPH_PRESET` 8 = PPL Duel, 9 = PPL Team), corrigées dans la base de
+  configuration par [src/option_partie.lua](src/option_partie.lua), une fois par état de la base.
+  Seule compte la base de l'hôte, qui applique les `ConfigurationUpdates` :
+  - PPL Team en taille Small au lieu de Duel (lignes copiées du preset duel) ;
+  - niveau de la mer bas pour les deux (MPH : classique en équipe) ;
+  - carte Pangée Ultime de BBM (`pangaea_ultima.lua`), si BBM la fournit ;
+  - nom français de PPL Duel : « Duel PPL » au lieu de « PPL dû » ;
+  - Goody Huts de Sailor Cat à 175 %, sans expérience, technologie ni soins, si le mod est actif.
+- **Nombre de cités-États de PPL Team à 0 ou à 12.** `CheckPreset` (HostGame.lua de MPH) écrivait
+  en dur 12 : hors des bornes de la taille (Duel 0-6, Tiny 0-10), le nombre retombait à 0 ; sinon
+  il écrasait le choix de l'hôte. [src/presets_mph.rs](src/presets_mph.rs) retire la ligne : le
+  nombre suit le défaut de la taille.
+- **Nombre choisi perdu à l'ouverture du salon.** `MapSize_ValueChanged` (GameSetupLogic.lua) remet
+  le défaut de la taille à chaque appel, même quand seules les bornes sont à resynchroniser.
+  [src/presets_taille.lua](src/presets_taille.lua) range la taille vue dans la config de partie
+  (`BGD_CS_TAILLE`) et garde le nombre si la taille est la même et le nombre dans les bornes.
+- **Équipes automatiques** (`equipes_presets`, actif par défaut, lu à chaque fois : sans
+  redémarrage). Pour CWC (1), Squadrons CivFR (3), CPL Premier League (4), PPL Duel (8) et PPL Team (9),
+  l'hôte pose les équipes dans l'ordre des emplacements : 1v1 1-2 (Est contre Ouest), 2v2 1-2-2-1, 3v3 1-2-2-1-1-2, 4v4
+  1-2-2-1-2-1-1-2 ([src/presets_equipes.lua](src/presets_equipes.lua), ajouté au HostGame.lua de
+  MPH). Seulement quand le preset ou le nombre d'emplacements change : une équipe modifiée à la main
+  reste.
+- **Hôte au 2e emplacement** (même réglage) pour PPL Duel et PPL Team : dans le salon, l'hôte
+  demande le swap vers l'emplacement 1 (`Network.RequestPlayerIDChange`), une fois par choix du
+  preset, si cet emplacement est ouvert ou tenu par une IA. Les spectateurs de Better Spectator Mod
+  (`LEADER_SPECTATOR`) sont hors du motif : un 2v2 avec deux spectateurs garde 1-2-2-1 sur les
+  quatre autres.
+
+Windows et macOS : textes communs dans [src/presets_texte.rs](src/presets_texte.rs), accroches dans
+presets_mph.rs (Windows) et [src/macos_presets.rs](src/macos_presets.rs) (macOS, natives à une seule chaîne et
+cale). Tests : `tests/test_option_partie.lua` (presets), `tests/test_presets_mph.lua`, tests de presets_texte.rs,
+presets_mph.rs et macos_presets.rs.
 
 ## Le salon multijoueur : qui a le proxy ?
 
@@ -835,6 +874,12 @@ against its exe, the attempt-following logic and the partner list.
 **Not tried in a game yet**: it needs three machines with BGE (the host, and both players of the
 pair: a relay never involves a link with the host), and a link that fails.
 
+Sous macOS (depuis le 2026-12-20), le chargeur fait de même, re-lien et liaison perdue compris :
+`macos_relink.rs`, règles communes `relink_regle.rs` ; adresses des deux tranches et protocole
+d'essai dans [analyses/macos/README.md](../analyses/macos/README.md) (« relink : relevé ») et
+[TESTS.md](../analyses/macos/TESTS.md) (section 7). Journal : `relink: re-link of relayed pairs
+installed (macOS aarch64)` ou `x86_64`.
+
 ### A direct link lost during the game (BGE-9AAB65)
 
 **The problem.** When the direct link between two clients closes (the transport gives up after
@@ -966,8 +1011,9 @@ diagnostic) :
   variable que personne n'a modifiée, que le delta d'origine n'envoie jamais, au lieu d'aller
   jusqu'au rechargement. Après trois essais de suite sur une archive, retour au delta d'origine.
   S'enchaîne au relais de `sync_notes`.
-- [maths_communes](src/maths_communes.rs), POL : l'UCRT calcule `exp`, `pow`… par la voie sans FMA3
-  sur toutes les machines ; remis à sa valeur de départ quand POL se désactive.
+- [maths_communes](src/maths_communes.rs), sans réglage, pas POL : l'UCRT calcule `exp`, `pow`… par
+  la voie sans FMA3 dans toutes les parties, quel que soit le verdict du salon (ces écarts existent
+  déjà entre PC et entre PC et Mac dans le jeu d'origine).
 - [relecture_sur_place](src/relecture_sur_place.rs), client seulement, avec un réglage
   (`relecture_fidele`, options avancées, section Performances, comme `relecture` dans le proxy de GameCore ; pas POL) :
   quand l'hôte renvoie en données de création une archive que le client a déjà, le client ne relit

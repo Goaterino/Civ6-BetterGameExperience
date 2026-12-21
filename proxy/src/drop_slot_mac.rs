@@ -1,5 +1,6 @@
 //! A player who drops keeps a human slot, sous macOS : le pendant de drop_slot.rs (voir son
-//! en-tête). Correctif POL. Règle commune avec Windows (drop_slot_regle.rs).
+//! en-tête). Protection des départs (`pol::departs` : correctifs POL, ou même `NIVEAU_DEPARTS`
+//! chez tous les humains). Règle commune avec Windows (drop_slot_regle.rs).
 //!
 //! Retrouvé dans GameCore_XP2 arm64 (Civ6 Aspyr 1.4.6), adresses relatives à l'image :
 //! - `PlayerConnectionChange::Execute` `0x849b14`, entrée 4 (`+0x20`, celle qu'appelle la réception
@@ -24,7 +25,8 @@
 //! jmp 0x516970`), corps `0x516970`.
 //!
 //! Comme sous Windows : le setter est détourné avant le gestionnaire ; pendant un départ gardé (et
-//! seulement là), un état « ordinateur » devient « pris ». L'hôte termine ensuite les tours du
+//! seulement là), un état « ordinateur » devient « pris ». Depuis le niveau 2 des départs, un joueur
+//! exclu est gardé de la même façon (règle commune, drop_slot_regle.rs). L'hôte termine ensuite les tours du
 //! joueur absent (startup_proxy/src/macos_absent.rs, `Civ6Proxy_EndTurnFor`).
 
 #[path = "drop_slot_regle.rs"]
@@ -32,7 +34,7 @@ mod regle;
 
 use super::journal::log;
 use super::{patch, pol};
-use regle::{bit, decide, kept, Change};
+use regle::{back, bit, decide, kept, Change};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 /// Une fonction entière (jusqu'au début de la suivante, `LC_FUNCTION_STARTS`), et la longueur de
@@ -90,8 +92,8 @@ unsafe extern "C" fn hook_gestionnaire(msg: *const u8) -> u64 {
     let player = std::ptr::read_unaligned(msg.add(MSG_JOUEUR).cast::<u32>());
     let (connecting, kicked) = (*msg.add(MSG_ARRIVEE) != 0, *msg.add(MSG_EXCLU) != 0);
     let b = bit(player);
-    let change = decide(pol::actifs(), connecting, kicked, AWAY.load(Ordering::Relaxed) & b != 0);
-    if connecting || kicked {
+    let change = decide(pol::departs(), connecting, kicked, AWAY.load(Ordering::Relaxed) & b != 0);
+    if back(connecting) {
         AWAY.fetch_and(!b, Ordering::Relaxed);
     }
     match change {
@@ -102,7 +104,7 @@ unsafe extern "C" fn hook_gestionnaire(msg: *const u8) -> u64 {
             LEAVING.store(true, Ordering::Relaxed);
             let r = original(msg);
             LEAVING.store(false, Ordering::Relaxed);
-            log(&format!("drop: player {player} left, its slot stays human (no AI takeover)"));
+            log(&format!("drop: player {player} {}, its slot stays human (no AI takeover)", if kicked { "was kicked" } else { "left" }));
             r
         }
     }
@@ -117,6 +119,9 @@ unsafe extern "C" fn hook_etat(entree: usize, etat: i32) -> u64 {
 unsafe extern "C" fn hook_nouvelle_partie() -> usize {
     reset();
     super::depart::reset();
+    super::improvements::reset();
+    super::rendements_empire::reset();
+    super::wmd::reset();
     let original: unsafe extern "C" fn() -> usize = std::mem::transmute(T_NOUVELLE_PARTIE.load(Ordering::Relaxed));
     original()
 }
@@ -125,6 +130,18 @@ unsafe extern "C" fn hook_nouvelle_partie() -> usize {
 pub fn reset() {
     AWAY.store(0, Ordering::Relaxed);
     LEAVING.store(false, Ordering::Relaxed);
+}
+
+/// Le slot d'un joueur parti reste humain dans cette partie : détours posés et protection des
+/// départs active, chez tous ou chez personne. La décision de Windows (drop_slot.rs, `garde`), lue
+/// par le chargeur pour MP_helper.lua de MPH (export `BgdSlotGarde` de proxy/src/macos.rs).
+pub fn garde() -> bool {
+    pose() && pol::departs()
+}
+
+/// Les deux détours sont posés : le chargeur complète alors MP_helper.lua, dont `garde` décide.
+pub fn pose() -> bool {
+    T_GESTIONNAIRE.load(Ordering::Relaxed) != 0 && T_ETAT.load(Ordering::Relaxed) != 0
 }
 
 /// L'export `DllCreateGameContext` saute au corps détourné ici.
@@ -160,7 +177,7 @@ pub unsafe fn installer(base: usize) -> Result<String, String> {
     for (f, tramp, accroche) in poses {
         methode = patch::hook_with_trampoline_publie(base + f.adresse, f.prologue, accroche, tramp)?;
     }
-    Ok(format!("un joueur qui part garde un slot humain quand tous ont BGE (POL) ({methode})"))
+    Ok(format!("un joueur qui part garde un slot humain quand tous ont BGE au même niveau de protection des départs ({methode})"))
 }
 
 #[cfg(test)]

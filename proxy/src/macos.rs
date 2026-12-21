@@ -69,10 +69,45 @@ mod absent_reactivation;
 mod unites_promises;
 #[path = "unites_promises_regle.rs"]
 mod unites_promises_regle;
+#[path = "progression_unites_mac.rs"]
+mod progression_unites;
+#[path = "progression_unites_regle.rs"]
+mod progression_unites_regle;
 #[path = "partie_chargee_mac.rs"]
 mod partie_chargee;
+#[path = "conversions_mac.rs"]
+mod conversions;
+#[path = "diag_settle_mac.rs"]
+mod diag_settle;
+#[path = "hachage_mac.rs"]
+mod hachage;
+#[path = "improvements_mac.rs"]
+mod improvements;
+#[path = "rendements_mac.rs"]
+mod rendements;
+#[path = "delaunay_mac.rs"]
+mod delaunay;
+#[path = "tours_mac.rs"]
+mod tours;
+#[path = "coalesce_mac.rs"]
+mod coalesce;
+#[path = "rendements_empire_mac.rs"]
+mod rendements_empire;
+#[path = "wmd_mac.rs"]
+mod wmd;
+#[path = "hachage_sites.rs"]
+mod hachage_sites;
+#[path = "avancement_mac.rs"]
+mod avancement;
+#[path = "executions_mac.rs"]
+mod executions;
+#[path = "relecture_mac.rs"]
+mod relecture;
 #[path = "spectateurs_calcul.rs"]
 mod spectateurs_calcul;
+#[cfg(test)]
+#[path = "cibles_mac.rs"]
+mod cibles;
 
 use journal::log;
 
@@ -118,6 +153,14 @@ pub extern "C" fn BgdCongres() -> u32 {
         | (congres::pose() as u32) << 1
         | (spectateurs::lua_actif() as u32) << 2
         | (congres::actif() as u32) << 3
+}
+
+/// Lu par le chargeur pour MP_helper.lua de MPH (startup_proxy/src/macos_mph.rs) : bit 0, détours
+/// de `drop_slot` posés ; bit 1, slot d'un joueur parti gardé humain (`drop_slot::garde`, la
+/// décision de Windows, `Civ6RolloverProxy_SlotGarde`).
+#[no_mangle]
+pub extern "C" fn BgdSlotGarde() -> u32 {
+    drop_slot::pose() as u32 | (drop_slot::garde() as u32) << 1
 }
 
 #[no_mangle]
@@ -191,7 +234,7 @@ unsafe fn poser_correctifs() {
     };
     // Le bit ST_POL n'est levé que si tous les correctifs portés sont posés : sinon la machine
     // annoncerait des règles qu'elle n'applique pas.
-    let correctifs: [(&str, unsafe fn(usize) -> Result<String, String>); 14] = [
+    let correctifs: [(&str, unsafe fn(usize) -> Result<String, String>); 15] = [
         ("citoyens", citoyens::installer),
         ("fin de tour", fin_tour::installer),
         ("ports", ports::installer),
@@ -206,6 +249,7 @@ unsafe fn poser_correctifs() {
         ("échange d'unités", echange::installer),
         ("vision après une guerre", vision_guerre::installer),
         ("unités promises", unites_promises::installer),
+        ("progression des unités", progression_unites::installer),
         ("partie chargée", partie_chargee::installer),
         ("départ simultané", depart::installer),
     ];
@@ -221,6 +265,91 @@ unsafe fn poser_correctifs() {
     }
     if tous {
         STATUS.fetch_or(ST_POL, Ordering::Relaxed);
+    }
+    // Correctif POL hors du compte de ST_POL, comme sous Windows (conversions.rs) : non posé, la
+    // machine garde le calcul d'origine et l'hôte répare comme avant.
+    match conversions::installer(base) {
+        Ok(m) => log(&format!("conversions : {m}")),
+        Err(e) => log(&format!("conversions : {e}")),
+    }
+    let cfg = journal::data_dir().and_then(|d| std::fs::read_to_string(d.join("rollover_proxy.cfg")).ok()).unwrap_or_default();
+    // Propre au Mac, hors correctifs POL : posé sauf `hachage_pc=off`.
+    if hachage::demande(&cfg) {
+        match hachage::installer(base) {
+            Ok(m) => log(&format!("hachage : {m}")),
+            Err(e) => log(&format!("hachage : {e}")),
+        }
+    } else {
+        log("hachage : hachage_pc=off, hachage du Mac laissé tel quel");
+    }
+    // Optimisations de l'IA, même réponse que l'originale : hors correctifs POL, comme sous Windows.
+    match improvements::installer(base, &cfg) {
+        Ok(m) => log(&format!("ameliorations : {m}")),
+        Err(e) => log(&format!("ameliorations : {e}")),
+    }
+    match rendements::installer(base, &cfg) {
+        Ok(m) => log(&format!("rendements : {m}")),
+        Err(e) => log(&format!("rendements : {e}")),
+    }
+    // Triangulation des goulets : allocations de la fermeture seulement, même résultat.
+    match delaunay::installer(base, &cfg) {
+        Ok(m) => log(&format!("delaunay : {m}")),
+        Err(e) => log(&format!("delaunay : {e}")),
+    }
+    // Interface : tours de production affichés (lecture seule pour la partie).
+    match tours::installer(base, &cfg) {
+        Ok(m) => log(&format!("tours : {m}")),
+        Err(e) => log(&format!("tours : {e}")),
+    }
+    // Interface : instantanés des villes et de la diplomatie regroupés (mode=, portee=).
+    // Le détour de la passe sert aussi aux rendements d'empire (ui_rendements), même en mode=off.
+    let ui_rendements = rendements_empire::demande(&cfg);
+    let passe = match coalesce::installer(base, &cfg, ui_rendements) {
+        Ok(m) => {
+            log(&format!("coalesce : {m}"));
+            true
+        }
+        Err(e) => {
+            log(&format!("coalesce : {e}"));
+            false
+        }
+    };
+    if passe {
+        match rendements_empire::installer(base, &cfg) {
+            Ok(m) => log(&format!("rendements d'empire : {m}")),
+            Err(e) => log(&format!("rendements d'empire : {e}")),
+        }
+    } else if ui_rendements {
+        log("rendements d'empire : passe non détournée, aucun détour");
+    }
+    // Affichage : visualisation d'une frappe WMD accélérée (wmd_accel), exe et GameCore.
+    match wmd::installer(base, &cfg) {
+        Ok(m) => log(&format!("wmd : {m}")),
+        Err(e) => log(&format!("wmd : {e}")),
+    }
+    // Compteur des messages exécutés, pour le cache des contrôles de synchro de l'hôte (chargeur) :
+    // ne change rien au jeu, hors correctifs POL.
+    match executions::installer(base) {
+        Ok(m) => log(&format!("executions : {m}")),
+        Err(e) => log(&format!("executions : {e}")),
+    }
+    // Le client relit fidèlement ce que l'hôte renvoie (deltas, données de création) : hors
+    // correctifs POL, comme sous Windows.
+    match relecture::installer(base, &cfg) {
+        Ok(m) => log(&format!("relecture : {m}")),
+        Err(e) => log(&format!("relecture : {e}")),
+    }
+    // Lecture seule, pour l'interface (compteur d'avancement) : hors correctifs POL.
+    match avancement::installer(base) {
+        Ok(m) => log(&format!("avancement : {m}")),
+        Err(e) => log(&format!("avancement : {e}")),
+    }
+    // Diagnostic, hors correctifs POL : seulement sur demande.
+    if diag_settle::demande(&cfg) {
+        match diag_settle::installer(base) {
+            Ok(m) => log(&format!("diagnostic : {m}")),
+            Err(e) => log(&format!("diagnostic : {e}")),
+        }
     }
 }
 

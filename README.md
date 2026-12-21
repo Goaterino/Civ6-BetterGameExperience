@@ -31,7 +31,9 @@ The full list of changes is in the [changelog](CHANGELOG.md), also available in
 
 1. Close Civilization VI.
 2. Download `BetterGameExperience_V<version>_Windows.zip` from the [latest release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest),
-   extract it, and run `BetterGameExperience_V<version>.exe`, the only file inside.
+   extract it, and run `BetterGameExperience_V<version>.exe`, the only file inside. The same
+   `BetterGameExperience_V<version>.exe` is also on the release page, if your browser lets you
+   download it directly.
 3. Click **Install**. The installer finds the game in your Steam libraries, downloads the release,
    and checks its signature and the SHA-256 of every file before copying anything. Windows may ask
    for administrator rights if the game is in `Program Files`.
@@ -91,9 +93,8 @@ For a menu (status, reinstall, pre-release channel), run
 
 ### macOS (preview)
 
-The macOS version is still being tested. As long as some fixes are missing on Mac, it announces a
-different version in the lobby: in a game with Windows players, the **[all players]** fixes are off
-for everyone.
+The macOS version is still being tested. Every **[all players]** fix is ported, so Mac and Windows
+players can play together with them on. Most interface additions are Windows only for now.
 
 1. Close Civilization VI.
 2. Download `BetterGameExperience_V<version>_macOS.zip` from the [latest release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest)

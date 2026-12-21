@@ -21,6 +21,7 @@ mod options_texte;
 mod salon_texte;
 mod recherche_dirigeants;
 mod xml_texte;
+mod rapport_texte;
 mod http;
 mod wine;
 mod relais;
@@ -41,7 +42,9 @@ mod medias;
 mod rejoin;
 mod flush;
 mod sync_notes;
+mod sync_notes_texte;
 mod remap;
+mod remap_texte;
 mod reload_all;
 mod resynchro_volume;
 mod motifs;
@@ -54,6 +57,8 @@ mod vsync;
 mod fin_chargement;
 mod pool;
 mod remap_leger;
+mod presets_mph;
+mod presets_texte;
 #[cfg(feature = "diag")]
 mod zones;
 mod debit_steam;
@@ -108,13 +113,15 @@ pub extern "system" fn BgdSuiviMessages(on: u32) {
 
 /// Tests: path of the exe a table index stands for, in the order of the tables: 0 and 1 the
 /// 1.0.12.74 build (`CIV6_EXE_74_DIR`, or the installed game when unset), 2 and 3 the 1.0.12.58
-/// build (`CIV6_EXE_58_DIR`). A build whose folder is not set or lacks the file is skipped.
+/// build (`CIV6_EXE_58_DIR`), 4 and 5 the 1.0.12.54 build, Epic's (`CIV6_EXE_54_DIR`, or
+/// `binaires_jeu/1.0.12.54` when unset). A build whose folder is not set or lacks the file is skipped.
 #[cfg(test)]
 pub(crate) fn test_exe(installed: &str, index: usize, name: &str) -> String {
-    let var = ["CIV6_EXE_74_DIR", "CIV6_EXE_58_DIR"][index / 2];
+    let var = ["CIV6_EXE_74_DIR", "CIV6_EXE_58_DIR", "CIV6_EXE_54_DIR"][index / 2];
     match std::env::var(var) {
         Ok(dir) => format!(r"{dir}\{name}"),
         Err(_) if index / 2 == 0 => format!(r"{installed}\{name}"),
+        Err(_) if index / 2 == 2 => format!(concat!(env!("CARGO_MANIFEST_DIR"), r"\..\binaires_jeu\1.0.12.54\{}"), name),
         Err(_) => format!("{var} not set"),
     }
 }
@@ -159,6 +166,10 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
         // Hors de l'exe du jeu (tests), on ne pose rien.
         let name = exe.rsplit(['/', '\\']).next().unwrap_or("").to_ascii_lowercase();
         if name.starts_with("civilizationvi") {
+            // Pour l'installeur (updater/src/windows/game.rs) : le jeu tourne. Le handle n'est jamais
+            // fermé, le mutex disparaît avec le processus.
+            let mutex: Vec<u16> = format!("Local\\{}", noms::MUTEX_JEU).encode_utf16().chain([0]).collect();
+            win::CreateMutexW(std::ptr::null_mut(), 0, mutex.as_ptr());
             if let Some(v) = patch::unsupported_game() {
                 // Version du jeu non prise en charge (1.0.12.72 depuis le 2026-11-23) : aucun
                 // correctif. Restent le chargement du proxy de GameCore, qui refuse lui-même cette

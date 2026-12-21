@@ -13,10 +13,11 @@
 //!   dernier), et les réponses, vérifications et demandes d'un joueur qui recharge, d'avant sa fin de
 //!   chargement, sont écartées.
 //!
-//! Pas de `sync_notes` sous macOS : `Civ6Proxy_SyncNotes` rend `""` (le bloc de `partie.lua` ne
+//! `Civ6Proxy_SyncNotes` rend les notes de macos_sync_notes.rs, `""` sans elles (le bloc de `partie.lua` ne
 //! tourne qu'en sa présence). Les notes ne servent qu'au message de chat qui dit pourquoi l'hôte
-//! recharge tout ; la décision vient de la demande de copie du client, inchangée. Pas de
-//! `resynchro_volume` non plus (hôte seul, le bloc teste sa présence).
+//! recharge tout ; la décision vient de la demande de copie du client, inchangée. Le volume
+//! réparé d'un contrôle, mesuré par ces notes, peut aussi lancer le rechargement de tous
+//! (macos_resynchro_volume.rs, par `etat_pour` et `lancer_pour`).
 //!
 //! Relevé dans Civ6_Exe_Child (Civ6 Aspyr 1.4.6), adresses de l'exe (base `0x100000000`). Les
 //! tables virtuelles suivent l'ABI Itanium (deux destructeurs en tête) : `Process` des messages en
@@ -350,6 +351,7 @@ unsafe extern "C" fn on_snapshot(msg: usize, s: usize) {
 /// L'interface de la partie se charge (InGame.lua) : `rejoin::new_game`.
 pub(crate) fn new_game() {
     rj::new_game();
+    super::sync_notes::new_game();
 }
 
 // ---- rechargement de tous (reload_all.rs)
@@ -425,6 +427,23 @@ unsafe fn start(turn: i32, player: i32) -> i32 {
     log(&format!("reload: turn {turn}, reload {n} of everyone started for player(s) {}{alone}", asked.join(", ")));
     ra::CAN_START
 }
+
+/// Pour macos_resynchro_volume.rs (le gestionnaire de l'hôte, dans la manche de synchro), comme
+/// `state_for`, `start_for` et `host_ready` de reload_all.rs.
+pub(crate) fn hote_pret(cfg: &str) -> bool {
+    host_ready(cfg)
+}
+
+pub(crate) unsafe fn etat_pour(turn: i32, player: i32) -> i32 {
+    state(turn, player)
+}
+
+pub(crate) unsafe fn lancer_pour(turn: i32, player: i32) -> i32 {
+    start(turn, player)
+}
+
+pub(crate) const PEUT_LANCER: i32 = ra::CAN_START;
+pub(crate) const JOUEUR_PARTI: i32 = ra::PLAYER_LEFT;
 
 unsafe fn recheck() {
     if !RECHARGE.load(Ordering::Relaxed) {
@@ -547,7 +566,7 @@ extern "C" {
 }
 
 /// Pose `valeur` dans une case de vtable (des données : `__DATA_CONST` en arm64, `__DATA` en x86_64).
-unsafe fn poser_case(case: usize, valeur: usize) -> bool {
+pub(crate) unsafe fn poser_case(case: usize, valeur: usize) -> bool {
     const PROT_READ: c_int = 1;
     const PROT_WRITE: c_int = 2;
     const VM_PROT_COPY: c_int = 0x10;
@@ -567,9 +586,9 @@ fn args(l: *mut c_void) -> Option<(i32, i32)> {
     unsafe { Some((ra::int_text(&argument_n(l, 1))?, ra::int_text(&argument_n(l, 2))?)) }
 }
 
-/// `Civ6Proxy_SyncNotes()` → `""` : pas de notes de synchro sous macOS.
+/// `Civ6Proxy_SyncNotes()` → les notes de synchro de l'hôte (macos_sync_notes.rs), `""` sans elles.
 unsafe extern "C-unwind" fn sync_notes(l: *mut c_void) -> c_int {
-    rendre(l, "")
+    rendre(l, &super::sync_notes::prendre())
 }
 
 /// `Civ6Proxy_MacReloadAllReady()` → `1` si cette machine, comme hôte, recharge tout le monde.
@@ -893,5 +912,18 @@ mod tests {
         assert!(!host_ready(""), "rechargement non posé");
         new_game();
         assert!(!NEVER_SKIP.load(Ordering::Relaxed));
+    }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        super::super::cibles::verifier(
+            "Civ6_Exe_Child",
+            &[
+                ("session d'un ID", ARM.lookup.adresse, X86.lookup.adresse),
+                ("NetSnapshotRequest()", ARM.request_ctor.adresse, X86.request_ctor.adresse),
+            ],
+        );
     }
 }

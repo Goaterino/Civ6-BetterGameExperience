@@ -338,6 +338,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="ru_RU">
 			<Text>На основе Team Resource Visibility Sharing (号码菌). Ресурс, который видит союзник по команде, но ещё не видите вы, показывается на карте бледным значком. Только отображение: в игре ничего не меняется. Заменяет мод, если он включён.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_NOM" Language="ru_RU">
+			<Text>Автоматические команды и слот хоста для пресетов MPH</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="ru_RU">
+			<Text>Когда вы создаёте игру и выбираете пресет Multiplayer Helper CWC, CivFR Squadrons, CPL Premier League, PPL Duel или PPL Team, слоты получают команды по порядку: 1-2 в 1v1, 1-2-2-1 в 2v2, 1-2-2-1-1-2 в 3v3, 1-2-2-1-2-1-1-2 в 4v4. Команды назначаются заново только при смене пресета или числа слотов; команда, изменённая вручную, сохраняется. Учитывается только настройка хоста. В PPL Duel и PPL Team хост также переходит во 2-й слот лобби, если он открыт или занят ИИ.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="ru_RU">
 			<Text>Журнал загруженных скриптов и XML</Text>
 		</Row>

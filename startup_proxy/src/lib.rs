@@ -14,7 +14,7 @@
 //! player list (`pings`), and refuses the host's second snapshot when it arrives after the end of
 //! the load, against the double load when entering a game (`snapshots`). As game host, it resends an
 //! AutoArchive that stays out of sync with every variable, so the client repairs it in place instead
-//! of running into a full reload (`reparation_synchro`). While every human runs this build, it makes UCRT
+//! of running into a full reload (`reparation_synchro`). In every game, it makes UCRT
 //! compute `exp`, `pow`... the same way on every CPU (`maths_communes`). It also writes the team
 //! ping artwork and audio next to the game (`medias`), before the game scans its mods. Log shared by both proxies:
 //! `%LOCALAPPDATA%\Civ6RolloverProxy\RolloverProxy.log`.

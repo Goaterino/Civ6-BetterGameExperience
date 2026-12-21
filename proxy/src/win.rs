@@ -26,6 +26,9 @@ extern "system" {
     pub fn QueryPerformanceCounter(count: *mut i64) -> i32;
     pub fn QueryPerformanceFrequency(freq: *mut i64) -> i32;
     pub fn DisableThreadLibraryCalls(module: HMODULE) -> i32;
+    // Startup proxy only: tells the installer the game is running (noms::MUTEX_JEU).
+    #[allow(dead_code)]
+    pub fn CreateMutexW(attributes: *mut c_void, initial_owner: i32, name: *const u16) -> *mut c_void;
     pub fn GetLastError() -> u32;
     // Startup proxy only: releases the previous game's GameCore (chargeur.rs).
     #[allow(dead_code)]
