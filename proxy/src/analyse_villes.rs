@@ -2,7 +2,8 @@
 //! travail avancent. Correctif POL à bit (`POL_BIT_ANALYSE_VILLES`, version.rs) : il change la
 //! simulation, il n'est appliqué que si tous les joueurs ont le proxy et ce correctif (`pol::bit`), et
 //! seulement en réseau. Adresses du GameCore 1.0.12.72 (les mêmes en
-//! 1.0.12.58) ; les sites sont cherchés par leurs octets.
+//! 1.0.12.58) ; les sites sont cherchés par leurs octets, et trouvés aussi en 1.0.12.74 et en 1.0.12.54
+//! (Epic Games).
 //!
 //! À chaque tour, pour chaque joueur, le gestionnaire des IA de ville (`AI::CityBuild`) lance une
 //! tâche « City Analysis » par ville (`1803d8fc0`, appelé par un événement de l'IA du joueur qu'inscrit
@@ -92,7 +93,7 @@
 //! compter sur une machine et pas sur l'autre) ; un client qui rejoint en cours de tour n'a pas de
 //! relevé avant le début du tour suivant, alors que l'hôte en a un.
 //!
-//! Les sites, cherchés par leurs octets dans `.text` (les mêmes en 1.0.12.72 et 1.0.12.74) :
+//! Les sites, cherchés par leurs octets dans `.text` (les mêmes en 1.0.12.72, 1.0.12.74 et 1.0.12.54) :
 //! l'entrée de la remise à zéro du gestionnaire et celle du travail d'une tâche (détours) ;
 //! l'entrée de la meilleure case pour un quartier et celle de la case à une caractéristique
 //! (détours, trouvées par leurs appels dans l'évaluation de l'effet, leurs débuts vérifiés, la
@@ -675,7 +676,7 @@ mod tests {
         let installed = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\DLC\Expansion2\Binaries\Win64";
         let mut dirs: Vec<String> = vec![installed.to_string()];
         dirs.extend(std::env::var("CIV6_EXE_58_DIR"));
-        for d in ["1.0.12.58", "1.0.12.58_gamecore_2024-06-26", "1.0.12.74"] {
+        for d in ["1.0.12.58", "1.0.12.58_gamecore_2024-06-26", "1.0.12.74", "1.0.12.54"] {
             dirs.push(format!(concat!(env!("CARGO_MANIFEST_DIR"), "/../binaires_jeu/{}"), d));
         }
         let mut seen = 0;

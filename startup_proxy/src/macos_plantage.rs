@@ -82,6 +82,35 @@ unsafe fn registres(uc: *const u8) -> Option<(usize, usize, usize)> {
     }
 }
 
+const MOTS_PILE: usize = 512;
+const MAX_MOTS_VUS: usize = 24;
+
+unsafe fn etat_registres(uc: *const u8) -> Option<usize> {
+    Some(lire_u64(uc as usize + 0x30)? as usize + 16)
+}
+
+/// Pointeur de pile au moment de la faute.
+unsafe fn pointeur_pile(uc: *const u8) -> Option<usize> {
+    let ss = etat_registres(uc)?;
+    let i = if cfg!(target_arch = "x86_64") { 7 } else { 31 };
+    lire_u64(ss + 8 * i).map(|v| v as usize)
+}
+
+/// Les registres généraux, nommés.
+unsafe fn registres_texte(uc: *const u8) -> String {
+    let Some(ss) = etat_registres(uc) else { return "?".into() };
+    let noms: &[&str] = if cfg!(target_arch = "x86_64") {
+        &["rax", "rbx", "rcx", "rdx", "rdi", "rsi", "rbp", "rsp", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"]
+    } else {
+        &["x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "x18", "x19", "x20", "x21", "x22", "x23", "x24", "x25", "x26", "x27", "x28", "fp", "lr", "sp"]
+    };
+    noms.iter()
+        .enumerate()
+        .map(|(i, n)| format!("{n}={:#x}", lire_u64(ss + 8 * i).unwrap_or(0)))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 extern "C" fn gestionnaire(sig: c_int, info: *const u8, uc: *const u8) {
     unsafe {
         let k = SIGNAUX.iter().position(|(s, _)| *s == sig);
@@ -93,6 +122,23 @@ extern "C" fn gestionnaire(sig: c_int, info: *const u8, uc: *const u8) {
                 lignes.push(format!("  pc {}", situer(pc)));
                 if lr != 0 {
                     lignes.push(format!("  lr {}", situer(lr)));
+                }
+                // Registres, puis les mots du haut de la pile qui tombent dans un module : quand le
+                // saut est allé hors du code, le premier est l'adresse de retour de l'appelant.
+                lignes.push(format!("  registres {}", registres_texte(uc)));
+                if let Some(sp) = pointeur_pile(uc) {
+                    let mut vus = 0;
+                    for k in 0..MOTS_PILE {
+                        let Some(v) = lire_u64(sp + 8 * k) else { break };
+                        let texte = situer(v as usize);
+                        if !texte.ends_with("(?)") {
+                            lignes.push(format!("  pile+{:#x} {texte}", 8 * k));
+                            vus += 1;
+                            if vus == MAX_MOTS_VUS {
+                                break;
+                            }
+                        }
+                    }
                 }
                 for _ in 0..MAX_CADRES {
                     let (Some(suivant), Some(retour)) = (lire_u64(fp), lire_u64(fp + 8)) else { break };
@@ -143,41 +189,48 @@ pub unsafe fn installer(quand: &str) {
 mod tests {
     use super::*;
 
-    extern "C" {
-        fn fork() -> c_int;
-        fn waitpid(pid: c_int, status: *mut c_int, options: c_int) -> c_int;
-        fn _exit(code: c_int) -> !;
-    }
-
     #[inline(never)]
     unsafe fn fautif(p: *const u64) -> u64 {
         std::ptr::read_volatile(p)
     }
 
-    /// Dans un processus fils : gestionnaire posé, lecture à l'adresse 8. Le journal (dossier
-    /// temporaire) dit le signal, l'adresse et la pile, et le fils meurt bien du signal.
+    /// Le côté qui plante, lancé seulement par `plantage_journalise` (variable BGE_TEST_PLANTAGE) :
+    /// gestionnaire posé, lecture à l'adresse 8.
+    #[test]
+    fn plantage_enfant() {
+        if std::env::var_os("BGE_TEST_PLANTAGE").is_none() {
+            return;
+        }
+        unsafe {
+            installer("test");
+            fautif(8 as *const u64);
+        }
+    }
+
+    /// Le binaire de test relancé dans un processus neuf (un `fork` d'un processus à plusieurs fils
+    /// peut rester bloqué sur un verrou pris ailleurs) : le journal (dossier temporaire) dit le
+    /// signal, l'adresse et la pile, et le processus meurt bien du signal.
     #[test]
     fn plantage_journalise() {
+        use std::os::unix::process::ExitStatusExt;
         let dir = std::env::temp_dir().join(format!("bge_plantage_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("dylib")).unwrap();
-        unsafe {
-            let pid = fork();
-            if pid == 0 {
-                std::env::set_var("BGE_DYLIBS", dir.join("dylib"));
-                installer("test");
-                fautif(8 as *const u64);
-                _exit(0);
-            }
-            let mut statut = 0;
-            waitpid(pid, &mut statut, 0);
-            assert_eq!(statut & 0x7f, 11, "mort par SIGSEGV (statut {statut:#x})");
-        }
+        let statut = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "macos::plantage::tests::plantage_enfant", "--test-threads=1", "--nocapture"])
+            .env("BGE_TEST_PLANTAGE", "1")
+            .env("BGE_DYLIBS", dir.join("dylib"))
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .unwrap();
+        assert_eq!(statut.signal(), Some(11), "mort par SIGSEGV ({statut:?})");
         let journal = std::fs::read_to_string(dir.join("RolloverProxy.log")).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         assert!(journal.contains("gestionnaire posé test"), "{journal}");
         assert!(journal.contains("plantage : SIGSEGV, adresse 0x8"), "{journal}");
         assert!(journal.contains("  pc 0x"), "{journal}");
+        assert!(journal.contains("  registres "), "{journal}");
         assert!(journal.lines().filter(|l| l.starts_with("  0x")).count() >= 2, "pile : {journal}");
     }
 }

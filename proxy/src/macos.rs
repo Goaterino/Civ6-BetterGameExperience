@@ -99,6 +99,10 @@ mod wmd;
 mod hachage_sites;
 #[path = "avancement_mac.rs"]
 mod avancement;
+#[path = "executions_mac.rs"]
+mod executions;
+#[path = "relecture_mac.rs"]
+mod relecture;
 #[path = "spectateurs_calcul.rs"]
 mod spectateurs_calcul;
 // Correctifs à bit (version.rs) : `poser_essais`.
@@ -111,11 +115,15 @@ mod numeros_serie;
 #[path = "messages_retenus_mac.rs"]
 mod messages_retenus;
 
-#[path = "analyse_villes_mac.rs"]
-mod analyse_villes;
 #[path = "analyse_villes_regle.rs"]
 #[allow(dead_code)]
 mod analyse_villes_regle;
+#[path = "analyse_villes_mac.rs"]
+mod analyse_villes;
+
+#[cfg(test)]
+#[path = "cibles_mac.rs"]
+mod cibles;
 
 use journal::log;
 
@@ -335,6 +343,18 @@ unsafe fn poser_correctifs() {
     match wmd::installer(base, &cfg) {
         Ok(m) => log(&format!("wmd : {m}")),
         Err(e) => log(&format!("wmd : {e}")),
+    }
+    // Compteur des messages exécutés, pour le cache des contrôles de synchro de l'hôte (chargeur) :
+    // ne change rien au jeu, hors correctifs POL.
+    match executions::installer(base) {
+        Ok(m) => log(&format!("executions : {m}")),
+        Err(e) => log(&format!("executions : {e}")),
+    }
+    // Le client relit fidèlement ce que l'hôte renvoie (deltas, données de création) : hors
+    // correctifs POL, comme sous Windows.
+    match relecture::installer(base, &cfg) {
+        Ok(m) => log(&format!("relecture : {m}")),
+        Err(e) => log(&format!("relecture : {e}")),
     }
     // Lecture seule, pour l'interface (compteur d'avancement) : hors correctifs POL.
     match avancement::installer(base) {
