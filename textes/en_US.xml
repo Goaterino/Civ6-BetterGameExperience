@@ -344,6 +344,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="en_US">
 			<Text>Based on Team Resource Visibility Sharing (号码菌). A resource that a teammate can see but you cannot yet is shown on the map with a faded icon. Display only: nothing changes in the game. Replaces the mod if it is active.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_NOM" Language="en_US">
+			<Text>Automatic teams and host slot for MPH presets</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="en_US">
+			<Text>When you host a game and pick the Multiplayer Helper preset CWC, CivFR Squadrons, CPL Premier League, PPL Duel or PPL Team, the slots get their teams in order: 1-2 in 1v1, 1-2-2-1 in 2v2, 1-2-2-1-1-2 in 3v3, 1-2-2-1-2-1-1-2 in 4v4. Teams are set again only when the preset or the number of slots changes; a team changed by hand stays. Only the host's setting counts. With PPL Duel and PPL Team, the host also moves to the 2nd slot of the lobby, if it is open or held by an AI.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="en_US">
 			<Text>Log loaded scripts and XML</Text>
 		</Row>
