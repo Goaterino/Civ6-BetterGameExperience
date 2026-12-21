@@ -1,6 +1,6 @@
 //! Création sur place : le client crée les objets qui lui manquent et retire ceux que l'hôte n'a pas,
-//! au lieu de demander un rechargement complet (`creation_sur_place=on`, par défaut). Jeu 1.0.12.74,
-//! exes DX11 et DX12, Gathering Storm seulement : tout est trouvé par motif (tests
+//! au lieu de demander un rechargement complet (`creation_sur_place=on`, par défaut). Jeu 1.0.12.58,
+//! 1.0.12.74 et 1.0.12.54 (Epic Games), exes DX11 et DX12, Gathering Storm seulement : tout est trouvé par motif (tests
 //! `sites_in_installed_exes` et `pieces_in_installed_gamecore`) ; les adresses citées ici viennent de
 //! la 1.0.12.72.
 //!
@@ -946,8 +946,8 @@ mod tests {
     }
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
-    /// Attendus, dans l'ordre de `crate::test_exe` (1.0.12.74 puis 1.0.12.58, DX12 puis DX11) ; `None` :
-    /// non relevés.
+    /// Attendus, dans l'ordre de `crate::test_exe` (1.0.12.74, 1.0.12.58 puis 1.0.12.54 d'Epic Games ; DX12
+    /// puis DX11).
     const EXPECTED: [(&str, Sites); 6] = [
         (
             "CivilizationVI_DX12.exe",
