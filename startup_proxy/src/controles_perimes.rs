@@ -452,13 +452,15 @@ mod tests {
     }
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
-    /// (départ, __chkstk, global, appel de la boucle) attendus, dans l'ordre de `crate::test_exe` ;
-    /// `None` : non relevés.
-    const EXPECTED: [(&str, Option<(u32, u32, u32, u32)>); 4] = [
-        ("CivilizationVI_DX12.exe", Some((0x28_49f0, 0xea_2d70, 0x239_2ee8, 0x7f_9d26))),
-        ("CivilizationVI.exe", Some((0x28_31a0, 0xe9_4fd0, 0x235_b868, 0x7f_8b16))),
-        ("CivilizationVI_DX12.exe", None),
-        ("CivilizationVI.exe", None),
+    /// (départ, __chkstk, global, appel de la boucle) attendus, dans l'ordre de `crate::test_exe`
+    /// (1.0.12.74, 1.0.12.58, puis 1.0.12.54 d'Epic Games).
+    const EXPECTED: [(&str, (u32, u32, u32, u32)); 6] = [
+        ("CivilizationVI_DX12.exe", (0x28_49f0, 0xea_2d70, 0x239_2ee8, 0x7f_9d26)),
+        ("CivilizationVI.exe", (0x28_31a0, 0xe9_4fd0, 0x235_b868, 0x7f_8b16)),
+        ("CivilizationVI_DX12.exe", (0x27_f170, 0xe9_e030, 0x238_dde8, 0x7f_42b6)),
+        ("CivilizationVI.exe", (0x27_db20, 0xe8_fcf0, 0x235_57e8, 0x7f_3d76)),
+        ("CivilizationVI_DX12.exe", (0x25_6ab0, 0xe5_ccd0, 0x234_3460, 0x7c_cc56)),
+        ("CivilizationVI.exe", (0x25_4da0, 0xe4_e270, 0x230_bde0, 0x7c_9ee6)),
     ];
 
     #[test]
@@ -474,9 +476,8 @@ mod tests {
             let img = Image::file(&file).unwrap();
             let s = locate(&img).unwrap_or_else(|e| panic!("{path}: {e}"));
             eprintln!("{path}: {s:x?}");
-            if let Some((depart, chkstk, global, appel)) = expected {
-                assert_eq!(s, Sites { depart, chkstk, global, appel }, "{path}");
-            }
+            let (depart, chkstk, global, appel) = expected;
+            assert_eq!(s, Sites { depart, chkstk, global, appel }, "{path}");
         }
         if seen == 0 {
             eprintln!("no game exe found, test skipped");
