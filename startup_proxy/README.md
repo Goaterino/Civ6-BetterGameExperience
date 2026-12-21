@@ -1065,7 +1065,8 @@ clients, sans changer le protocole ni les tables du jeu. Pas un correctif POL. L
   - Les premiers octets de ces trois fonctions doivent être ceux attendus : ils sont recopiés dans le
     trampoline.
   - Posé après les autres modules du contrôle, dont les recherches lisent ces fonctions intactes.
-- **Vérifié hors jeu sur 1.0.12.74** (DX12 et DX11) par `sites_in_known_exes`. En DX11 :
+- **Vérifié hors jeu sur 1.0.12.58, 1.0.12.74 et 1.0.12.54** (DX12 et DX11) par `sites_in_known_exes`. En
+  DX11 .74 :
   recherche-insertion `1407f1080`, lecture `14080afb0`, traitement `1407f53d0`, construction
   `1407f7350` ; en DX12 : `1407f2280`, `14080c010`, `1407f65e0`, `1407f8560`.
 
