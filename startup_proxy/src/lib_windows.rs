@@ -20,6 +20,7 @@ mod chargeur;
 mod options_texte;
 mod salon_texte;
 mod recherche_dirigeants;
+mod liste_parties;
 mod xml_texte;
 mod rapport_texte;
 mod http;

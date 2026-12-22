@@ -322,6 +322,22 @@ plusieurs fois. Quand aucune recherche n'est en cours, que les valeurs reçues s
 affichées et que le cadre a gardé ses dimensions, rien n'est refait. Le pilote de MPH, sans cache,
 aurait reconstruit toutes les lignes à chaque passage.
 
+## La liste des parties en ligne
+
+`OnGameListUpdated` (`Lobby.lua`, jeu de base) trie et reconstruit toute la liste à chaque partie
+reçue, et Steam les livre en rafale dans une même image. Mesuré le 2026-12-22 (Linux/Proton,
+i7-1355U) : 37 appels dans une image, 3,7 s de gel ; 72 appels sur une session, 5,7 s.
+
+[src/liste_parties.lua](src/liste_parties.lua), ajouté à la fin de `Lobby.lua`, garde chaque ajout et
+chaque retrait immédiat, mais ne fait qu'un affichage pour tout le lot, à l'image suivante
+(`ContextPtr:SetUpdate`). Un affichage demandé entre-temps (tri par colonne, par exemple) est fait
+tout de suite et remplace celui en attente ; si l'écran est caché, l'attente est abandonnée.
+PlayByCloud, qui n'affiche déjà qu'à la fin de la réception, ne change pas. S'il manque une des
+fonctions attendues (autre version du fichier, mod), rien n'est modifié.
+
+Pas de réglage : c'est un bug, sans effet sur la synchro. Windows et Proton seulement. Pas encore
+remesuré en jeu. Test : `tests/test_liste_parties.lua`.
+
 ## Choix d'un dirigeant plus rapide
 
 Mesuré le 2026-12-07 avec le profil du salon (`profil_zones`), MPH, 14 emplacements : un clic sur un

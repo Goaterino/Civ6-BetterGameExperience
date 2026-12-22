@@ -293,6 +293,7 @@ unsafe extern "C" fn hook_loadbuffer(l: *mut c_void, buf: *const u8, size: usize
         }
         crate::salon::SCRIPT => (crate::salon::prepare(l, src), "salon : annonce de version ajoutée"),
         crate::recherche_dirigeants::SCRIPT_SOLO => (crate::recherche_dirigeants::patch_lua_solo(src), "configuration solo : recherche de dirigeants ajoutée"),
+        crate::liste_parties::SCRIPT => (crate::liste_parties::patch_lua(src), "liste des parties : un seul affichage par image"),
         crate::salon::SCRIPT_PARTIE => {
             let text = crate::salon::prepare_partie(l, src);
             (crate::rapport::prepare_suivi(l, text), "partie : relais du verdict et suivi des rapports de bug ajoutés")
