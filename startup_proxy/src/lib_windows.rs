@@ -53,6 +53,7 @@ mod assets;
 mod ramasse_miettes;
 mod bdd;
 mod config_gardee;
+mod config_menu;
 mod localisation;
 mod vsync;
 mod fin_chargement;

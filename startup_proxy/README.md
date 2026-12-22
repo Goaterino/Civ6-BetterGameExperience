@@ -1045,6 +1045,16 @@ Rechargements (options avancées, section Performances) :
   complet, donc GameCore est toujours rechargé (la contrainte de
   [analyses/chargement](../analyses/chargement/README.md)). `bdd` laisse alors la localisation
   intacte (avec `textes_gardes`).
+- [config_menu](src/config_menu.rs) (même réglage, `config_gardee`) : vise à éviter la deuxième
+  configuration des mods au lancement, dans les langues autres que l'anglais. À l'arrivée au menu, le jeu écrit les
+  textes du contenu téléchargé (carrousel, panthéon des défis) dans la base de localisation. Les
+  `<Row>` anglais, déjà présents, sont refusés ; les `<Replace>` des autres langues changent le
+  compteur de modifications, et l'étape de configuration refait tout pour la même liste de mods.
+  Constaté dans 7 lancements sur 7 en français et en russe, 0 sur 18 en anglais ; coût de cette
+  deuxième configuration : 1,2 à 2,3 s dans les rapports de joueurs, 4,6 s sur un i7-1355U sous
+  Linux/Proton. Le module encadre cette écriture : si rien d'autre n'a touché aux textes depuis la
+  dernière configuration, il prévient le dictionnaire des textes et met à jour le compteur retenu
+  par l'étape. Sinon, le jeu reconfigure comme avant. Pas encore vérifié en jeu.
 - [fin_chargement](src/fin_chargement.rs) (`pause_fin_chargement`) : la phase d'après chargement
   (cache du terrain) n'attend plus 16 ms entre ses ticks. L'intervalle est remis dès que
   `WorldView_PostLoadUpdate` n'a plus rien à cuire, au plus tard 3 s après le premier appel, et la
