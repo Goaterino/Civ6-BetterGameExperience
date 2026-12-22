@@ -2,7 +2,8 @@
 //! (même réglage que `config_gardee`, qui pose ce module).
 //!
 //! Dans toute autre langue que l'anglais, le jeu configure deux fois ses mods au lancement
-//! (adresses de l'exe DX12 1.0.12.58) :
+//! (adresses et champs du paquet : exe DX12 1.0.12.58 ; les champs bougent selon la version, de
+//! 0x28 en 1.0.12.74, sauf `+0x238`) :
 //!
 //! - l'étape de configuration (`140243a50`) garde en `+0x238` de l'objet du cadre de mods le
 //!   compteur de modifications de la base de localisation. S'il a changé au passage suivant, elle
@@ -26,12 +27,21 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Dans `1400a2570` : `cmp byte [rcx+310h],0 ; mov rbx,rcx ; jne ; add rcx,318h ; call ;
 /// mov eax,[rbx+368h] ; cmp eax,1 ; jne ; cmp qword [rbx+280h],0 ; je ; cmp byte [rbx+311h],0 ;
-/// jne ; mov rcx,rbx ; call 1400a2b80`.
-const SIG_APPEL: &str = "80 B9 10 03 00 00 00 48 8B D9 75 49 48 81 C1 18 03 00 00 E8 ?? ?? ?? ?? 8B 83 68 03 00 00 83 F8 01 75 3A 48 83 BB 80 02 00 00 00 74 30 80 BB 11 03 00 00 00 75 08 48 8B CB E8 ?? ?? ?? ??";
+/// jne ; mov rcx,rbx ; call 1400a2b80`. Les champs, ceux de la 1.0.12.58, bougent selon la version :
+/// ils sont en jokers, et `champs_coherents` les compare à ceux de la cible.
+const SIG_APPEL: &str = "80 B9 ?? ?? 00 00 00 48 8B D9 75 49 48 81 C1 ?? ?? 00 00 E8 ?? ?? ?? ?? 8B 83 ?? ?? 00 00 83 F8 01 75 3A 48 83 BB ?? ?? 00 00 00 74 30 80 BB ?? ?? 00 00 00 75 08 48 8B CB E8 ?? ?? ?? ??";
 const APPEL: usize = 57;
+/// Dans `SIG_APPEL`, les champs `+0x310`, `+0x280` (paquet) et `+0x311` (textes chargés).
+const APPEL_PREMIER: usize = 2;
+const APPEL_PAQUET: usize = 38;
+const APPEL_DRAPEAU: usize = 47;
 /// Début de `1400a2b80` : `push rbx ; sub rsp,20h ; mov rbx,rcx ; mov rcx,[rcx+280h] ;
-/// test rcx,rcx ; jne ; mov al,1`.
-const SIG_TEXTES: &str = "40 53 48 83 EC 20 48 8B D9 48 8B 89 80 02 00 00 48 85 C9 75 08 B0 01";
+/// test rcx,rcx ; jne ; mov al,1 ; add rsp,20h ; pop rbx ; ret ; call ; mov [rbx+311h],al` (champs
+/// de la 1.0.12.58, en jokers eux aussi).
+const SIG_TEXTES: &str = "40 53 48 83 EC 20 48 8B D9 48 8B 89 ?? ?? 00 00 48 85 C9 75 08 B0 01 48 83 C4 20 5B C3 E8 ?? ?? ?? ?? 88 83 ?? ?? 00 00";
+/// Dans `SIG_TEXTES`, les champs `+0x280` et `+0x311`.
+const TEXTES_PAQUET: usize = 12;
+const TEXTES_DRAPEAU: usize = 36;
 /// `mov rcx,[rip+cadre de mods] ; lea rdx,[rbp+..] ; call`. Plusieurs sites ont cette forme : on
 /// garde celui qui appelle l'étape de configuration.
 const SIG_CADRE: &str = "48 8B 0D ?? ?? ?? ?? 48 8D 95 ?? ?? ?? ?? E8 ?? ?? ?? ??";
@@ -90,6 +100,13 @@ unsafe extern "system-unwind" fn textes_hook(this: usize) -> u8 {
     r
 }
 
+/// Les champs du paquet se répondent-ils ? `appelant` : (premier champ, paquet, drapeau « textes
+/// chargés ») lus autour de l'appel ; `cible` : (paquet lu, drapeau écrit) par la fonction appelée.
+fn champs_coherents(appelant: (u32, u32, u32), cible: (u32, u32)) -> bool {
+    let (premier, paquet, drapeau) = appelant;
+    drapeau == premier + 1 && (paquet, drapeau) == cible
+}
+
 #[derive(Debug)]
 struct Sites {
     /// Le `call` à rediriger, et sa cible.
@@ -110,6 +127,12 @@ unsafe fn reperer(exe_base: usize, config_fn: usize) -> Result<Sites, String> {
     let m = motifs::motif(SIG_TEXTES);
     if textes < debut || textes + m.len() > debut + taille || !motifs::correspond(textes, &m) {
         return Err(format!("menu text call: unexpected target {textes:#x}"));
+    }
+    let champ = |at: usize| exe::rd::<u32>(at);
+    let appelant = (champ(a + APPEL_PREMIER), champ(a + APPEL_PAQUET), champ(a + APPEL_DRAPEAU));
+    let cible = (champ(textes + TEXTES_PAQUET), champ(textes + TEXTES_DRAPEAU));
+    if !champs_coherents(appelant, cible) {
+        return Err(format!("menu text call: fields do not match (caller {appelant:x?}, target {cible:x?})"));
     }
     let cadres: Vec<usize> = motifs::chercher(exe_base, &motifs::motif(SIG_CADRE))
         .into_iter()
@@ -169,6 +192,15 @@ mod tests {
         assert!(!valide(Some(5), None));
         assert!(!valide(None, Some(5)));
         assert!(!valide(None, None));
+    }
+
+    #[test]
+    fn champs() {
+        assert!(champs_coherents((0x310, 0x280, 0x311), (0x280, 0x311)));
+        assert!(champs_coherents((0x338, 0x2a8, 0x339), (0x2a8, 0x339)));
+        assert!(!champs_coherents((0x310, 0x280, 0x312), (0x280, 0x312)));
+        assert!(!champs_coherents((0x310, 0x280, 0x311), (0x288, 0x311)));
+        assert!(!champs_coherents((0x310, 0x280, 0x311), (0x280, 0x312)));
     }
 
     /// Les sites dans chaque exe connu qui est là (DX12 et DX11).
