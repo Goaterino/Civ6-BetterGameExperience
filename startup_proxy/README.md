@@ -1059,7 +1059,10 @@ Rechargements (options avancées, section Performances) :
   par l'étape. Sinon, le jeu reconfigure comme avant. Pas encore vérifié en jeu.
 - Configuration des mods plus rapide (« Configuring game content » : ouverture d'un salon, retour au
   menu, chargement), sans rien changer au contenu. Trois leviers indépendants, tirés d'une mesure par
-  échantillonnage sous Proton (gel de 1,5 à 5,8 s). Pas encore vérifié en jeu.
+  échantillonnage sous Proton (gel de 1,5 à 5,8 s). Essayé en jeu le 2026-12-22 (1.0.12.74, Proton) :
+  0,9 à 1,0 s par configuration, salon et retour au menu. La machine était plus rapide et les mods
+  différents ; à vitesse égale (un seul retour au menu comparable), 1,50 s → 0,94 s, dont 530 → 60 ms
+  pour les trois postes visés. Chargement d'une partie pas encore essayé.
   - [mods_lecture](src/mods_lecture.rs) (`mods_lecture`) : une lecture reste ouverte sur
     `Mods.sqlite` pendant l'étape de configuration (détour à son entrée, donc pour tous ses appelants)
     et pendant l'étape de gameplay (dans le crochet de `bdd`, s'il est posé). SQLite garde ainsi son
