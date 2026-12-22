@@ -99,6 +99,12 @@ local PROXY_REGLAGES = {
 	-- Vitesse des rechargements : lus par le proxy de démarrage.
 	{ cle = "config_gardee", defaut = "on", demarrage = true,
 		choix = PROXY_ON_OFF },
+	{ cle = "mods_lecture", defaut = "on", demarrage = true,
+		choix = PROXY_ON_OFF },
+	{ cle = "textes_directs", defaut = "on", demarrage = true,
+		choix = PROXY_ON_OFF },
+	{ cle = "sqlite_sans_stats", defaut = "on", demarrage = true,
+		choix = PROXY_ON_OFF },
 	{ cle = "pause_fin_chargement", defaut = "on", demarrage = true,
 		choix = PROXY_ON_OFF },
 	{ cle = "remap_leger", defaut = "on", demarrage = true,

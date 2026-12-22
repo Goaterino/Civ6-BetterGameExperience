@@ -38,7 +38,7 @@
 //! textes des mods, ni UpdateText, et le jeu saute la mise en cache des textes puisque la base n'a
 //! pas changé.
 
-use crate::{exe, log, patch, win};
+use crate::{exe, log, motifs, patch, win};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
@@ -297,8 +297,16 @@ pub fn locate(image: &[u8], base: usize, text: &[u8], text_va: usize) -> Result<
     Ok(Sites { config_call, config_fn, gameplay_call, gameplay_fn, app, loc_db_fn, gameplay_db_fn, conn_fn })
 }
 
+/// Adresse de l'étape de configuration dans l'exe projeté en `exe_base`, lue sur l'appel de
+/// l'automate de chargement : à chercher avant `install`, qui redirige cet appel.
+pub(crate) unsafe fn etape_config(exe_base: usize) -> Result<usize, String> {
+    let appels = motifs::chercher(exe_base, &motifs::motif(SIG_CONFIG));
+    let [a] = appels[..] else { return Err(format!("configuration step call: {} matches instead of 1", appels.len())) };
+    Ok(motifs::cible_rel32(a + SIG_CONFIG_CALL))
+}
+
 /// SizeOfImage, d'après l'en-tête PE d'un module projeté.
-unsafe fn image_size(module: usize) -> usize {
+pub(crate) unsafe fn image_size(module: usize) -> usize {
     let nt = module + exe::rd::<u32>(module + 0x3c) as usize;
     exe::rd::<u32>(nt + 24 + 56) as usize
 }
