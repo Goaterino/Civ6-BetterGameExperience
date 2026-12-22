@@ -54,6 +54,9 @@ mod ramasse_miettes;
 mod bdd;
 mod config_gardee;
 mod config_menu;
+mod mods_lecture;
+mod textes_directs;
+mod sqlite_sans_stats;
 mod localisation;
 mod vsync;
 mod fin_chargement;
@@ -205,8 +208,17 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
             let exe_base = win::GetModuleHandleW(std::ptr::null()) as usize;
             assets::install(exe_base);
             ramasse_miettes::install(exe_base);
+            // Avant que le jeu n'ouvre ses bases et ne crée son dictionnaire des textes : l'exe
+            // l'appelle lui-même (`Localization::Initialize`), après tous les DllMain.
+            sqlite_sans_stats::install();
+            textes_directs::install();
             bdd::install(exe_base);
+            // L'adresse de l'étape de configuration se lit avant config_gardee, qui redirige l'appel
+            // où elle est lue ; le détour à son entrée se pose après config_gardee et config_menu,
+            // qui lisent son code.
+            let etape_config = config_gardee::etape_config(exe_base);
             config_gardee::install(exe_base);
+            mods_lecture::install(exe_base, etape_config);
             vsync::install(exe_base);
             fin_chargement::install(exe_base);
             pool::install(exe_base);

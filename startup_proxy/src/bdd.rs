@@ -65,7 +65,7 @@ const ACTIONS: usize = 0x208;
 /// type u32 en +0x10, gestionnaire en +0x18).
 const GESTIONNAIRES: usize = 0xc8;
 /// Objet de `UpdateContent` : cadre de mods (premier argument de l'application des composants).
-const CADRE: usize = 0x30;
+pub(crate) const CADRE: usize = 0x30;
 /// Base de gameplay : connexion.
 const CONNEXION: usize = 8;
 /// Connexion : compteur de modifications.
@@ -147,8 +147,8 @@ unsafe fn reussi(resultat: *const u8) -> bool {
     !resultat.is_null() && *resultat & 1 != 0 && *(resultat.add(4) as *const i32) == 0
 }
 
-unsafe extern "C" fn update_content(contenu: usize, resultat: *mut u8, rappel: *mut c_void) -> *mut u8 {
-    let orig: unsafe extern "C" fn(usize, *mut u8, *mut c_void) -> *mut u8 = std::mem::transmute(ORIG_UPDATE.load(Ordering::Relaxed));
+unsafe extern "C-unwind" fn update_content(contenu: usize, resultat: *mut u8, rappel: *mut c_void) -> *mut u8 {
+    let orig: unsafe extern "C-unwind" fn(usize, *mut u8, *mut c_void) -> *mut u8 = std::mem::transmute(ORIG_UPDATE.load(Ordering::Relaxed));
     DANS_UPDATE.store(true, Ordering::Relaxed);
     GARDEE.store(false, Ordering::Relaxed);
     BASE.store(0, Ordering::Relaxed);
@@ -439,7 +439,10 @@ unsafe extern "C" fn composants(cadre: usize, liste: *mut c_void) -> u8 {
 
 static CONTENU: AtomicUsize = AtomicUsize::new(0);
 
-unsafe extern "C" fn update_content_entree(contenu: usize, resultat: *mut u8, rappel: *mut c_void) -> *mut u8 {
+/// `C-unwind` : si l'originale déroule la pile, la lecture tenue par `mods_lecture` est relâchée,
+/// puis le processus s'arrête (`panic = "abort"` en release) : l'exception ne va pas plus loin.
+unsafe extern "C-unwind" fn update_content_entree(contenu: usize, resultat: *mut u8, rappel: *mut c_void) -> *mut u8 {
+    let _lecture = crate::mods_lecture::tenir(contenu);
     CONTENU.store(contenu, Ordering::Relaxed);
     update_content(contenu, resultat, rappel)
 }

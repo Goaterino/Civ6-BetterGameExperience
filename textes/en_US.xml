@@ -134,6 +134,24 @@
 		<Row Tag="LOC_BGD_OPT_CONFIG_GARDEE_AIDE" Language="en_US">
 			<Text>On a reload, the game rebuilds its configuration database and reverts its texts even when nothing changed since the last load. Both are kept when unchanged; the game rules are still reloaded as usual (about 3 s per reload). Takes effect at the next game launch.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_NOM" Language="en_US">
+			<Text>Mod database read without repeated locking</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_AIDE" Language="en_US">
+			<Text>Each time the game configures its mods (opening a lobby, returning to the menu, loading), it locks and unlocks its mod database file for every small read. One lock is held for the whole step instead. Nothing changes in the content of the mods or of the game. Takes effect at the next game launch.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_NOM" Language="en_US">
+			<Text>Direct lookup of game texts</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_AIDE" Language="en_US">
+			<Text>After each mod configuration, the game reads about 15,000 texts again one by one, sorting 12 languages for each. The text in your language is looked up directly; the original search is used only when it is missing. The texts shown are the same. Takes effect at the next game launch.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_NOM" Language="en_US">
+			<Text>No memory statistics in the game databases</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_AIDE" Language="en_US">
+			<Text>The game's database engine (SQLite) keeps statistics on every memory allocation, which slows down its work. They are turned off; the content of the databases does not change. Takes effect at the next game launch.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_PAUSE_FIN_CHARGEMENT_NOM" Language="en_US">
 			<Text>No pause at the end of a load</Text>
 		</Row>
