@@ -854,6 +854,12 @@ unsafe extern "C-unwind" fn repeated_snapshot(msg: *mut u8, s: *mut c_void) {
     process_repeated(2, msg, s)
 }
 
+/// What the hook on `NetSnapshotProcessed` calls (0 when not installed): `reload_all.rs`, installed
+/// later, hooks the same entry and checks it.
+pub(crate) fn snapshot_processed() -> usize {
+    ORIG_REPEATED[2].load(Ordering::Relaxed)
+}
+
 /// Opens a pending connection to `partner`, as when a player arrives.
 unsafe fn start(partner: i32, steam: u64) -> Result<(), String> {
     let t = table().ok_or("unknown exe")?;

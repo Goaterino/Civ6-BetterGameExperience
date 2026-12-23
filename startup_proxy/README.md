@@ -1124,6 +1124,44 @@ piste 2).
 
 Pas encore essayé en partie : le seuil n'a été vérifié que sur les chiffres des rapports.
 
+## Un joueur ignoré après un rechargement de tout le monde (BGE-DA4955)
+
+[reload_all](src/reload_all.rs), [macos_reload](src/macos_reload.rs), règles et tests dans
+[reload_all_regle](src/reload_all_regle.rs). Côté **client** ; rien ne change chez l'hôte ni dans ce
+que les machines s'envoient.
+
+**Le problème.** Au rechargement de tout le monde du T47, les demandes de l'hôte pour le joueur 3
+attendaient derrière 4,9 Mo de réparations sur la même liaison. Le joueur 7, déjà rechargé, l'a dit
+au joueur 3 par leur liaison directe (`NetSnapshotProcessed`, 02:57:29) avant que n'arrive la
+demande de l'hôte à son sujet (`NetSnapshotRequest`, 02:57:37). Cette demande a donc marqué « en
+rechargement » un joueur qui avait fini, et plus rien ne baissait cette marque sur un client : les
+68 ordres du joueur 7 au T48 ont été ignorés, sa fin de tour comprise, et le tour ne s'est jamais
+terminé chez le joueur 3, donc pour toute la partie.
+
+**Ce que fait BGE.**
+
+- **Fin de chargement arrivée avant sa demande** : un `NetSnapshotProcessed` (`infoOnly=0`) d'un
+  joueur dont « attend la partie » n'est pas levé est retenu ; la demande de l'hôte à son sujet n'est
+  alors pas appliquée. Oublié à la fin du tour et au départ du suivant.
+- **Filet** : le `GameUpdate` de l'hôte (ID `0x5851cc3b`, le même dans tous les GameCore pris en
+  charge, Windows et macOS) efface sur un client toutes les marques de rechargement. L'hôte ne lance
+  un tour qu'une fois tout le monde chargé et contrôlé. Le début de tour vu par l'interface
+  viendrait trop tard : les ordres des autres joueurs peuvent arriver avant.
+- **Contrôle d'après chargement** : la fin d'une manche de synchro n'oublie plus, sur un client,
+  que ce contrôle est attendu par l'hôte ; elle arrive parfois avant la copie elle-même.
+
+- **Accroches** : l'entrée « process » de `NetSnapshotProcessed` (après `relink`, qui prend la même
+  case : son accroche est appelée à la suite) et le test de réception déjà remplacé. La fonction
+  « texte » de `NetGameCoreMessage` est seulement vérifiée : elle lit l'ID de l'ordre et sa taille
+  là où le proxy les lit. Tables : DX12 et DX11 de 1.0.12.74, 1.0.12.58 et 1.0.12.54 (Epic),
+  macOS arm64 et x86_64.
+- **Journal** : `reload: the host's request for player N came after the end of that player's load,
+  not applied` ; si le filet a servi, `reload: the host starts the turn, player(s) N no longer
+  counted as reloading`.
+- `reload_orders=off` retire aussi le filet : les marques sont alors effacées à la fin du tour.
+
+Pas encore essayé en partie. Les tests rejouent l'ordre des messages du rapport.
+
 ## Contrôles de synchro plus rapides : cache des hachages de l'hôte
 
 [cache_synchro](src/cache_synchro.rs) (`cache_synchro=on|verify|off`, `on` par défaut depuis la 0.15.0), **hôte

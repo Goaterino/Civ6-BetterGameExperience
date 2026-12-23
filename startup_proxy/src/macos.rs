@@ -310,6 +310,9 @@ unsafe fn installer() {
     if let Err(e) = relink::installer(mh, slide) {
         log(&format!("relink: {e}"));
     }
+    if let Err(e) = reload::installer_fin_de_chargement() {
+        log(&format!("reload: {e}"));
+    }
     if let Err(e) = logos::installer(mh, slide) {
         log(&format!("logos : {e}"));
     }
