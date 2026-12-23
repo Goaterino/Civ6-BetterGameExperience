@@ -119,6 +119,7 @@ unsafe extern "C" fn hook_etat(entree: usize, etat: i32) -> u64 {
 unsafe extern "C" fn hook_nouvelle_partie() -> usize {
     reset();
     super::depart::reset();
+    super::analyse_villes::reset();
     super::improvements::reset();
     super::rendements_empire::reset();
     super::wmd::reset();
@@ -142,6 +143,13 @@ pub fn garde() -> bool {
 /// Les deux détours sont posés : le chargeur complète alors MP_helper.lua, dont `garde` décide.
 pub fn pose() -> bool {
     T_GESTIONNAIRE.load(Ordering::Relaxed) != 0 && T_ETAT.load(Ordering::Relaxed) != 0
+}
+
+/// Le détour de `DllCreateGameContext` est posé : les correctifs qui y remettent leur état à zéro
+/// (`hook_nouvelle_partie`) peuvent compter sur lui.
+#[cfg_attr(target_arch = "x86_64", allow(dead_code))]
+pub fn nouvelle_partie_suivie() -> bool {
+    T_NOUVELLE_PARTIE.load(Ordering::Relaxed) != 0
 }
 
 /// L'export `DllCreateGameContext` saute au corps détourné ici.
@@ -175,7 +183,15 @@ pub unsafe fn installer(base: usize) -> Result<String, String> {
     ];
     let mut methode = "";
     for (f, tramp, accroche) in poses {
-        methode = patch::hook_with_trampoline_publie(base + f.adresse, f.prologue, accroche, tramp)?;
+        match patch::hook_with_trampoline_publie(base + f.adresse, f.prologue, accroche, tramp) {
+            Ok(m) => methode = m,
+            Err(e) => {
+                // Trampoline publié mais entrée non détournée : `pose` et `nouvelle_partie_suivie`
+                // ne doivent pas le compter.
+                tramp.store(0, Ordering::Release);
+                return Err(e);
+            }
+        }
     }
     Ok(format!("un joueur qui part garde un slot humain quand tous ont BGE au même niveau de protection des départs ({methode})"))
 }
