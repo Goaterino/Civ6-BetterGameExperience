@@ -1,6 +1,6 @@
-//! Game jobs under macOS: closes a race in the game's libtbb that lets a wait return while a job is still
-//! queued. It probably causes `__cxa_pure_virtual` crashes (SIGABRT in a "TBB" thread, at
-//! `Civ6_Exe_Child+0x8cbbec` in arm64); that link is **not proven**. README.md, "Forgotten jobs on macOS".
+//! Crash fix under macOS: SIGABRT in a "TBB" thread (`__cxa_pure_virtual`, at `Civ6_Exe_Child+0x8cbbec` in
+//! arm64). Closes a race in the game's libtbb that lets a wait return while a job is still queued. That
+//! the crashes come from it is probable, **not proven**. README.md, "Crash fix on macOS: forgotten jobs".
 //!
 //! `Platform::JobManager` hands its jobs to TBB with `task_arena::internal_spawn`, then waits for them and
 //! destroys them, often on its own stack.
