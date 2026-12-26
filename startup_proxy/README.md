@@ -1205,6 +1205,41 @@ piste 1.
   `sync_notes`), table `14104ead0` ; en DX11 .74 : `1407f5ac2`, `140dbc070`, `1407f53d0`,
   `14103f590`.
 
+## Forgotten jobs on macOS
+
+[macos_jobs.rs](src/macos_jobs.rs), macOS only. The game hands jobs to TBB, waits for them, then destroys them.
+Two crashes (2026-12-17 and 2026-12-26, M4 Pro) ended in `__cxa_pure_virtual` in a TBB thread, at
+`Civ6_Exe_Child+0x8cbbec`: a job was run after it was destroyed.
+
+**Cause of the early return.** In the game's libtbb (TBB 2017, interface 9006), `internal_spawn` stores the task,
+then reads the arena state with no full barrier in between. A thread that finds nothing can declare the arena empty
+at that moment, and nobody is woken for the task. The wait returns with the task still queued, and the next push
+runs it. That the two crashes come from this is probable, **not proven**.
+
+**Fix.** The exe's import of `internal_spawn` leads to `internal_enqueue`, which has the barrier and which
+`internal_spawn` already uses in some cases. No code is patched. Jobs start in the order they were sent instead of
+last first.
+
+**Checked** with the game's own libtbb, outside the game (arm64, second send aimed at the moment the arena is
+declared empty; test `race`, 20 s per path):
+
+| path | rounds | waits returned too early |
+|---|---|---|
+| original (`internal_spawn`) | 154,036 | 18 |
+| queue (`internal_enqueue`) | 223,249 | 0 |
+
+In the game (M4 Pro, one session, a test build that switched paths every 10 s and timed them, 5 minutes on
+each): 117.8 frames per second with the original path, 117.9 with the queue, close to the display's 120; 99 % of
+frames under 10.3 and 10.6 ms. Sending takes 0.075 ms per frame instead of 0.055, all threads together. The longest
+single send was 6.9 ms instead of 0.45; the longest frames were alike.
+
+x86_64: same gap and same barrier in the code, same symbols; built, **not run**.
+
+- `actif=off` installs nothing; `job_queue=off` in `rollover_proxy.cfg` turns off this fix alone. An unexpected
+  libtbb is left as it is.
+- Log: `jobs: sent through libtbb's queue (1 import(s))`.
+- Race test, with the game installed: `cargo test --release --no-default-features race -- --ignored --nocapture`.
+
 ## Compiler, tester, installer
 
 ```bash
