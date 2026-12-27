@@ -320,10 +320,10 @@ unsafe extern "C" fn post_load_hook(events: usize) -> u64 {
             "partie chargée : préférences d'IA de {cleared} grand(s) stratège(s) remises à zéro après leur lecture ; valeurs du profil retirées (joueur, nombre) : {profiles:?}"
         ));
     }
-    if !relecture::posee() {
-        log("partie chargée : analyseurs de résolutions non gardés (détours de la relecture absents)");
+    if !relecture::installed() {
+        log("loaded game: resolution analyzers not kept (re-read hooks missing)");
     } else if pol {
-        log(&format!("partie chargée : analyseurs de résolutions de {} joueur(s) gardés tels que sauvegardés", lock(&PLAYER_MARKS).len()));
+        log(&format!("loaded game: resolution analyzers of {} player(s) kept as saved", lock(&PLAYER_MARKS).len()));
     }
     lock(&PLAYER_MARKS).clear();
     r
@@ -402,9 +402,9 @@ unsafe extern "C" fn player_read_hook(stream: usize, player: usize, x2: usize, x
         lock(&PLAYER_MARKS).push((id, marks.clone()));
     }
     *lock(&READ_MARKS) = Some(marks);
-    relecture::garder_au_chargement(true);
+    relecture::keep_while_loading(true);
     let r = orig(stream, player, x2, x3);
-    relecture::garder_au_chargement(false);
+    relecture::keep_while_loading(false);
     *lock(&READ_MARKS) = None;
     r
 }

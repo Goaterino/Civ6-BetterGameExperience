@@ -176,7 +176,7 @@ const GS_PREFS_DEFAULT: usize = 0x440;
 
 static VISIBILITY: AtomicBool = AtomicBool::new(true);
 static LISTENERS: AtomicBool = AtomicBool::new(true);
-/// Joueurs lus, analyseurs gardés, depuis le dernier chargement.
+/// Players read with their analyzers kept, since the last load.
 static ANALYZERS: AtomicU32 = AtomicU32::new(0);
 static PREFERENCES: AtomicBool = AtomicBool::new(true);
 static BASE: AtomicUsize = AtomicUsize::new(0);

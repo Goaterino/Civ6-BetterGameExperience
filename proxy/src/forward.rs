@@ -83,8 +83,8 @@ pub(crate) fn real_module() -> usize {
         crate::conversions::on_gamecore_loaded(h);
         crate::empilement::on_gamecore_loaded(h);
         crate::vision_guerre::on_gamecore_loaded(h);
-        // Après le dernier module qui lève `ST_POL` : sans ces détours, `partie_chargee` (POL) ne garde
-        // pas les analyseurs, et la machine ne doit pas annoncer les correctifs POL.
+        // After the last module that sets `ST_POL`: without these hooks `partie_chargee` (POL) does not
+        // keep the analyzers, and this machine must not announce the POL fixes.
         crate::relecture::on_gamecore_loaded(h);
         if !crate::relecture::installed() {
             crate::STATUS.fetch_and(!crate::ST_POL, Ordering::Relaxed);

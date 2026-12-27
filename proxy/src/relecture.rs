@@ -129,8 +129,8 @@ pub fn installed() -> bool {
     BASE.load(Ordering::Relaxed) != 0
 }
 
-/// Autour de la lecture d'un joueur d'une partie chargée (`partie_chargee`) : ses analyseurs gardent
-/// les valeurs de la sauvegarde.
+/// Called around the read of a player of a loaded game (`partie_chargee`): its analyzers keep the
+/// values of the save.
 pub unsafe fn keep_while_loading(keep: bool) {
     if installed() {
         *(KEEP.load(Ordering::Relaxed) as *mut u8) = keep as u8;

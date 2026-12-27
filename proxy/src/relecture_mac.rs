@@ -23,7 +23,7 @@
 //!
 //! Chaque correction ne s'applique qu'à un objet en service (nombre non nul avant la lecture) : le
 //! chargement d'une partie reste celui du jeu d'origine, sauf la remise des analyseurs, que
-//! partie_chargee_mac.rs fait sauter aussi (`garder_au_chargement`, POL). Les détours sont donc posés
+//! partie_chargee_mac.rs fait sauter aussi (`keep_while_loading`, POL). Les détours sont donc posés
 //! même avec `relecture_fidele=off`. Les quatre fonctions sont vérifiées par leur empreinte avant d'en
 //! détourner une seule.
 
@@ -81,8 +81,8 @@ static TRAMPOLINES: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
 /// partie chargée : le relais saute la remise.
 static GARDER: AtomicU8 = AtomicU8::new(0);
 static RELACHE_FAIBLE: AtomicUsize = AtomicUsize::new(0);
-/// Les quatre détours sont là.
-static POSE: AtomicBool = AtomicBool::new(false);
+/// All four hooks are in place.
+static INSTALLED: AtomicBool = AtomicBool::new(false);
 static ACTIF: AtomicBool = AtomicBool::new(false);
 static LIGNES: AtomicU32 = AtomicU32::new(0);
 const MAX_LIGNES: u32 = 200;
@@ -164,23 +164,23 @@ unsafe extern "C-unwind" fn sur_boosts(flux: usize, gestionnaire: usize) -> usiz
 unsafe extern "C-unwind" fn sur_analyseurs(flux: usize, vecteur: usize) -> usize {
     let n: u32 = if vecteur != 0 { rd(vecteur + ANALYSEURS_NOMBRE) } else { 0 };
     let garder = ACTIF.load(Ordering::Relaxed) && n != 0;
-    let avant = GARDER.fetch_or(garder as u8, Ordering::Relaxed);
+    let before = GARDER.fetch_or(garder as u8, Ordering::Relaxed);
     let r = trampoline(2)(flux, vecteur);
-    GARDER.store(avant, Ordering::Relaxed);
+    GARDER.store(before, Ordering::Relaxed);
     if garder {
         dire(format!("re-read: {} resolution analyzer(s) kept the values they read", rd::<u32>(vecteur + ANALYSEURS_NOMBRE)));
     }
     r
 }
 
-pub fn posee() -> bool {
-    POSE.load(Ordering::Relaxed)
+pub fn installed() -> bool {
+    INSTALLED.load(Ordering::Relaxed)
 }
 
-/// Autour de la lecture d'un joueur d'une partie chargée (partie_chargee_mac.rs) : ses analyseurs
-/// gardent les valeurs de la sauvegarde.
-pub fn garder_au_chargement(garder: bool) {
-    GARDER.store((garder && posee()) as u8, Ordering::Relaxed);
+/// Called around the read of a player of a loaded game (partie_chargee_mac.rs): its analyzers keep the
+/// values of the save.
+pub fn keep_while_loading(keep: bool) {
+    GARDER.store((keep && installed()) as u8, Ordering::Relaxed);
 }
 
 /// Relais de la remise à zéro, posé à sa place par un saut : `GARDER` non nul -> reprise après
@@ -264,7 +264,7 @@ pub unsafe fn installer(base: usize, cfg: &str) -> Result<String, String> {
             return Err(format!("détour de {a:#x} : {e} ; relecture d'origine"));
         }
     }
-    POSE.store(true, Ordering::Relaxed);
+    INSTALLED.store(true, Ordering::Relaxed);
     log("re-read: 4 hooks installed");
     Ok(format!("posé ({methode}){}", if demande(cfg) { "" } else { ", relecture_fidele=off" }))
 }
@@ -343,17 +343,17 @@ mod tests {
         }
     }
 
-    /// Sans les détours, rien n'est gardé.
+    /// Without the hooks, nothing is kept.
     #[test]
-    fn analyseurs_au_chargement() {
-        garder_au_chargement(true);
+    fn analyzers_while_loading() {
+        keep_while_loading(true);
         assert_eq!(GARDER.load(Ordering::Relaxed), 0);
-        POSE.store(true, Ordering::Relaxed);
+        INSTALLED.store(true, Ordering::Relaxed);
         for on in [true, false] {
-            garder_au_chargement(on);
+            keep_while_loading(on);
             assert_eq!(GARDER.load(Ordering::Relaxed), on as u8);
         }
-        POSE.store(false, Ordering::Relaxed);
+        INSTALLED.store(false, Ordering::Relaxed);
     }
 
     #[test]
