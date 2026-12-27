@@ -896,7 +896,9 @@ les builds de diagnostic, pour comparer avec le jeu d'origine) :
   améliorations mémorisées des joueurs (seule la machine qui charge le faisait) ; les écouteurs
   d'événements connectés en fin de lecture d'un joueur le sont à son début, comme sur une machine qui
   n'a pas rechargé ; les préférences de grande stratégie de l'IA sont remises à zéro après la lecture,
-  comme dans une nouvelle partie (Sejong gardait −75 % de points de prophète).
+  comme dans une nouvelle partie (Sejong gardait −75 % de points de prophète) ; les analyseurs de
+  résolutions du Congrès mondial gardent les valeurs de la sauvegarde (l'IA les perdait, et ne
+  choisissait rien si le Congrès avait lieu au tour chargé).
 
 Côté client, avec un réglage (`relecture_fidele`, options avancées, section Performances, activé par défaut) : pas POL,
 un joueur peut le couper sans gêner les autres.
@@ -907,7 +909,7 @@ un joueur peut le couper sans gêner les autres.
   suivis par l'IA (`AI::Research`, `AI::CultureAi`) s'ajoutaient à ceux déjà là, et un analyseur de
   résolution du Congrès mondial remettait ses quatre derniers champs à zéro après les avoir lus. Les
   listes sont vidées avant la lecture, la remise à zéro est sautée. Le chargement d'une partie, qui
-  lit dans des objets neufs, ne change pas.
+  lit dans des objets neufs, ne change pas (sauf la remise à zéro, voir `partie_chargee`).
 
 Voir aussi `reparation_synchro`, `relecture_sur_place` et `maths_communes` dans
 [startup_proxy](../startup_proxy/README.md).

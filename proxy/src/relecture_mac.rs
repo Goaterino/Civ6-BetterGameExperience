@@ -1,8 +1,9 @@
 //! Une variable relue sur place redevient ce que l'hôte a écrit, sous macOS : le pendant de
 //! relecture.rs (voir son en-tête : pourquoi trois lectures d'AutoArchive, écrites pour un objet
 //! neuf, ne rendent pas ce que l'hôte a écrit quand le client les relit dans un objet en service,
-//! par un delta ou des données de création). Même réglage (`relecture_fidele=off` pour couper),
-//! mêmes lignes de journal ; le client seulement, pas un correctif POL.
+//! par un delta ou des données de création). Même réglage (`relecture_fidele=off` coupe ces trois
+//! corrections, pas les détours), mêmes lignes de journal ; le client seulement, pas un correctif POL,
+//! sauf ce que partie_chargee_mac.rs en fait (plus bas).
 //!
 //! Relevé dans GameCore_XP2 de Civ6 Aspyr 1.4.6, les deux tranches. Chaque variable est trouvée par
 //! son nom (chaîne en arm64, immédiat en x86_64) dans le constructeur de son objet, puis sa table :
@@ -21,8 +22,10 @@
 //!   relais la saute pendant la relecture d'un vecteur en service.
 //!
 //! Chaque correction ne s'applique qu'à un objet en service (nombre non nul avant la lecture) : le
-//! chargement d'une partie reste celui du jeu d'origine. Les quatre fonctions sont vérifiées par
-//! leur empreinte avant d'en détourner une seule.
+//! chargement d'une partie reste celui du jeu d'origine, sauf la remise des analyseurs, que
+//! partie_chargee_mac.rs fait sauter aussi (`garder_au_chargement`, POL). Les détours sont donc posés
+//! même avec `relecture_fidele=off`. Les quatre fonctions sont vérifiées par leur empreinte avant d'en
+//! détourner une seule.
 
 use super::journal::log;
 use super::patch;
@@ -74,9 +77,12 @@ const BOOSTS_NOMBRE: usize = 0x18;
 const ANALYSEURS_NOMBRE: usize = 0x10;
 
 static TRAMPOLINES: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
-/// Non nul pendant la relecture d'un vecteur d'analyseurs en service : le relais saute la remise.
+/// Non nul pendant la relecture d'un vecteur d'analyseurs en service, ou la lecture d'un joueur d'une
+/// partie chargée : le relais saute la remise.
 static GARDER: AtomicU8 = AtomicU8::new(0);
 static RELACHE_FAIBLE: AtomicUsize = AtomicUsize::new(0);
+/// Les quatre détours sont là.
+static POSE: AtomicBool = AtomicBool::new(false);
 static ACTIF: AtomicBool = AtomicBool::new(false);
 static LIGNES: AtomicU32 = AtomicU32::new(0);
 const MAX_LIGNES: u32 = 200;
@@ -158,13 +164,23 @@ unsafe extern "C-unwind" fn sur_boosts(flux: usize, gestionnaire: usize) -> usiz
 unsafe extern "C-unwind" fn sur_analyseurs(flux: usize, vecteur: usize) -> usize {
     let n: u32 = if vecteur != 0 { rd(vecteur + ANALYSEURS_NOMBRE) } else { 0 };
     let garder = ACTIF.load(Ordering::Relaxed) && n != 0;
-    GARDER.store(garder as u8, Ordering::Relaxed);
+    let avant = GARDER.fetch_or(garder as u8, Ordering::Relaxed);
     let r = trampoline(2)(flux, vecteur);
-    GARDER.store(0, Ordering::Relaxed);
+    GARDER.store(avant, Ordering::Relaxed);
     if garder {
         dire(format!("re-read: {} resolution analyzer(s) kept the values they read", rd::<u32>(vecteur + ANALYSEURS_NOMBRE)));
     }
     r
+}
+
+pub fn posee() -> bool {
+    POSE.load(Ordering::Relaxed)
+}
+
+/// Autour de la lecture d'un joueur d'une partie chargée (partie_chargee_mac.rs) : ses analyseurs
+/// gardent les valeurs de la sauvegarde.
+pub fn garder_au_chargement(garder: bool) {
+    GARDER.store((garder && posee()) as u8, Ordering::Relaxed);
 }
 
 /// Relais de la remise à zéro, posé à sa place par un saut : `GARDER` non nul -> reprise après
@@ -201,9 +217,6 @@ fn relais_remise(garder: usize, reprise: usize, constante: &[u8; 16]) -> Vec<u8>
 }
 
 pub unsafe fn installer(base: usize, cfg: &str) -> Result<String, String> {
-    if !demande(cfg) {
-        return Ok("relecture_fidele=off, aucun détour".into());
-    }
     let j = &JEU;
     for (a, n, e, _) in [j.operations, j.boosts, j.analyseurs, j.analyseur] {
         if fnv(std::slice::from_raw_parts((base + a) as *const u8, n)) != e {
@@ -241,7 +254,7 @@ pub unsafe fn installer(base: usize, cfg: &str) -> Result<String, String> {
     } else {
         patch::branche(remise, page).ok_or("relais hors de portée, aucun détour")?.to_vec()
     };
-    ACTIF.store(true, Ordering::Relaxed);
+    ACTIF.store(demande(cfg), Ordering::Relaxed);
     let methode = patch::write_code(remise, &saut)?;
     let crochets = [sur_operations as *const () as usize, sur_boosts as *const () as usize, sur_analyseurs as *const () as usize];
     for (i, ((a, _, _, prologue), crochet)) in [j.operations, j.boosts, j.analyseurs].into_iter().zip(crochets).enumerate() {
@@ -251,8 +264,9 @@ pub unsafe fn installer(base: usize, cfg: &str) -> Result<String, String> {
             return Err(format!("détour de {a:#x} : {e} ; relecture d'origine"));
         }
     }
+    POSE.store(true, Ordering::Relaxed);
     log("re-read: 4 hooks installed");
-    Ok(format!("posé ({methode})"))
+    Ok(format!("posé ({methode}){}", if demande(cfg) { "" } else { ", relecture_fidele=off" }))
 }
 
 #[cfg(test)]
@@ -327,6 +341,19 @@ mod tests {
             assert_eq!(u64::from_le_bytes(r[0x28..0x30].try_into().unwrap()), 0x2222);
             assert_eq!(&r[0x0c..0x18], ARM.remise_octets);
         }
+    }
+
+    /// Sans les détours, rien n'est gardé.
+    #[test]
+    fn analyseurs_au_chargement() {
+        garder_au_chargement(true);
+        assert_eq!(GARDER.load(Ordering::Relaxed), 0);
+        POSE.store(true, Ordering::Relaxed);
+        for on in [true, false] {
+            garder_au_chargement(on);
+            assert_eq!(GARDER.load(Ordering::Relaxed), on as u8);
+        }
+        POSE.store(false, Ordering::Relaxed);
     }
 
     #[test]
