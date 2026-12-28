@@ -127,6 +127,8 @@ mod debit;
 mod relink;
 #[path = "macos_logos.rs"]
 mod logos;
+#[path = "macos_chargement.rs"]
+mod chargement;
 #[path = "rapport_texte.rs"]
 mod rapport_texte;
 #[path = "macos_rapport.rs"]
@@ -320,6 +322,9 @@ unsafe fn installer() {
     }
     if let Err(e) = logos::installer(mh, slide) {
         log(&format!("logos : {e}"));
+    }
+    if let Err(e) = chargement::installer(mh, slide) {
+        log(&format!("load: {e}"));
     }
     if std::env::var_os("BGE_DIAG_FICHIERS").is_some() {
         lua::diag_fichiers(mh, slide);
