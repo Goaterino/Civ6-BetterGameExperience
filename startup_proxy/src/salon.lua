@@ -1166,6 +1166,11 @@ do
 				BGD_Journal("config: « Prêt » gardé (configuration identique)");
 				return;
 			end
+			if pret == true then
+				-- Ready is for the settings of now. Those seen when the lobby opened can have options that
+				-- the game dropped since, without GameConfigChanged: the first Ready was lost.
+				BGD.cfgVue = BGD.Empreinte() or BGD.cfgVue;
+			end
 			local avant = Network.IsGameHost() and pret == true and not BGD_HotePret();
 			local r = base(pret, ...);
 			if avant and BGD_HotePret() then
