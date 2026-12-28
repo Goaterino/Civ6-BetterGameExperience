@@ -615,7 +615,9 @@ mod tests {
         assert!(patch_in_game_lua(b"Initialize();").starts_with(b"Initialize();\r\n-- "));
         for &(_, name) in PARTIE_NATIVES {
             let name = std::str::from_utf8(&name[..name.len() - 1]).unwrap();
-            assert!(PARTIE_BLOCK.contains(name), "{name} posée mais pas utilisée");
+            // Dans le même InGame.lua, le bloc du proxy de GameCore se sert aussi de ces natives.
+            let depart = include_str!("../../proxy/src/ui_depart.lua");
+            assert!(PARTIE_BLOCK.contains(name) || depart.contains(name), "{name} posée mais pas utilisée");
         }
         assert!(patch_setup_parameters_lua(b"x = 1").starts_with(b"x = 1\r\n-- "));
         let src = b"for i, row in ipairs(q) do\r\n\t\tparameter_queries[row.ParameterQueryId] = row;\r\n\tend";

@@ -1134,7 +1134,7 @@ mod tests {
         assert!(patch(r"C:\x\ActionPanel_Expansion2.lua", b"x").is_none(), "il inclut ActionPanel.lua, qui reçoit le bloc");
         for (name, _) in NATIVES {
             let name = std::str::from_utf8(&name[..name.len() - 1]).unwrap();
-            assert!(BLOC_PARTIE.contains(name) || BLOC_CHAT.contains(name), "{name} posée mais pas utilisée");
+            assert!([BLOC_PARTIE, BLOC_PANNEAU, BLOC_CHAT].iter().any(|b| b.contains(name)), "{name} posée mais pas utilisée");
         }
         for (name, _) in NATIVES_ACCORDS {
             let name = std::str::from_utf8(&name[..name.len() - 1]).unwrap();

@@ -389,8 +389,9 @@ Deux corrections :
    forcée par l'hôte y marche aussi. Un joueur rechargé seul et une sauvegarde chargée gardent un
    premier tour sans limite.
 
-Tests hors jeu : `lua proxy/tests/test_ui_depart.lua`, et `reload_all_regle.rs`. À vérifier en partie :
-l'annulation vue par les autres joueurs, et la fin au minuteur du tour qui suit un rechargement de tous.
+Tests hors jeu : `lua proxy/tests/test_ui_depart.lua`, et `reload_all_regle.rs`. Essayé en
+partie le 2026-12-28, hôte seul (`reload_test=5`) : le tour 6 a fini au minuteur, 35 s. À vérifier en
+partie : l'annulation, et les deux corrections à plusieurs joueurs.
 
 ### Diplomatie reçue pendant le passage de tour : la cause dans GameCore
 

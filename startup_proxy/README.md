@@ -1168,7 +1168,7 @@ tour, par le vrai chemin (`start`). Le réglage est relu à chaque fin de tour :
 le jeu. Déclenché par la réponse de l'hôte à sa propre manche de synchro, qui arrive même sans client
 (manche ouverte, `+0x3c`). Une seule fois par tour ; pour recommencer, mettre un autre tour. Journal :
 `reload: test (reload_test=N): started`, ou `not possible (state S)` (valeurs de
-`Civ6Proxy_ReloadAllState`). Pas encore essayé en partie.
+`Civ6Proxy_ReloadAllState`). Essayé en partie le 2026-12-28, hôte seul (DX12 1.0.12.74, Proton).
 
 ## Contrôles de synchro plus rapides : cache des hachages de l'hôte
 
