@@ -125,6 +125,8 @@ mod pings_texte;
 mod debit;
 #[path = "macos_relink.rs"]
 mod relink;
+#[path = "macos_background_saves.rs"]
+mod background_saves;
 #[path = "macos_logos.rs"]
 mod logos;
 #[path = "macos_chargement.rs"]
@@ -319,6 +321,9 @@ unsafe fn installer() {
     }
     if let Err(e) = jobs::install(mh, slide) {
         log(&format!("jobs: {e}"));
+    }
+    if let Err(e) = background_saves::install(mh, slide) {
+        log(&format!("background saves: {e}"));
     }
     if let Err(e) = logos::installer(mh, slide) {
         log(&format!("logos : {e}"));
