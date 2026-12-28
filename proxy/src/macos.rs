@@ -105,6 +105,10 @@ mod executions;
 mod relecture;
 #[path = "spectateurs_calcul.rs"]
 mod spectateurs_calcul;
+#[path = "trade_window.rs"]
+mod trade_window;
+#[path = "trade_window_mac.rs"]
+mod trade_window_mac;
 #[cfg(test)]
 #[path = "cibles_mac.rs"]
 mod cibles;
@@ -273,6 +277,11 @@ unsafe fn poser_correctifs() {
         Err(e) => log(&format!("conversions : {e}")),
     }
     let cfg = journal::data_dir().and_then(|d| std::fs::read_to_string(d.join("rollover_proxy.cfg")).ok()).unwrap_or_default();
+    // No bit: it only keeps this machine equal to the others (trade_window_mac.rs).
+    match trade_window_mac::installer(base, &cfg) {
+        Ok(m) => log(&format!("trade window: {m}")),
+        Err(e) => log(&format!("trade window: {e}")),
+    }
     // Propre au Mac, hors correctifs POL : posé sauf `hachage_pc=off`.
     if hachage::demande(&cfg) {
         match hachage::installer(base) {
