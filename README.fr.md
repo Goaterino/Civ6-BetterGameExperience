@@ -102,7 +102,8 @@ Pour un menu (état, réinstallation, canal pré-release), lancez
 
 La version macOS est encore en test. Tous les correctifs **[tous les joueurs]** sont portés : joueurs
 Mac et Windows peuvent jouer ensemble avec ces correctifs actifs. La plupart des ajouts d'interface
-restent pour l'instant réservés à Windows.
+restent pour l'instant réservés à Windows. Les [raccourcis des épingles](map_pins/README.md)
+sont disponibles en préversion sur Mac. Maj+A, Maj+D et Maj+S restent à vérifier en partie.
 
 1. Fermez Civilization VI.
 2. Téléchargez `BetterGameExperience_V<version>_macOS.zip` depuis la [dernière release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest)

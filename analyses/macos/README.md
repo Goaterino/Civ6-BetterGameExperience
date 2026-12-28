@@ -258,6 +258,7 @@ GameCore, exe : l'exe du jeu).
 | les 15 correctifs POL de GameCore (citoyens… départ simultané) | GC | oui | portés, arm64 et x86_64 | — |
 | `conversions` | GC | oui | **porté le 2026-12-17** (conversions_mac.rs) | essai en partie |
 | `ui` (boutons d'attaque, congrès, MPH, BSM, correctifs en texte seul) | Lua/XML | non | portés (macos_ui, macos_congres, macos_mph, macos_bsm) | — |
+| Épingles de carte (`ui_epingles`, `ui_epingles_touches`) | Lua | non | mêmes blocs que sous Windows, via `macos_ui` et l'onglet commun | vérifier Maj+A/D/S, le double clic et le clavier en partie |
 | `mods_ui` (reprises des mods du Workshop) | Lua/XML | non | portés (macos_mods) | — |
 | `avancement`, `debordement`, badge des quartiers | GC | non | portés (avancement_mac.rs) | — |
 | salon, options, rapport, logos, version au menu | exe | — | portés (macos_salon, macos_options, macos_rapport, macos_logos) | — |

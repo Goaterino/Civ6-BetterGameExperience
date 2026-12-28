@@ -206,6 +206,16 @@ Session `map_pins/runs/20261030-234301`, de 46 à 75 épingles (0:29→49, 2:17�
 les épingles : environ 21 ms par diffusion à 75 épingles, dont 13 ms pour la liste MPH ;
 `GetMapPins` passe de 324 à 527 appels par reconstruction.
 
+## Raccourcis et fenêtre d'épingle
+
+Sur Windows (y compris sous Proton) et macOS, le réglage `ui_epingles_touches` de l'onglet
+BetterGameExperience active Maj+A (ouvrir), Maj+D (supprimer son épingle), Maj+S (masquer ou
+afficher) et le double clic sur une icône pour valider. Même désactivé, Entrée valide sans finir
+le tour et la carte reprend le clavier à la fermeture. Le réglage `ui_epingles` reste indépendant.
+
+Sur Mac, la version de test utilise les touches du jeu (`Keys.A`, `Keys.D`, `Keys.S`) et
+`IsShiftDown()` à la réception de `KeyUp`. La détection de Maj à cet instant reste à vérifier en jeu.
+
 ## Corrections : `ui_epingles=on` (proxy, actif par défaut)
 
 Le lag n'a pas été reproduit, mais ce travail est inutile et ne coûte rien à retirer. Le proxy ajoute

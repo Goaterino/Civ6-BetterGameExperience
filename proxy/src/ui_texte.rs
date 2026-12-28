@@ -57,7 +57,7 @@ pub fn patch_avancement(src: &[u8]) -> Result<Vec<u8>, String> {
 pub(crate) const LUA_BLOCK: &str = include_str!("ui_boutons.lua");
 pub(crate) const XML_BLOCK: &str = include_str!("ui_boutons.xml");
 pub(crate) const MESURE_BLOCK: &str = include_str!("ui_epingles.lua");
-pub(crate) static TOUCHES: AtomicBool = AtomicBool::new(cfg!(windows));
+pub(crate) static TOUCHES: AtomicBool = AtomicBool::new(true);
 pub(crate) const TOUCHES_BLOCK: &str = include_str!("ui_epingles_touches.lua");
 pub(crate) const FENETRE_BLOCK: &str = include_str!("ui_epingles_fenetre.lua");
 pub(crate) const OPTI_BLOCK: &str = include_str!("ui_epingles_opti.lua");
@@ -577,6 +577,17 @@ pub fn patch_epingles_fenetre(src: &[u8], double_clic: bool) -> Result<Vec<u8>, 
 
 fn patch_map_pin_popup(src: &[u8]) -> Result<Vec<u8>, String> {
     patch_epingles_fenetre(src, TOUCHES.load(Ordering::Relaxed))
+}
+
+#[cfg(test)]
+#[test]
+fn fenetre_epingles_sans_raccourcis() {
+    let src = FENETRE_NAMES.join("\n");
+    let out = patch_epingles_fenetre(src.as_bytes(), false).unwrap();
+    let texte = String::from_utf8(out).unwrap();
+    assert!(texte.contains("local EpinglesFenetre_DoubleClic = false;"));
+    assert!(texte.contains("DropFocus()"));
+    assert!(texte.contains("Keys.VK_RETURN"));
 }
 
 pub fn patch_epingles(src: &[u8], ctx: &str, opti: bool, touches: bool, mesure: bool) -> Vec<u8> {
