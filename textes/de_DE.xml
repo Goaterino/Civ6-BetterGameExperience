@@ -225,10 +225,10 @@
 			<Text>Kartenmarkierungen und ihre Liste werden nicht mehr neu aufgebaut, wenn sich nichts geändert hat: weniger Ruckler im Mehrspielermodus.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="de_DE">
-			<Text>Tastenkürzel für Kartenmarkierungen</Text>
+			<Text>Kartenmarkierungen: Kürzel und automatisches Entfernen</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="de_DE">
-			<Text>Umschalt+A öffnet das Markierungsfenster für das Feld unter dem Mauszeiger, Umschalt+D löscht dort eure Markierung, und Umschalt+S blendet alle Kartenmarkierungen aus oder ein. Im Fenster bestätigt ein Doppelklick auf ein Symbol die Auswahl. Es sind die Tasten von Detailed Map Tacks, das bei Aktivierung seine eigenen Tastenkürzel verwendet. Das Ausblenden betrifft nur euren Bildschirm.</Text>
+			<Text>Umschalt+A öffnet das Markierungsfenster unter dem Mauszeiger. Ein Doppelklick bestätigt das Symbol. Umschalt+D löscht dort eure Markierung. Umschalt+S blendet Markierungen nur bei euch ein oder aus. Wenn ihr eine Stadt gründet oder einen Bezirk oder ein Wunder platziert, verschwindet eure Planungsmarkierung auf diesem Feld. Eine Modernisierung entfernt nur die passende Markierung. Detailed Map Tacks verwendet eigene Kürzel und Löscheinstellungen.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="de_DE">
 			<Text>Ganze Karte von Anfang an</Text>

@@ -10,7 +10,8 @@
 --   équipe) ne reconstruit rien chez lui : son drapeau et sa ligne seraient cachés ;
 -- - pendant une reconstruction des drapeaux, MapPinFlag.GetMapPin lit une seule fois la table
 --   GetMapPins() de chaque joueur, au lieu d'environ 7 fois par drapeau ;
--- - la liste, fermée, n'est reconstruite qu'à son ouverture.
+-- - une suppression retire seulement les drapeaux et les lignes concernés ; pour les autres
+--   changements, la liste fermée n'est reconstruite qu'à son ouverture.
 -- Le bloc peut s'exécuter plusieurs fois dans un même contexte (fichier de base inclus par un mod,
 -- puis le mod) : une fonction déjà enveloppée ne l'est pas deux fois. Tout s'exécute sous pcall ; un
 -- échec écrit `EpinglesOpti <fichier> echec <erreur>` et laisse le script hôte intact.
@@ -29,26 +30,61 @@ local EpinglesOpti_Ok, EpinglesOpti_Err = pcall(function()
 		return select("#", ...), { ... };
 	end
 
-	-- Ce que les drapeaux et la liste affichent des épingles des joueurs `ids`, en une chaîne. Les
-	-- épingles invisibles pour le joueur local n'y entrent pas : le jeu cache leur drapeau et leur
-	-- ligne, et les range après les visibles d'une case (SortPinStack), sans décaler celles-ci.
-	local function Signature(ids)
-		local localID = Game.GetLocalPlayer();
-		local parts = {};
+	-- Keep values, never pin objects: receiving a configuration replaces its pins.
+	local function Snapshot(ids, cache)
+		local view = { viewer = Game.GetLocalPlayer(), roster = table.concat(ids, ",") };
 		for _, id in ipairs(ids) do
 			local cfg = PlayerConfigurations[id];
-			if cfg ~= nil then
-				parts[#parts + 1] = "#" .. id;
-				for pinID, pin in pairs(cfg:GetMapPins()) do
-					if pin:IsVisible(localID) then
-						parts[#parts + 1] = table.concat({ id, pinID, pin:GetHexX(), pin:GetHexY(), tostring(pin:GetName()),
-							tostring(pin:GetIconName()) }, "\1");
+			if cfg then
+				local pins = {};
+				view[id] = pins;
+				local live = cfg:GetMapPins();
+				if cache then cache[id] = live; end
+				for key, pin in pairs(live) do
+					if pin:IsVisible(view.viewer) then
+						pins[key] = { x = pin:GetHexX(), y = pin:GetHexY(), name = pin:GetName(), icon = pin:GetIconName() };
 					end
 				end
 			end
 		end
-		table.sort(parts);
-		return localID .. "\2" .. table.concat(parts, "\2");
+		return view;
+	end
+
+	-- Only the sender's configuration changed. Leave additions, edits and visibility changes to the game.
+	local function ApplyRemovals(ids, player, remove)
+		local view = S.drawn;
+		if not view or view.viewer ~= Game.GetLocalPlayer() or view.roster ~= table.concat(ids, ",") then return false; end
+		local old = view[player];
+		if not old then
+			for _, id in ipairs(ids) do
+				if id == player and PlayerConfigurations[id] then return false; end
+			end
+			return player ~= nil and player >= 0;
+		end
+		if not PlayerConfigurations[player] then return false; end
+		local pins = PlayerConfigurations[player]:GetMapPins();
+		for id, pin in pairs(pins) do
+			local prev = old[id];
+			if pin:IsVisible(view.viewer) then
+				if not prev or prev.x ~= pin:GetHexX() or prev.y ~= pin:GetHexY()
+					or prev.name ~= pin:GetName() or prev.icon ~= pin:GetIconName() then return false; end
+			elseif prev then
+				return false;
+			end
+		end
+		local gone;
+		for id in pairs(old) do
+			if not pins[id] then
+				gone = gone or {};
+				gone[#gone + 1] = id;
+			end
+		end
+		if not gone then return true; end
+		local ok, removed = pcall(remove, player, gone, old);
+		S.cache = nil;
+		if not ok or not removed then return false; end
+		for _, id in ipairs(gone) do old[id] = nil; end
+		return true;
 	end
 
 	-- Joueurs dont MapPinManager dessine les épingles (Refresh), et ceux de la liste (BuildMapPinList).
@@ -113,57 +149,105 @@ local EpinglesOpti_Ok, EpinglesOpti_Err = pcall(function()
 			S.wrapped[w] = true;
 			MapPinFlag.GetMapPin = w;
 		end
+		-- Remember the order while all pins are valid. Never ask a deleted stack member for its ID.
+		if type(SortPinStack) == "function" and not S.wrapped[SortPinStack] then
+			local sort = SortPinStack;
+			SortPinStack = function(stack)
+				sort(stack);
+				if #stack > 1 then
+					local order = {};
+					for i, pin in ipairs(stack) do
+						order[i] = { player = pin:GetPlayerID(), id = pin:GetID() };
+					end
+					S.order[stack] = order;
+				end
+			end;
+			S.wrapped[SortPinStack] = true;
+		end
+		local function RemoveFlags(player, gone, old)
+			if not m_MapPinStacks or not GetMapPinFlag then return false; end
+			local w, h = Map.GetGridSize();
+			for _, id in ipairs(gone) do
+				local pin = old[id];
+				local stack = m_MapPinStacks[pin.y % h][pin.x % w];
+				local flag = GetMapPinFlag(player, id);
+				if not flag or not stack then return false; end
+				local order = S.order[stack];
+				if not order then
+					if #stack ~= 1 then return false; end
+					table.remove(stack);
+				else
+					local at = 1;
+					while order[at] and (order[at].player ~= player or order[at].id ~= id) do at = at + 1; end
+					if not order[at] then return false; end
+					table.remove(order, at);
+					table.remove(stack, at);
+					for i = at, #order do
+						local other = order[i];
+						local live = PlayerConfigurations[other.player]:GetMapPinID(other.id);
+						if live and live:IsVisible(S.drawn.viewer) then
+							stack[i] = live;
+							S.cache = { [other.player] = { [other.id] = live } };
+							GetMapPinFlag(other.player, other.id):UpdatePosition();
+							S.cache = nil;
+						end
+					end
+				end
+				flag:destroy();
+			end
+			return true;
+		end
 		if type(Refresh) == "function" and not S.wrapped[Refresh] then
 			Refresh = Around(Refresh, function()
-				S.drawn = S.pending or Signature(HumanIDs());
-				S.pending = nil;
-				S.cache = {};
+				S.cache, S.order = {}, {};
+				S.drawn = Snapshot(HumanIDs(), S.cache);
 			end, function()
 				S.cache = nil;
 			end);
 		end
 		OnPlayerInfoChanged = Rewire(OnPlayerInfoChanged, function(base)
 			return function(playerID, ...)
-				local sig = Signature(HumanIDs());
-				if sig == S.drawn then
-					return;
-				end
-				S.pending = sig;
+				if ApplyRemovals(HumanIDs(), playerID, RemoveFlags) then return; end
 				return base(playerID, ...);
 			end
 		end);
 	elseif CTX == "mappinlistpanel.lua" then
 		local panel = ContextPtr:LookUpControl("/InGame/MinimapPanel/MapPinListPanel");
-		if type(BuildMapPinList) == "function" and not S.wrapped[BuildMapPinList] then
-			BuildMapPinList = Around(BuildMapPinList, function()
-				S.drawn = S.pending or Signature(MajorIDs());
-				S.pending = nil;
-				S.dirty = false;
-			end, function() end);
+		local function RemoveRows(player, gone)
+			local rows = m_playerMapPins and m_playerMapPins[player];
+			if not rows then return false; end
+			local stack = Controls.MapPinEntryStack;
+			for _, id in ipairs(gone) do
+				if not rows[id] then return false; end
+				stack:DestroyChild(rows[id].Root);
+				rows[id] = nil;
+			end
+			-- Same height limit as BuildMapPinList in Base and MPH.
+			stack:CalculateSize();
+			Controls.MapPinScrollPanel:SetSizeY(math.min(15 * 25 - 1, stack:GetSizeY()));
+			Controls.MapPinStack:CalculateSize();
+			return true;
 		end
-		-- Panneau fermé : on note qu'il faut reconstruire, et on le fait à l'ouverture.
-		local function OnUpdate()
-			if panel ~= nil and not panel:IsHidden() then
-				ContextPtr:ClearUpdate();
-				if S.dirty then
-					BuildMapPinList();
-				end
+		if type(BuildMapPinList) == "function" and not S.wrapped[BuildMapPinList] then
+			local function Remember()
+				S.drawn = Snapshot(MajorIDs());
+				S.dirty = false;
+			end
+			Remember(); -- Initialize already built the list.
+			BuildMapPinList = Around(BuildMapPinList, Remember, function() end);
+			if panel and panel.RegisterWhenShown then
+				panel:RegisterWhenShown(function()
+					if S.dirty then BuildMapPinList(); end
+				end);
 			end
 		end
 		OnPlayerInfoChanged = Rewire(OnPlayerInfoChanged, function(base)
 			return function(playerID, ...)
-				local sig = Signature(MajorIDs());
-				if sig == S.drawn and not S.dirty then
+				if not S.dirty and ApplyRemovals(MajorIDs(), playerID, RemoveRows) then return; end
+				if panel and panel.RegisterWhenShown and panel:IsHidden() then
+					S.dirty = true;
 					return;
 				end
-				if panel ~= nil and panel:IsHidden() then
-					if not S.dirty then
-						S.dirty = true;
-						ContextPtr:SetUpdate(OnUpdate);
-					end
-					return;
-				end
-				S.pending = sig;
 				return base(playerID, ...);
 			end
 		end);

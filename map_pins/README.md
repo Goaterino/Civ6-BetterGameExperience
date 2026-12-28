@@ -223,24 +223,24 @@ Le lag n'a pas été reproduit, mais ce travail est inutile et ne coûte rien à
 (et de ses versions DMT ou CQUI) et de `MapPinListPanel.lua` (base ou MPH), avant le bloc de mesure
 s'il est actif. Rien ne change sur le réseau, et les autres joueurs n'ont rien à installer.
 
-- **Pas de reconstruction quand rien n'a changé.** `OnPlayerInfoChanged` calcule une signature de ce
-  que les drapeaux, ou la liste, affichent : pour chaque joueur concerné et chaque épingle visible du
-  joueur local, la position, le nom et l'icône. Si elle n'a pas changé depuis la dernière
-  reconstruction, on ne fait rien. Cela couvre les diffusions qui ne touchent aucune épingle (votes,
-  pause et contrôle des déconnexions de MPH), les doublons identiques, et les épingles que le joueur
-  local ne voit pas : une épingle privée, ou partagée avec une autre équipe, ne coûte aux autres que
+- **Pas de reconstruction quand rien n'a changé.** `OnPlayerInfoChanged` compare les épingles visibles
+  de l'expéditeur aux valeurs affichées (position, nom et icône). Si rien n'a changé, on ne fait rien.
+  Cela couvre les diffusions qui ne touchent aucune épingle (votes, pause et contrôle des déconnexions
+  de MPH), les doublons identiques et les épingles que le joueur local ne voit pas : une épingle privée, ou partagée avec une autre équipe, ne coûte aux autres que
   ce passage. Le jeu cache leur drapeau et leur ligne, et range ces épingles après les visibles
   d'une case (`SortPinStack`), sans décaler celles-ci. Une épingle qui devient visible ou invisible
-  entre dans la signature ou en sort, et reconstruit. Le coût est un passage sur les épingles, au lieu
+  déclenche une reconstruction. Le coût est un passage sur les épingles, au lieu
   de tout détruire et recréer.
+- **Suppression seule.** Chez l'expéditeur et les destinataires, seuls les drapeaux et les lignes
+  des épingles supprimées sont retirés. Sur une case partagée, les drapeaux suivants se recentrent.
+  La liste recalcule sa taille une fois pour tout le lot.
 - **Une lecture de `GetMapPins()` par joueur et par reconstruction.** Pendant `Refresh`,
   `MapPinFlag.GetMapPin` lit la table du joueur dans un cache vidé à la fin, même en cas d'erreur. On
   passe d'environ 7 lectures par drapeau à une par joueur, de `n²` à `n`. Hors `Refresh`, rien ne
   change.
 - **La liste fermée attend son ouverture.** Le panneau est masqué par son conteneur dans
-  MinimapPanel (`/InGame/MinimapPanel/MapPinListPanel`). Fermé, un changement pose une mise à jour par
-  image (`ContextPtr:SetUpdate`), qui reconstruit la liste dès qu'il s'ouvre puis se retire. Si ce
-  contrôle est introuvable, seule la signature s'applique.
+  MinimapPanel (`/InGame/MinimapPanel/MapPinListPanel`). Le rappel `RegisterWhenShown` du
+  conteneur reconstruit la liste à l'ouverture si un ajout ou une modification l'exige.
 - **Non retenu.** Le bandeau des dirigeants : savoir de façon fiable ce qui a changé dans la
   configuration est difficile, pour un gain de 3,5 ms. La double diffusion : le jeu de base ne diffuse
   qu'une fois. DMT, absent de nos parties : il faudrait mémoriser la table désérialisée tant que
@@ -252,6 +252,16 @@ ou supprimée, le cache, l'erreur dans `Refresh`, le double
 chargement base puis mod, la liste fermée puis ouverte, et la mesure par-dessus. En jeu, `Lua.log`
 doit montrer `EpinglesOpti <fichier> actif`, et le bloc de mesure doit voir moins de
 reconstructions et moins d'appels à `GetMapPins`.
+
+## Retrait des projets : `ui_epingles_touches=on`
+
+Après `LoadGameViewStateDone`, [ui_epingles_plans.lua](../proxy/src/ui_epingles_plans.lua) écoute
+`CityAddedToMap`, `DistrictAddedToMap`, `BuildingAddedToMap` (merveilles) et `ImprovementAddedToMap`.
+La pose suffit, même sans production. À la fin du lot (`GameCoreEventPublishComplete`), une lecture
+des épingles du joueur local suffit pour toutes les cases concernées. Seuls ses projets sur ses
+cases visibles sont retirés, et pour un aménagement, seulement l'épingle correspondante. Les symboles
+restent. Une seule diffusion si au moins une suppression a réussi. Detailed Map Tacks garde la main
+quand il est actif. Test hors jeu : `lua proxy/tests/test_ui_epingles_plans.lua`.
 
 ## Épingles aux bords de la carte : `ui_carte_entiere=on`
 

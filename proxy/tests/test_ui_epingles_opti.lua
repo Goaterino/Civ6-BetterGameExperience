@@ -34,6 +34,8 @@ for i = 0, 2 do pins[1][i] = { x = i, y = 2, name = "b" .. i, icon = "ICON_MAP_P
 
 local getMapPins = 0;
 local pinMethods = {
+	GetID = function(self) return self.id; end,
+	GetPlayerID = function(self) return self.player; end,
 	GetHexX = function(self) return self.d.x; end,
 	GetHexY = function(self) return self.d.y; end,
 	GetName = function(self) return self.d.name; end,
@@ -41,10 +43,14 @@ local pinMethods = {
 	IsVisible = function(self) return self.d.visible; end,
 };
 local cfgMethods = {
+	GetMapPinID = function(self, id)
+		local d = pins[self.id][id];
+		if d then return setmetatable({ d = d, id = id, player = self.id }, { __index = pinMethods }); end
+	end,
 	GetMapPins = function(self)
 		getMapPins = getMapPins + 1;
 		local t = {};
-		for id, d in pairs(pins[self.id]) do t[id] = setmetatable({ d = d }, { __index = pinMethods }); end
+		for id in pairs(pins[self.id]) do t[id] = self:GetMapPinID(id); end
 		return t;
 	end,
 	GetValue = function() return nil; end,
@@ -110,11 +116,13 @@ do
 	getMapPins = 0;
 	events.PlayerInfoChanged.Fire(1);
 	check(mpm.refreshes == 1, "première diffusion : reconstruction");
-	-- Sans cache : 2 (Refresh) + 8 drapeaux x 7. Avec : 2 (signature) + 2 (Refresh) + 2 (cache).
-	check(getMapPins <= 6, "GetMapPins lu une fois par joueur, vu " .. getMapPins);
+	-- Sans cache : 2 (Refresh) + 8 drapeaux x 7. Avec : 2 (instantané et cache) + 2 (Refresh).
+	check(getMapPins <= 4, "GetMapPins lu une fois par joueur, vu " .. getMapPins);
 
 	events.PlayerInfoChanged.Fire(1);
 	check(mpm.refreshes == 1, "rien n'a changé : pas de reconstruction");
+	events.PlayerInfoChanged.Fire(7);
+	check(mpm.refreshes == 1, "joueur hors liste : pas de reconstruction");
 
 	pins[1][1].name = "renommée";
 	events.PlayerInfoChanged.Fire(1);
@@ -170,18 +178,89 @@ do
 	check(mpm.refreshes == 1, "une reconstruction, puis rien");
 end
 
+-- Même case pour les deux joueurs : la suppression distante recentre le drapeau local.
+do
+	local events = { PlayerInfoChanged = NewEvent() };
+	local mpm = NewEnv(events, {});
+	local list = NewEnv(events, {});
+	local hidden, shown = false, nil;
+	list.ContextPtr.LookUpControl = function()
+		return { IsHidden = function() return hidden; end, RegisterWhenShown = function(_, h) shown = h; end };
+	end
+	local removed, sizes = {}, 0;
+	list.Controls = {
+		MapPinEntryStack = {
+			DestroyChild = function(_, root) removed[root] = true; end,
+			CalculateSize = function() sizes = sizes + 1; end,
+			GetSizeY = function() return 55; end,
+		},
+		MapPinScrollPanel = { SetSizeY = function(_, y) assert(y == 55); end },
+		MapPinStack = { CalculateSize = function() end },
+	};
+	mpm.Map = { GetGridSize = function() return 20, 20; end };
+	pins[0][8] = { x = 1, y = 2, name = "locale", visible = true };
+	Load(mpm, MANAGER .. [[
+local m_MapPinStacks = { [2] = {} }
+function SortPinStack(stack) end
+local flags = { [0] = {}, [1] = {} }
+function GetMapPinFlag(player, id) return flags[player][id] end
+function MakeFlag(player, id)
+	local pin = PlayerConfigurations[player]:GetMapPinID(id)
+	local row = m_MapPinStacks[pin:GetHexY()]
+	local stack = row[pin:GetHexX()] or {}
+	row[pin:GetHexX()] = stack
+	stack[#stack + 1] = pin
+	SortPinStack(stack)
+	flags[player][id] = setmetatable({
+		m_Player = Players[player], m_pinID = id,
+		destroy = function() flags[player][id] = nil end,
+		UpdatePosition = function(self)
+			assert(stack[1] == self:GetMapPin() and #stack == 1)
+			moved = id
+		end,
+	}, MapPinFlag)
+end
+]], "mappinmanager.lua");
+	mpm.Refresh();
+	mpm.MakeFlag(1, 1); mpm.MakeFlag(0, 8); mpm.MakeFlag(1, 2);
+	Load(list, [[
+local m_playerMapPins = { [0] = { [8] = { Root = "a" } }, [1] = { [1] = { Root = "b" }, [2] = { Root = "c" } } }
+builds = 0
+function BuildMapPinList() builds = builds + 1 end
+function OnPlayerInfoChanged(playerID) BuildMapPinList() end
+Events.PlayerInfoChanged.Add(OnPlayerInfoChanged)
+BuildMapPinList()
+]], "mappinlistpanel.lua");
+	local b, c = pins[1][1], pins[1][2];
+	pins[1][1], pins[1][2] = nil, nil;
+	getMapPins = 0;
+	events.PlayerInfoChanged.Fire(1);
+	check(getMapPins == 2, "une lecture de l'expéditeur par contexte");
+	check(not mpm.GetMapPinFlag(1, 1) and not mpm.GetMapPinFlag(1, 2) and mpm.moved == 8, "pile recentrée");
+	check(removed.b and removed.c and not removed.a and sizes == 1, "deux lignes, une mise en page");
+	events.PlayerInfoChanged.Fire(1);
+	check(sizes == 1 and mpm.refreshes == 1 and list.builds == 1, "doublon sans effet");
+	hidden = true;
+	pins[0][8] = nil;
+	events.PlayerInfoChanged.Fire(0);
+	hidden = false; shown();
+	check(not mpm.GetMapPinFlag(0, 8) and removed.a and sizes == 2, "suppression locale, liste fermée");
+	check(mpm.refreshes == 1 and list.builds == 1, "aucune reconstruction des drapeaux ni de la liste");
+	pins[1][1], pins[1][2] = b, c;
+	events.PlayerInfoChanged.Fire(1);
+	check(mpm.refreshes == 2 and list.builds == 2, "réutilisation des identifiants");
+end
+
 -- Liste : reconstruite seulement à l'ouverture si elle est fermée.
 do
 	local events = { PlayerInfoChanged = NewEvent() };
 	local panelHidden = true;
-	local update = nil;
+	local shown;
 	local ctxPtr = {
 		LookUpControl = function(_, path)
 			assert(path == "/InGame/MinimapPanel/MapPinListPanel");
-			return { IsHidden = function() return panelHidden; end };
+			return { IsHidden = function() return panelHidden; end, RegisterWhenShown = function(_, h) shown = h; end };
 		end,
-		SetUpdate = function(_, f) update = f; end,
-		ClearUpdate = function() update = nil; end,
 	};
 	local list = NewEnv(events, ctxPtr);
 	Load(list, [[
@@ -196,12 +275,9 @@ BuildMapPinList()
 	pins[1][0].name = "fermée";
 	events.PlayerInfoChanged.Fire(1);
 	check(list.builds == 1, "liste fermée : rien");
-	check(update ~= nil, "reconstruction en attente");
-	update();
-	check(list.builds == 1 and update ~= nil, "toujours fermée : on attend");
 	panelHidden = false;
-	update();
-	check(list.builds == 2 and update == nil, "ouverture : reconstruction, puis plus d'attente");
+	shown();
+	check(list.builds == 2, "ouverture : reconstruction");
 
 	events.PlayerInfoChanged.Fire(1);
 	check(list.builds == 2, "ouverte, rien n'a changé : rien");
@@ -213,15 +289,15 @@ BuildMapPinList()
 	check(list.builds == 3, "ouverte, épingle invisible ajoutée : rien");
 	pins[1][5] = nil;
 
-	-- Fermée et modifiée, puis rouverte par une diffusion avant la mise à jour de l'image.
+	-- Fermée et modifiée, puis rouverte par une diffusion avant le rappel d'ouverture.
 	panelHidden = true;
 	pins[1][0].name = "encore";
 	events.PlayerInfoChanged.Fire(1);
 	panelHidden = false;
 	events.PlayerInfoChanged.Fire(1);
 	check(list.builds == 4, "reconstruite par la diffusion");
-	update();
-	check(list.builds == 4 and update == nil, "pas de seconde reconstruction");
+	shown();
+	check(list.builds == 4, "pas de seconde reconstruction");
 end
 
 local lines = table.concat(printed, "\n");

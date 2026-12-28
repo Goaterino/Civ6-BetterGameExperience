@@ -225,10 +225,10 @@
 			<Text>Os marcadores e sua lista não são mais reconstruídos quando nada mudou: menos travamentos no multijogador.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="pt_BR">
-			<Text>Atalhos dos marcadores do mapa</Text>
+			<Text>Marcadores: atalhos e remoção automática</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="pt_BR">
-			<Text>Shift+A abre a janela de marcador do local sob o cursor, Shift+D exclui o seu marcador nesse local e Shift+S oculta ou mostra todos os marcadores. Nessa janela, clique duas vezes em um ícone para confirmá-lo. São as teclas do Detailed Map Tacks, que usa os próprios atalhos quando está ativado. Ocultar os marcadores afeta apenas a sua tela.</Text>
+			<Text>Shift+A abre a janela de marcador no hexágono sob o cursor. Clique duas vezes em um ícone para confirmar. Shift+D exclui seu marcador nesse hexágono. Shift+S oculta ou exibe os marcadores só na sua tela. Fundar uma cidade ou posicionar um distrito ou uma maravilha remove seu marcador de planejamento nesse hexágono. Uma melhoria remove apenas o marcador correspondente. Detailed Map Tacks usa seus próprios atalhos e configurações de remoção.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="pt_BR">
 			<Text>Mapa inteiro desde o início</Text>

@@ -225,10 +225,10 @@
 			<Text>Map pins and their list are no longer rebuilt when nothing changed: fewer slowdowns in multiplayer.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="en_US">
-			<Text>Map pin hotkeys</Text>
+			<Text>Map pin hotkeys and automatic removal</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="en_US">
-			<Text>Shift+A opens the map pin window for the tile under the cursor, Shift+D deletes your pin on that tile, and Shift+S hides or shows all map pins. In that window, double-click an icon to confirm it. These are the keys of Detailed Map Tacks, which uses its own hotkeys when enabled. Hiding pins only changes your screen.</Text>
+			<Text>Shift+A opens the pin window under the cursor. Double-click an icon to confirm. Shift+D deletes your pin there. Shift+S hides or shows pins only on your screen. Founding a city or placing a district or wonder removes your plan pin on that tile. An improvement removes only its matching pin. Detailed Map Tacks uses its own shortcuts and removal settings.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="en_US">
 			<Text>Whole map from the start</Text>

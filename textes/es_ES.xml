@@ -225,10 +225,10 @@
 			<Text>Los marcadores y su lista ya no se reconstruyen cuando nada ha cambiado: menos ralentizaciones en multijugador.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="es_ES">
-			<Text>Atajos de los marcadores de mapa</Text>
+			<Text>Marcadores: atajos y eliminación automática</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="es_ES">
-			<Text>Mayús+A abre la ventana de marcador de la casilla bajo el cursor, Mayús+D elimina tu marcador en esa casilla y Mayús+S oculta o muestra todos los marcadores. En esa ventana, haz doble clic en un icono para confirmarlo. Son las teclas de Detailed Map Tacks, que usa sus propios atajos cuando está activado. Ocultar los marcadores solo afecta a tu pantalla.</Text>
+			<Text>Mayús+A abre la ventana del marcador bajo el cursor. Haz doble clic en un icono para confirmar. Mayús+D elimina tu marcador de esa casilla. Mayús+S oculta o muestra los marcadores solo en tu pantalla. Fundar una ciudad o colocar un distrito o una maravilla elimina tu marcador de planificación en esa casilla. Una mejora solo elimina el marcador correspondiente. Detailed Map Tacks usa sus propios atajos y ajustes de eliminación.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="es_ES">
 			<Text>Mapa completo desde el inicio</Text>

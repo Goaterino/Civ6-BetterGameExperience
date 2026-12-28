@@ -25,7 +25,7 @@
 //! - `ui_epingles=on|off` (on) : ajoute `ui_epingles_opti.lua` à MapPinManager.lua et
 //!   MapPinListPanel.lua. Plus de reconstruction quand aucune épingle n'a changé, une seule lecture
 //!   de GetMapPins par joueur et par reconstruction, liste fermée reconstruite à son ouverture ;
-//! - `ui_epingles_touches=on|off` (on) : adds `ui_epingles_touches.lua` to MapPinManager.lua, and
+//! - `ui_epingles_touches=on|off` (on) : adds hotkeys and plan removal to MapPinManager.lua, and
 //!   the double click of `ui_epingles_fenetre.lua` (a fix of MapPinPopup.lua, in `FIXES`).
 //!   Shift+A opens the map pin popup on the plot under the cursor, Shift+D deletes the local
 //!   player's pin there, Shift+S hides or shows the pins (the keys of Detailed Map Tacks) ;
@@ -446,7 +446,7 @@ unsafe fn patch_ui(l: *mut c_void, chunk: &str, src: &[u8], what: &mut Vec<Strin
             (false, false) => {}
         }
         if touches {
-            what.push("raccourcis des épingles (Maj+A, Maj+D, Maj+S)".into());
+            what.push("raccourcis des épingles (Maj+A, Maj+D, Maj+S) et retrait des plans".into());
         }
         return Some(patch_epingles(src, &ctx, opti, touches, mesure));
     }
