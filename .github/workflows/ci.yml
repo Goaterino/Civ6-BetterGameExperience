@@ -50,11 +50,18 @@ jobs:
       - name: Tests
         run: cd updater && cargo test --release --locked
 
+      # The same tests as on Windows (job rust), with and without the diagnostic tools.
+      - name: Tests of the proxies
+        run: |
+          (cd proxy && cargo test --release --locked && cargo test --release --locked --no-default-features)
+          (cd startup_proxy && cargo test --release --locked && cargo test --release --locked --no-default-features)
+
+      - name: Bug report tools
+        run: python3 bug_tools/test_bug_tools.py
+
       # Chargeur et proxy de GameCore macOS (analyses/macos/README.md, étape 2).
       - name: Dylibs
-        run: |
-          (cd startup_proxy && cargo test --release --locked --no-default-features)
-          bash macos_dylibs.sh
+        run: bash macos_dylibs.sh
 
       - uses: actions/upload-artifact@v4
         with:
