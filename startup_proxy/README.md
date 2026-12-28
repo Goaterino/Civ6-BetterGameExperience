@@ -1018,6 +1018,35 @@ Only the machine with BGE is protected; the others notice nothing.
 - Not tried in a game yet: it needs a client that finishes loading after the host by less than the
   snapshot's transfer time (a late game, a slow link).
 
+## Autosave in the background on macOS (`background_saves`)
+
+[macos_background_saves](src/macos_background_saves.rs) (`background_saves=on|verify|off`, `off` by default, in
+`rollover_proxy.cfg` only), macOS on Apple silicon. Only the machine with BGE is concerned, nothing changes for the others.
+
+**The problem.** The game writes the autosave of every turn on the Game Core thread, in one go, and the turn stands
+still meanwhile. Nearly all of that time is a single `deflate` of the game state (30 MB in a game at turn 136).
+
+**What BGE does.** During an autosave (`0x101324a60`), the game's imports `deflateInit_`, `deflate` and `deflateEnd` only
+copy the state. When the game writes its buffer to the file (`0x10089a7c0`), a thread compresses the copy the way the game
+does (same zlib, level and 64 KB chunks), writes a temporary file in the same folder and renames it. The file is the same,
+byte for byte.
+
+- **Never half a save**: until the rename, the final name is absent or holds the old file. The disk space is reserved
+  first. If anything fails, it is logged, and the game writes its later autosaves itself until it is restarted.
+- **What waits for the thread** (10 s at most): the next autosave, any request to save or load (`0x101310d04`), listing the
+  folder of the save (`opendir`), and quitting (`exit`, `_exit`, `atexit`).
+- Manual saves, quicksaves and what is sent over the network stay as they are.
+- **`verify`**: the game writes its autosave itself, and BGE only compares its own with it, in `save_check`. Log:
+  `background saves: verify: EQUAL, …` or `DIFFERENT, …`.
+- All 14 functions relied on are checked whole (FNV-1a) at the start: with another version of the game nothing is
+  installed. `actif=off` installs nothing.
+- Log: `background saves: on, …` at the start, then for the first autosaves how long each held the game and when the file was
+  in place.
+- `cargo test` plays the game's way of saving against the hooks: pieces of all sizes, the borders of a chunk, no temporary
+  file, a failed rename, a missing state. `BGE_TEST_SAVES=<folder>` writes the saves of a folder again and compares them.
+
+Windows and Intel Macs: not ported, the addresses are not known there.
+
 ## Désynchros réparées sur place, rechargements plus rapides (contribution d'OzrielTheLost)
 
 Correctifs de stabilité, sans réglage joueur (les clés ne sont lues que par les builds de
