@@ -279,7 +279,7 @@ fn texte_seul(cfg: &str, nom: &str, src: &[u8], lu: Lectures) -> Option<(Vec<u8>
     let mut notes = Vec::new();
     let t = if reglage(cfg, "ui_epingles", true) && ui_texte::OPTIMIZED.contains(&nom) {
         notes.push("épingles allégées".into());
-        Some(ui_texte::patch_epingles(src, nom, true, false))
+        Some(ui_texte::patch_epingles(src, nom, true, false, false))
     } else if reglage(cfg, "ui_espions", true) && nom == "espionagesupport.lua" {
         notes.push("taux de succès des espions avec l'évasion".into());
         Some(ui_texte::patch_espions(src))
