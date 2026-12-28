@@ -1021,7 +1021,8 @@ Only the machine with BGE is protected; the others notice nothing.
 ## Autosave in the background on macOS (`background_saves`)
 
 [macos_background_saves](src/macos_background_saves.rs) (`background_saves=on|verify|off`, `off` by default, in
-`rollover_proxy.cfg` only), macOS on Apple silicon. Only the machine with BGE is concerned, nothing changes for the others.
+`rollover_proxy.cfg` only), macOS on Apple silicon and Intel (the addresses below are those of arm64). Only the machine with
+BGE is concerned, nothing changes for the others.
 
 **The problem.** The game writes the autosave of every turn on the Game Core thread, in one go, and the turn stands
 still meanwhile. Nearly all of that time is a single `deflate` of the game state (30 MB in a game at turn 136).
@@ -1049,7 +1050,10 @@ byte for byte.
 - `cargo test` plays the game's way of saving against the hooks: pieces of all sizes, the borders of a chunk, no temporary
   file, a failed rename, a missing state. `BGE_TEST_DISK=<folder on a small disk>` adds a full disk. `BGE_TEST_SAVES=<folder>` writes the saves of a folder again and compares them.
 
-Windows and Intel Macs: not ported, the addresses are not known there.
+- **Intel Macs and Rosetta**: the addresses come from reading the x86_64 part of the exe, and it has never run there. Start
+  with `verify`, which writes nothing in the place of the game, and use `on` once it says `EQUAL`.
+
+Windows: not ported, the addresses are not known there.
 
 ## Désynchros réparées sur place, rechargements plus rapides (contribution d'OzrielTheLost)
 
