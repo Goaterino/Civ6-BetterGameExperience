@@ -1032,9 +1032,13 @@ does (same zlib, level and 64 KB chunks), writes a temporary file in the same fo
 byte for byte.
 
 - **Never half a save**: until the rename, the final name is absent or holds the old file. The disk space is reserved
-  first. If anything fails, it is logged, and the game writes its later autosaves itself until it is restarted.
+  first. If anything fails (a full disk, for example), a message at the top of the screen says so, in single player too
+  (`Civ6Proxy_AutosaveLost`, read by a block after StatusMessagePanel.lua), and the game writes its later autosaves itself until it is
+  restarted.
+- **What it costs**: the game goes on about 0.3 s before the file is in place. A crash in that time loses the autosave of
+  that turn; the older ones stay.
 - **What waits for the thread** (10 s at most): the next autosave, any request to save or load (`0x101310d04`), listing the
-  folder of the save (`opendir`), and quitting (`exit`, `_exit`, `atexit`).
+  folder of the save (`opendir`), and quitting (`exit`, `_exit`, `atexit`), which after 10 s ends without that autosave.
 - Manual saves, quicksaves and what is sent over the network stay as they are.
 - **`verify`**: the game writes its autosave itself, and BGE only compares its own with it, in `save_check`. Log:
   `background saves: verify: EQUAL, …` or `DIFFERENT, …`.
@@ -1043,7 +1047,7 @@ byte for byte.
 - Log: `background saves: on, …` at the start, then for the first autosaves how long each held the game and when the file was
   in place.
 - `cargo test` plays the game's way of saving against the hooks: pieces of all sizes, the borders of a chunk, no temporary
-  file, a failed rename, a missing state. `BGE_TEST_SAVES=<folder>` writes the saves of a folder again and compares them.
+  file, a failed rename, a missing state. `BGE_TEST_DISK=<folder on a small disk>` adds a full disk. `BGE_TEST_SAVES=<folder>` writes the saves of a folder again and compares them.
 
 Windows and Intel Macs: not ported, the addresses are not known there.
 
