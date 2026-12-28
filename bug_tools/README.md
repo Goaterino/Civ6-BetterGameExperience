@@ -68,7 +68,9 @@ of the game, which are packed.
 - `--also <word>` replaces another word, for example a real name in the name of a city.
 - A name of one letter cannot be replaced. If a player is called like a type of the game (`BARBARIAN`), load the cleaned save before you share it.
 - Not replaced: the mods, leaders, version, and the random marks BetterGameExperience puts into a lobby.
-- The seats stay as they are. In a cleaned multiplayer save nobody has the account of a seat any more, so the host has to give the seats to the players.
+- The seats stay as they are. In a cleaned multiplayer save nobody has the account of a seat any more, so the game puts them on
+  other seats. Before the start, each player changes to a seat of the match in the lobby, and the host sets a seat that is left over to AI. Otherwise the
+  lobby waits for a player who never comes.
 
 **What it does not find:**
 
