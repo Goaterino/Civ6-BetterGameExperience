@@ -28,22 +28,22 @@ pub const POL_BIT_ECOUTEURS_LUA: u32 = 1 << 2; // startup_proxy/src/ecouteurs_lu
 pub const POL_BIT_ATTENTE_ECOUTEURS: u32 = 1 << 3;
 pub const POL_BIT_ANALYSE_VILLES: u32 = 1 << 4; // proxy/src/analyse_villes.rs
 
-/// Les bits de ce portage. Windows a tous ces correctifs. Le Mac a ceux de ses portages (`*_mac.rs`),
-/// pas encore essayés avec un PC : il ne les pose et ne les annonce qu'avec `macos_essai=on` dans le
-/// fichier de réglages (startup_proxy/src/macos_pol.rs, analyses/macos/TESTS.md), aucun sinon, sauf
-/// ceux de `MAC_SANS_ESSAI`.
+/// Les bits de ce portage. Windows a tous ces correctifs. Le Mac a ceux de ses portages (`*_mac.rs` du
+/// proxy, `macos_*.rs` du proxy de démarrage), en arm64 ; il pose et annonce ceux de `MAC_SANS_ESSAI`
+/// (startup_proxy/src/macos_pol.rs).
 #[cfg(not(target_os = "macos"))]
 pub const POL_BITS: u32 =
     POL_BIT_PLACES_LIBRES | POL_BIT_NUMEROS_SERIE | POL_BIT_ECOUTEURS_LUA | POL_BIT_ATTENTE_ECOUTEURS | POL_BIT_ANALYSE_VILLES;
 #[cfg(target_os = "macos")]
 pub const POL_BITS: u32 = MAC_PLACES_LIBRES | MAC_NUMEROS_SERIE | MAC_ECOUTEURS_LUA | MAC_ATTENTE_ECOUTEURS | MAC_ANALYSE_VILLES;
 
-/// L'interrupteur des portages Mac : les bits des correctifs confirmés avec un PC, que le Mac pose et
-/// annonce sans `macos_essai=on`. Aucun pour l'instant. Un correctif vérifié (analyses/macos/TESTS.md,
-/// section 4 bis) y met son bit (`POL_BIT_…`) ; `POL_BITS` y met tous les portages, et
-/// `macos_essai` ne sert plus.
+/// L'interrupteur des portages Mac : les bits des correctifs que le Mac pose et annonce sans réglage.
+/// Tous depuis le 2026-12-29, après des parties entre Mac, pas encore avec un PC
+/// (analyses/macos/TESTS.md, section 4 bis). Pour en couper un, retirer son bit
+/// (`POL_BITS & !POL_BIT_…`) : seul `macos_essai=on` le pose alors, et l'hôte le coupe pour tous dans
+/// une partie avec un Mac qui ne l'a pas.
 #[cfg(target_os = "macos")]
-pub const MAC_SANS_ESSAI: u32 = 0;
+pub const MAC_SANS_ESSAI: u32 = POL_BITS;
 
 /// Les bits des portages que ce Mac pose et annonce : tous avec `macos_essai=on`, sinon ceux de
 /// `MAC_SANS_ESSAI`. Calculé une fois, au lancement du jeu, par le chargeur (`poses`,
