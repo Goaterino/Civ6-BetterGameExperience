@@ -544,8 +544,8 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
     la fin de `LoadScreen.lua`, le met à 1 : une seule machine, rien à désynchroniser ;
   - en réseau, rien d'autre ne le change jusqu'au prochain salon.
 - **Les bits des correctifs POL.** Les correctifs POL que tous les portages n'ont pas ont un bit
-  chacun (`POL_BIT_*` et `POL_BITS`, proxy/src/version.rs ; le Mac a ceux de ses portages, posés
-  seulement avec `macos_essai=on` ou une fois dans `MAC_SANS_ESSAI`).
+  chacun (`POL_BIT_*` et `POL_BITS`, proxy/src/version.rs ; le Mac a ceux de ses portages, en
+  arm64, posés quand ils sont dans `MAC_SANS_ESSAI` : tous depuis le 2026-12-29).
   Chaque machine écrit `BGD_POL_BITS = "<ses bits>#<son jeton personnel>"` ; une machine sans la
   native `Civ6Proxy_PolBits` (un Mac qui ne pose aucun bit) n'en écrit pas et efface celle d'une
   session précédente.
@@ -555,7 +555,7 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   (salon, compte à rebours, `chargement.lua`, tous en solo et en hotseat). À l'écran de chargement,
   chaque machine reprend les bits du dernier verdict de l'hôte, plus bas ou plus haut : un joueur
   connecté pendant le lancement peut encore les baisser chez l'hôte. Avec un Mac dans le salon, ceux
-  qu'il ne pose pas sont coupés pour tous (tous sans `macos_essai=on` ni `MAC_SANS_ESSAI`) et les
+  qu'il ne pose pas sont coupés pour tous (tous avec un Mac Intel) et les
   autres correctifs POL restent actifs. Une migration d'hôte en partie : le nouvel hôte récrit ce
   verdict d'après ses propres bits chaque fois qu'il en diffère (`partie.lua`) ; un Mac devenu hôte
   écrit les siens. Un client efface les verdicts restés dans son
@@ -1170,9 +1170,8 @@ diagnostic) :
   chemin d'origine, comme tout en solo, en hotseat, en PlayByCloud et hors POL. Une machine où il ne
   se pose pas n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `Lua listeners: ...`.
   Mac (arm64) : [macos_ecouteurs_lua](src/macos_ecouteurs_lua.rs), même règle
-  ([ecouteurs_lua_regle](src/ecouteurs_lua_regle.rs)), pas encore essayé avec un PC : posé seulement
-  avec `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI` (journal du Mac :
-  `ordre des écouteurs Lua (macos_essai) : …`).
+  ([ecouteurs_lua_regle](src/ecouteurs_lua_regle.rs)), posé par défaut (`MAC_SANS_ESSAI`),
+  pas encore essayé avec un PC (journal du Mac : `ordre des écouteurs Lua : …`).
 - [attente_ecouteurs](src/attente_ecouteurs.rs), POL à bit, en partie réseau : les écouteurs Lua de
   `CityProductionChanged`, `ImprovementAddedToMap` et `PlayerTurnDeactivated` tournent juste après le
   message de GameCore qui a lancé leur événement. Le jeu range ces événements dans une file que le
@@ -1199,9 +1198,9 @@ diagnostic) :
   et rien n'est retenu avant la première distribution vue. Une machine où il ne se pose pas
   n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `event wait: ...`. Mac (arm64) :
   [macos_attente_ecouteurs](src/macos_attente_ecouteurs.rs), avec `messages_retenus_mac` du proxy de
-  GameCore, même règle ([attente_ecouteurs_regle](src/attente_ecouteurs_regle.rs)), pas encore essayé
-  avec un PC : posé seulement avec `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI`
-  (journal du Mac : `attente des écouteurs (macos_essai) : …`).
+  GameCore, même règle ([attente_ecouteurs_regle](src/attente_ecouteurs_regle.rs)), posé par
+  défaut (`MAC_SANS_ESSAI`), pas encore essayé avec un PC (journal du Mac :
+  `attente des écouteurs : …`).
 - [relecture_sur_place](src/relecture_sur_place.rs), client seulement, avec un réglage
   (`relecture_fidele`, options avancées, section Performances, comme `relecture` dans le proxy de GameCore ; pas POL) :
   quand l'hôte renvoie en données de création une archive que le client a déjà, le client ne relit
