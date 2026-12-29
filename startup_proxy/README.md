@@ -1213,6 +1213,25 @@ piste 1.
   `sync_notes`), table `14104ead0` ; en DX11 .74 : `1407f5ac2`, `140dbc070`, `1407f53d0`,
   `14103f590`.
 
+## Rivières absentes de la vue 3D (`rivieres`)
+
+[rivieres](src/rivieres.rs), [macos_rivieres](src/macos_rivieres.rs), actif par défaut, dans la section des correctifs de l'onglet ; lu au
+lancement du jeu. Au chargement, la vue 3D trace chaque réseau de rivières depuis son embouchure, et
+n'accepte une embouchure que face à de l'eau : une rivière qui finit dans les terres, ou dont une
+arête parasite du script de carte repart de l'embouchure, n'est jamais dessinée (BGE-0D5C24,
+BGE-F88DE3). Le proxy retire ce seul test, deux octets de l'exe trouvés par motif en DX11 et DX12. Si
+le motif n'est pas unique, rien n'est posé. Sous macOS, le site est fixe (Civ6 1.4.6), et l'empreinte
+de la fonction est vérifiée avant d'écrire. Dessin seulement, chez le joueur qui l'a : sans effet sur
+la partie ni sur la synchro.
+
+Journal : `rivers: drawn even when they do not end in water`, `rivers: drawn as the game does
+(rivieres=off)` ou `rivers: not installed (…)`.
+
+Vérifié hors jeu : le site dans les exe des 1.0.12.54, .58 et .74, et le tracé sur les cartes de 31
+sauvegardes ; sous macOS, les octets et les empreintes des deux tranches, et le tracé par le code
+x86_64. Essayé en jeu le 2026-12-29 : les rivières sont dessinées. Correctif jamais posé sur un Mac.
+Détail : [analyses/rivieres_invisibles](../analyses/rivieres_invisibles/README.md).
+
 ## Compiler, tester, installer
 
 ```bash

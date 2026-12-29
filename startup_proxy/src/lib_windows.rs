@@ -62,6 +62,7 @@ mod vsync;
 mod fin_chargement;
 mod pool;
 mod remap_leger;
+mod rivieres;
 mod presets_mph;
 mod presets_texte;
 #[cfg(feature = "diag")]
@@ -223,6 +224,7 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
             fin_chargement::install(exe_base);
             pool::install(exe_base);
             remap_leger::install(exe_base);
+            rivieres::install(exe_base);
             #[cfg(feature = "diag")]
             zones::install();
             debit_steam::install();

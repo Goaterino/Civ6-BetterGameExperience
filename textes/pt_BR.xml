@@ -302,6 +302,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="pt_BR">
 			<Text>A barra superior é atualizada após um título de governador, uma transferência de governador ou uma grande personalidade, sem mexer num cidadão. Apenas exibição: sem dessincronização.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="pt_BR">
+			<Text>Desenhar todos os rios em 3D</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="pt_BR">
+			<Text>Alguns rios existem na partida, mas faltam no mapa 3D: os que não terminam na água ou cuja foz fica escondida por uma falha do script do mapa. Agora eles são desenhados. A ponta de um rio desses pode avançar sobre um painel de terra. Apenas exibição: sem dessincronização e sem efeito na partida. Entra em vigor no próximo início do jogo.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="pt_BR">
 			<Text>Dados reparados relidos com exatidão</Text>
 		</Row>

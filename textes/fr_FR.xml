@@ -302,6 +302,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="fr_FR">
 			<Text>Le bandeau du haut se met à jour après un titre de gouverneur, un déplacement de gouverneur ou un personnage illustre, sans changer un citoyen. Affichage seulement : pas de désynchronisation.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="fr_FR">
+			<Text>Dessiner toutes les rivières en 3D</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="fr_FR">
+			<Text>Certaines rivières existent dans la partie mais manquent sur la carte 3D : celles qui ne finissent pas dans l'eau, ou dont l'embouchure est masquée par un défaut du script de carte. Elles sont maintenant dessinées. Le bout d'une telle rivière peut s'avancer sur une case de terre. Affichage seulement : pas de désynchronisation, sans effet sur la partie. Prend effet au prochain lancement du jeu.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="fr_FR">
 			<Text>Données réparées relues à l'identique</Text>
 		</Row>

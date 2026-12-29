@@ -302,6 +302,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="zh_Hans_CN">
 			<Text>在总督头衔、总督调任或伟人之后，无需调整公民，顶部栏也会更新。仅影响显示：不会不同步。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="zh_Hans_CN">
+			<Text>以 3D 显示所有河流</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="zh_Hans_CN">
+			<Text>有些河流在游戏中存在，却没有出现在 3D 地图上：它们没有流入水域，或者河口因地图脚本的缺陷而被遮住。现在这些河流都会显示。此类河流的末端可能会伸入陆地单元格。仅影响显示：不会不同步，也不影响游戏。下次启动游戏时生效。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="zh_Hans_CN">
 			<Text>按原样重读修复的数据</Text>
 		</Row>

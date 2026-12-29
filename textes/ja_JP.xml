@@ -302,6 +302,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="ja_JP">
 			<Text>総督の称号、総督の移動、偉人の後に、市民を動かさなくても上部バーが更新されます。表示のみで、同期ずれは起きません。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="ja_JP">
+			<Text>すべての川を3Dで描画</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="ja_JP">
+			<Text>ゲーム上は存在するのに3Dマップに表示されない川があります。水域で終わらない川や、マップスクリプトの不具合で河口が隠れている川です。これらも描画されるようになります。こうした川の先端は陸地のタイルに入り込むことがあります。表示のみで、同期ずれは起きず、ゲームには影響しません。次回のゲーム起動時に有効になります。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="ja_JP">
 			<Text>修復データを正確に再読み込み</Text>
 		</Row>

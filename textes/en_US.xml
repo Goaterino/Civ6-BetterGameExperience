@@ -302,6 +302,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="en_US">
 			<Text>The top bar updates after a governor title, a governor move or a great person, without changing a citizen. Display only: no desync.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="en_US">
+			<Text>Draw every river in 3D</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="en_US">
+			<Text>Some rivers exist in the game but are missing from the 3D map: those that do not end in water, or whose mouth is hidden by a flaw of the map script. They are now drawn. The end of such a river may reach into a land tile. Display only: no desync, no effect on the game. Takes effect at the next game launch.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="en_US">
 			<Text>Repaired data read back exactly</Text>
 		</Row>

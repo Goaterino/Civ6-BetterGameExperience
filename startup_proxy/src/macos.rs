@@ -98,6 +98,8 @@ mod messages;
 mod flush;
 #[path = "macos_carte.rs"]
 mod carte;
+#[path = "macos_rivieres.rs"]
+mod rivieres;
 #[path = "macos_pings.rs"]
 mod pings;
 #[path = "macos_signaux.rs"]
@@ -286,6 +288,9 @@ unsafe fn installer() {
     }
     if let Err(e) = carte::installer(mh, slide) {
         log(&format!("carte : {e}"));
+    }
+    if let Err(e) = rivieres::installer(mh, slide) {
+        log(&format!("rivers: {e}"));
     }
     if let Err(e) = pings::installer(mh, slide) {
         log(&format!("pings: {e}"));

@@ -302,6 +302,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="de_DE">
 			<Text>Die obere Leiste aktualisiert sich nach einem Gouverneurstitel, einer Gouverneursversetzung oder einer Großen Persönlichkeit, ohne einen Bürger zu verschieben. Nur Anzeige: keine Desynchronisation.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="de_DE">
+			<Text>Alle Flüsse in 3D zeichnen</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="de_DE">
+			<Text>Manche Flüsse existieren in der Partie, fehlen aber auf der 3D-Karte: solche, die nicht im Wasser enden oder deren Mündung durch einen Fehler des Kartenskripts verdeckt ist. Sie werden nun gezeichnet. Das Ende eines solchen Flusses kann in ein Landfeld hineinragen. Nur Anzeige: keine Desynchronisation, keine Auswirkung auf die Partie. Wirkt ab dem nächsten Spielstart.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="de_DE">
 			<Text>Reparierte Daten exakt zurücklesen</Text>
 		</Row>

@@ -302,6 +302,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="pl_PL">
 			<Text>Górny pasek odświeża się po tytule gubernatora, przeniesieniu gubernatora lub wielkim człowieku, bez przestawiania obywatela. Tylko wyświetlanie: bez desynchronizacji.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="pl_PL">
+			<Text>Rysuj wszystkie rzeki w 3D</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="pl_PL">
+			<Text>Niektóre rzeki istnieją w grze, ale brakuje ich na mapie 3D: to te, które nie kończą się w wodzie lub których ujście jest zasłonięte przez błąd skryptu mapy. Teraz są rysowane. Koniec takiej rzeki może wchodzić na pole lądowe. Tylko wyświetlanie: bez desynchronizacji i bez wpływu na grę. Działa od następnego uruchomienia gry.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="pl_PL">
 			<Text>Naprawione dane wczytywane dokładnie</Text>
 		</Row>

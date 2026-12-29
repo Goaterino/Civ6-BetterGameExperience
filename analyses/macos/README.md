@@ -286,6 +286,7 @@ GameCore, exe : l'exe du jeu).
 | `rendements`, `improvements`, `delaunay` | GC | non | **portés le 2026-12-17** (rendements_mac.rs, improvements_mac.rs, delaunay_mac.rs) | discrets par défaut ; `rendements=verify`, `ameliorations=verify`, `delaunay_rapide=verifier` en partie. Le Delaunay du Mac n'a pas le goulet de Windows (matrice d'adjacence) : seules ses allocations sont reprises, gain non mesuré |
 | `journal_chokepoints` | GC | non | absent | diagnostic seulement |
 | `vsync`, `pool`, `assets`, `bdd`, `config_gardee`, `localisation`, `fin_chargement`, `ramasse_miettes`, `zones` | exe | non | absents | performance du chargement de l'exe DX11/DX12, propre à Windows |
+| `rivieres` (rivières absentes de la vue 3D) | exe | non | **porté le 2026-12-28** (macos_rivieres.rs ; saut du test d'eau `0x1006e0990` / `0x100764d0b`, empreinte de la fonction vérifiée) ; tracé vérifié hors du jeu, voir [rivieres_invisibles](../rivieres_invisibles/README.md) | essai sur un Mac : jamais posé, rendu pas vu |
 | `relais`, `wine`, `win`, `pe`, `maj`, `http`, `chargeur` | exe | — | sans objet | plomberie Windows ; le lanceur macOS fait la mise à jour |
 
 ### relink : relevé (2026-12-20)
