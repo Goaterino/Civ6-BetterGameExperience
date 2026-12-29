@@ -757,9 +757,9 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   (correctifs POL, et ce correctif chez tous les humains : voir « Correctifs POL à bit »), et
   `BgdPartieReseau`. Sans eux, les relais appellent les mêmes fonctions que le jeu, dans le même
   ordre, le saut de la fiche fait les deux mêmes écritures, et les relevés sont effacés à chaque début
-  de tour. Mac (arm64) : [analyse_villes_mac](src/analyse_villes_mac.rs), même règle, pas encore
-  essayé avec un PC : posé seulement avec `macos_essai=on`, ou une fois son bit dans
-  `MAC_SANS_ESSAI` ; sans, avec un Mac dans la partie, il est coupé pour tous.
+  de tour. Mac (arm64) : [analyse_villes_mac](src/analyse_villes_mac.rs), même règle, posé par
+  défaut (`MAC_SANS_ESSAI`), pas encore essayé avec un PC ; avec un Mac Intel dans la partie, il est
+  coupé pour tous.
 - **Limites connues, par lecture.** L'évaluation de l'effet des quartiers parcourt les villes que le
   joueur a quand la tâche l'évalue : une ville prise pendant que les tâches de son joueur tournent peut
   compter sur une machine et pas sur l'autre. Un client qui rejoint en cours de tour n'a pas de relevé
@@ -1204,10 +1204,10 @@ Les correctifs POL que tous les portages n'ont pas ont un bit chacun (`POL_BIT_*
 correctifs POL actifs, et ce correctif chez tous les humains de la partie (export `BgdPolBits` du
 proxy de démarrage, d'après une annonce à part au salon, voir
 [startup_proxy/README.md](../startup_proxy/README.md)). Le Mac a ceux de ses portages (`POL_BITS`
-pour macOS), pas encore essayés avec un PC : il ne les pose et ne les annonce qu'avec `macos_essai=on`
-([analyses/macos/TESTS.md](../analyses/macos/TESTS.md), section 4 bis), ou une fois confirmés,
-quand leur bit est dans `MAC_SANS_ESSAI` (version.rs ; `MAC_SANS_ESSAI = POL_BITS` retire
-l'interrupteur). Sans, avec un Mac, ils sont coupés pour tous et les autres correctifs POL restent
+pour macOS, en arm64) ; il pose et annonce ceux de `MAC_SANS_ESSAI` (version.rs), tous depuis le
+2026-12-29, pas encore essayés avec un PC
+([analyses/macos/TESTS.md](../analyses/macos/TESTS.md), section 4 bis). Ceux qu'un Mac de la partie
+n'a pas (aucun sur un Mac Intel) sont coupés pour tous et les autres correctifs POL restent
 actifs. Un portage qui reçoit un de ces correctifs ajoute son bit à son `POL_BITS`. Proxy de démarrage absent ou sans cet export :
 coupés. Journal : `pol: POL bits <bits> of <bits du portage>` à chaque changement.
 

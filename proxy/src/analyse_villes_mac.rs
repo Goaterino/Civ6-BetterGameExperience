@@ -1,7 +1,7 @@
 //! L'analyse des villes sous macOS : le pendant d'analyse_villes.rs (voir son en-tête pour le défaut et
 //! le correctif), avec la même règle (analyse_villes_regle.rs). Correctif POL à bit
-//! (`POL_BIT_ANALYSE_VILLES`), posé seulement avec `macos_essai=on`, ou une fois son bit dans
-//! `MAC_SANS_ESSAI` (`poser_essais`, macos.rs), et appliqué seulement avec son bit, en partie réseau.
+//! (`POL_BIT_ANALYSE_VILLES`), posé par défaut (`MAC_SANS_ESSAI` ; `poser_essais`, macos.rs), pas
+//! encore essayé avec un PC, et appliqué seulement avec son bit, en partie réseau.
 //!
 //! Retrouvé dans GameCore_XP2 arm64 (Civ6 Aspyr 1.4.6), adresses relatives à l'image, avec leurs
 //! pendants Windows 1.0.12.74 :

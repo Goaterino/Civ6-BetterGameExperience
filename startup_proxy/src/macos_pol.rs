@@ -14,10 +14,10 @@
 //! que les versions diffèrent (`-macos-partiel`, `macos_pol=off`) et que les correctifs POL soient
 //! coupés.
 //!
-//! **Correctifs à bit** (`POL_BIT_*`, version.rs). Ceux que le Mac a portés (`POL_BITS`) n'ont pas
-//! encore été essayés avec un PC : ils sont coupés sauf avec `macos_essai=on` dans le fichier de
-//! réglages, ou une fois confirmés (`MAC_SANS_ESSAI`, version.rs : `bits_mac_poses`). Sans aucun bit
-//! posé, le Mac ne pose pas les natives des bits, n'en annonce donc aucun, et l'hôte coupe ces
+//! **Correctifs à bit** (`POL_BIT_*`, version.rs). De ceux qu'il a portés (`POL_BITS`), le Mac pose
+//! ceux de `MAC_SANS_ESSAI` (version.rs : `bits_mac_poses`), tous depuis le 2026-12-29 ;
+//! `macos_essai=on` dans le fichier de réglages pose aussi ceux qui n'y seraient pas. Sans aucun bit
+//! posé (en x86_64), le Mac ne pose pas les natives des bits, n'en annonce donc aucun, et l'hôte coupe ces
 //! correctifs pour tous (`salon.lua`), comme avant leur portage ; le proxy de GameCore ne les pose pas
 //! non plus. Avec, le Mac annonce ceux qu'il pose et que le proxy de GameCore n'a pas refusés
 //! (`bits_mac`), et l'export `BgdPolBits` (lu par `pol::bit` du proxy de
