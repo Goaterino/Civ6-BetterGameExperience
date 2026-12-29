@@ -29,7 +29,7 @@ pub const POL_BIT_ATTENTE_ECOUTEURS: u32 = 1 << 3;
 pub const POL_BIT_ANALYSE_VILLES: u32 = 1 << 4; // proxy/src/analyse_villes.rs
 
 /// Les bits de ce portage. Windows a tous ces correctifs. Le Mac a ceux de ses portages (`*_mac.rs` du
-/// proxy, `macos_*.rs` du proxy de démarrage), en arm64 ; il pose et annonce ceux de `MAC_SANS_ESSAI`
+/// proxy, `macos_*.rs` du proxy de démarrage) ; il pose et annonce ceux de `MAC_SANS_ESSAI`
 /// (startup_proxy/src/macos_pol.rs).
 #[cfg(not(target_os = "macos"))]
 pub const POL_BITS: u32 =
@@ -38,12 +38,13 @@ pub const POL_BITS: u32 =
 pub const POL_BITS: u32 = MAC_PLACES_LIBRES | MAC_NUMEROS_SERIE | MAC_ECOUTEURS_LUA | MAC_ATTENTE_ECOUTEURS | MAC_ANALYSE_VILLES;
 
 /// L'interrupteur des portages Mac : les bits des correctifs que le Mac pose et annonce sans réglage.
-/// Tous depuis le 2026-12-29, après des parties entre Mac, pas encore avec un PC
-/// (analyses/macos/TESTS.md, section 4 bis). Pour en couper un, retirer son bit
+/// En arm64, tous depuis le 2026-12-29, après des parties entre Mac, pas encore avec un PC
+/// (analyses/macos/TESTS.md, section 4 bis). En x86_64 (Mac Intel, Rosetta), aucun : ces portages n'ont
+/// jamais tourné dans le jeu, seul `macos_essai=on` les pose. Pour en couper un, retirer son bit
 /// (`POL_BITS & !POL_BIT_…`) : seul `macos_essai=on` le pose alors, et l'hôte le coupe pour tous dans
 /// une partie avec un Mac qui ne l'a pas.
 #[cfg(target_os = "macos")]
-pub const MAC_SANS_ESSAI: u32 = POL_BITS;
+pub const MAC_SANS_ESSAI: u32 = if cfg!(target_arch = "aarch64") { POL_BITS } else { 0 };
 
 /// Les bits des portages que ce Mac pose et annonce : tous avec `macos_essai=on`, sinon ceux de
 /// `MAC_SANS_ESSAI`. Calculé une fois, au lancement du jeu, par le chargeur (`poses`,
@@ -57,18 +58,18 @@ pub const fn bits_mac_poses(essai: bool) -> u32 {
     }
 }
 
-// Un portage Mac met le bit de son correctif sur sa ligne, pour l'architecture qu'il couvre (une
-// ligne chacun : les branches des portages se fusionnent sans conflit).
+// Un portage Mac met le bit de son correctif sur sa ligne (une ligne chacun : les branches des
+// portages se fusionnent sans conflit). Les cinq couvrent arm64 et x86_64.
 #[cfg(target_os = "macos")]
-const MAC_PLACES_LIBRES: u32 = if cfg!(target_arch = "aarch64") { POL_BIT_PLACES_LIBRES } else { 0 };
+const MAC_PLACES_LIBRES: u32 = POL_BIT_PLACES_LIBRES;
 #[cfg(target_os = "macos")]
-const MAC_NUMEROS_SERIE: u32 = if cfg!(target_arch = "aarch64") { POL_BIT_NUMEROS_SERIE } else { 0 };
+const MAC_NUMEROS_SERIE: u32 = POL_BIT_NUMEROS_SERIE;
 #[cfg(target_os = "macos")]
-const MAC_ECOUTEURS_LUA: u32 = if cfg!(target_arch = "aarch64") { POL_BIT_ECOUTEURS_LUA } else { 0 };
+const MAC_ECOUTEURS_LUA: u32 = POL_BIT_ECOUTEURS_LUA;
 #[cfg(target_os = "macos")]
-const MAC_ATTENTE_ECOUTEURS: u32 = if cfg!(target_arch = "aarch64") { POL_BIT_ATTENTE_ECOUTEURS } else { 0 };
+const MAC_ATTENTE_ECOUTEURS: u32 = POL_BIT_ATTENTE_ECOUTEURS;
 #[cfg(target_os = "macos")]
-const MAC_ANALYSE_VILLES: u32 = if cfg!(target_arch = "aarch64") { POL_BIT_ANALYSE_VILLES } else { 0 };
+const MAC_ANALYSE_VILLES: u32 = POL_BIT_ANALYSE_VILLES;
 
 /// Préfixe de la marque `BgdVersion=<VERSION>` gravée dans le proxy de GameCore (export `BgdVersion`,
 /// proxy/src/lib_windows.rs). Les deux DLL compilent ce fichier : le proxy de démarrage compare leur

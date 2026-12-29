@@ -555,7 +555,7 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   (salon, compte à rebours, `chargement.lua`, tous en solo et en hotseat). À l'écran de chargement,
   chaque machine reprend les bits du dernier verdict de l'hôte, plus bas ou plus haut : un joueur
   connecté pendant le lancement peut encore les baisser chez l'hôte. Avec un Mac dans le salon, ceux
-  qu'il ne pose pas sont coupés pour tous (tous avec un Mac Intel) et les
+  qu'il ne pose pas sont coupés pour tous (tous avec un Mac Intel sans `macos_essai=on`) et les
   autres correctifs POL restent actifs. Une migration d'hôte en partie : le nouvel hôte récrit ce
   verdict d'après ses propres bits chaque fois qu'il en diffère (`partie.lua`) ; un Mac devenu hôte
   écrit les siens. Un client efface les verdicts restés dans son

@@ -15,9 +15,9 @@
 //! coupés.
 //!
 //! **Correctifs à bit** (`POL_BIT_*`, version.rs). De ceux qu'il a portés (`POL_BITS`), le Mac pose
-//! ceux de `MAC_SANS_ESSAI` (version.rs : `bits_mac_poses`), tous depuis le 2026-12-29 ;
-//! `macos_essai=on` dans le fichier de réglages pose aussi ceux qui n'y seraient pas. Sans aucun bit
-//! posé (en x86_64), le Mac ne pose pas les natives des bits, n'en annonce donc aucun, et l'hôte coupe ces
+//! ceux de `MAC_SANS_ESSAI` (version.rs : `bits_mac_poses`), tous en arm64 depuis le 2026-12-29, aucun en
+//! x86_64 ; `macos_essai=on` dans le fichier de réglages pose aussi ceux qui n'y sont pas. Sans aucun bit
+//! posé (en x86_64 sans ce réglage), le Mac ne pose pas les natives des bits, n'en annonce donc aucun, et l'hôte coupe ces
 //! correctifs pour tous (`salon.lua`), comme avant leur portage ; le proxy de GameCore ne les pose pas
 //! non plus. Avec, le Mac annonce ceux qu'il pose et que le proxy de GameCore n'a pas refusés
 //! (`bits_mac`), et l'export `BgdPolBits` (lu par `pol::bit` du proxy de

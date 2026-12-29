@@ -104,7 +104,7 @@ PC le 2026-12-09, alors avec `macos_pol=on`). `macos_pol=off` remet le suffixe. 
 Check doit montrer la même version partout et le lancement `correctifs POL activés` ; dans la
 partie, les lignes des correctifs (`citoyens : …`, `progression des unités : …`, `bsm : …` si BSM
 est là). Les correctifs POL à bit suivent ceux du Mac (section 4 bis) : chez l'hôte PC, l'annonce
-porte `POL bits verdict <bits du Mac>@<jeton>` une fois le Mac connecté (0 avec un Mac Intel), et son
+porte `POL bits verdict <bits du Mac>@<jeton>` une fois le Mac connecté (0 avec un Mac Intel sans `macos_essai=on`), et son
 journal finit par `load: POL bits <bits du Mac> (launch data)` au chargement puis
 `pol: POL bits <bits du Mac> of 31` dans la partie (plus tôt, seul au salon, il a
 `pol: POL bits verdict 31`).
@@ -112,9 +112,9 @@ journal finit par `load: POL bits <bits du Mac> (launch data)` au chargement pui
 ## 4 bis. Correctifs à bit portés (posés par défaut depuis le 2026-12-29)
 
 Les correctifs à bit (`POL_BIT_*`, version.rs) portés sur le Mac sont ceux de `POL_BITS` pour
-macOS (une ligne `MAC_…` par correctif dans version.rs), en arm64 seulement : un Mac Intel, ou le jeu
-sous Rosetta, n'en a aucun, et ils sont alors coupés pour tous. Le Mac pose et annonce ceux de
-`MAC_SANS_ESSAI`, tous depuis le 2026-12-29 ; au lancement, son journal a
+macOS (une ligne `MAC_…` par correctif dans version.rs), en arm64 et en x86_64. Le Mac pose et annonce
+ceux de `MAC_SANS_ESSAI` : tous en arm64 depuis le 2026-12-29, aucun en x86_64 (un Mac Intel, ou le jeu
+sous Rosetta), où ils sont alors coupés pour tous ; au lancement, son journal a
 `pol : correctifs à bit posés pour cette session : <bits> sur <bits portés>`. `macos_essai=on` dans
 `rollover_proxy.cfg` pose aussi ceux qui n'y seraient pas : le réglage est lu une fois, au lancement,
 et il faut relancer le jeu après l'avoir changé.
@@ -130,7 +130,7 @@ essayé. À vérifier :
   un bit refusé là a déjà été annoncé au premier salon, et cette partie-là se désynchroniserait avec
   un PC ; les salons suivants ne l'annoncent plus ;
 - en solo, rien ne change : ces correctifs ne s'appliquent qu'en partie réseau, comme sous Windows ;
-- un Mac Intel qui rejoint en cours de partie un PC hôte dont le verdict a des bits :
+- un Mac Intel sans `macos_essai=on` qui rejoint en cours de partie un PC hôte dont le verdict a des bits :
   l'hôte journalise `partie : POL bits verdict lowered to <bits du Mac>@<jeton> for player <n> (…)`,
   puis `POL bits lowered: this reload of everyone lowers the POL bits on every machine`, et chaque
   machine `load: POL bits <bits du Mac> (launch data)` à ce chargement ;
@@ -139,7 +139,18 @@ essayé. À vérifier :
   et le Mac `pol : bits des correctifs POL <bits du Mac> sur <bits du Mac>` ; puis une partie
   complète sans désynchro, et la même chose avec le Mac hôte.
 
-Ordre des écouteurs Lua (`ecouteurs_lua`, arm64 seulement, posé par le chargeur et non par le
+**En x86_64, jamais essayés dans le jeu.** Les relais ont tourné sous Linux autour du code x86_64 du jeu
+1.4.6, pas sous macOS. À faire avec `macos_essai=on`, sous Rosetta puis sur un Mac Intel, avant de mettre
+ces bits dans `MAC_SANS_ESSAI` :
+
+- au lancement puis au chargement de la première partie : les lignes `<correctif> (macos_essai) : …`,
+  sans `bit N refusé`, et `correctifs à bit posés pour cette session : 31 sur 31` ;
+- une partie solo de quelques tours, IA comprises : rien ne change, aucun plantage ;
+- une partie en réseau entre un Mac arm64 et un x86_64, puis avec un PC : les vérifications ci-dessus,
+  avec les bits 31 des deux côtés ;
+- sans `macos_essai=on` : `0 sur 31`, et l'hôte coupe ces correctifs pour tous.
+
+Ordre des écouteurs Lua (`ecouteurs_lua`, posé par le chargeur et non par le
 proxy de GameCore) : au lancement, `ordre des écouteurs Lua : listes appelées dans
 l'ordre de leur création, …`. En réseau avec son bit, après qu'un écran a été fermé puis rouvert (ses
 écouteurs `LuaEvents` disparaissent, d'autres s'inscrivent), le journal du Mac peut avoir `ordre des
@@ -147,7 +158,7 @@ l'ordre de leur création, …`. En réseau avec son bit, après qu'un écran a 
 dans l'ordre de leur création …`, comme `Lua listeners: …` sur le PC. Rien de tel en solo. Le cas qui
 désynchronisait : des mods dont deux écrans agissent sur la partie au même `LuaEvents`.
 
-Attente des écouteurs (`attente_ecouteurs`, arm64 seulement, en deux moitiés : le chargeur pour
+Attente des écouteurs (`attente_ecouteurs`, en deux moitiés : le chargeur pour
 l'exe, le proxy de GameCore pour la file des messages) : au lancement, `attente des
 écouteurs : événements suivis comptés, …` et `messages retenus : la file des
 messages attend les écouteurs Lua …`. En réseau avec son bit, pendant les tours des IA, le journal du
@@ -160,12 +171,12 @@ combat visible ou une fenêtre ouverte ; des `événements non distribués par l
 sont pas.
 
 Un correctif confirmé ainsi se pose sans le réglage une fois son bit dans `MAC_SANS_ESSAI`
-(proxy/src/version.rs, une ligne). Ils y sont tous depuis le 2026-12-29 (`MAC_SANS_ESSAI = POL_BITS`).
-Pour en couper un, retirer son bit (`POL_BITS & !POL_BIT_…`) : seul `macos_essai=on` le pose alors, et
+(proxy/src/version.rs, une ligne). En arm64, ils y sont tous depuis le 2026-12-29
+(`MAC_SANS_ESSAI = POL_BITS`) ; en x86_64, aucun (`0`). Pour en couper un, retirer son bit (`POL_BITS & !POL_BIT_…`) : seul `macos_essai=on` le pose alors, et
 sa ligne du journal dit `(macos_essai)`. `MAC_SANS_ESSAI = 0` les coupe tous et rend son rôle à
 l'interrupteur.
 
-Analyse des villes (`analyse_villes`, arm64 seulement) : au lancement, `analyse
+Analyse des villes (`analyse_villes`) : au lancement, `analyse
 des villes : boucle de la note des charges, 7 contrôles de réservation, quatre détours, fiche
 d'une autre ville ; …`. En réseau avec son bit, le journal du Mac doit avoir `analyse des villes :
 début de tour 1 : N villes relevées, …` au premier début de tour, puis `analyse des villes : 1 tâches

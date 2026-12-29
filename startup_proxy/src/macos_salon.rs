@@ -14,8 +14,8 @@
 //! même version que le PC, et avec un PC de cette version le verdict est 1 et les correctifs POL
 //! s'appliquent partout. De ceux à bit (`POL_BIT_*`, version.rs), le Mac annonce ceux qu'il pose
 //! (`BGD_POL_BITS`, `MAC_SANS_ESSAI`, macos_pol.rs), et l'hôte coupe les autres pour tous
-//! (`salon.lua`) ; en x86_64 il n'en a aucun et ne pose pas `Civ6Proxy_MacPolBits`. `macos_pol=off`
-//! dans le fichier de réglages lui fait annoncer
+//! (`salon.lua`) ; en x86_64, sans `macos_essai=on`, il n'en pose aucun, ni `Civ6Proxy_MacPolBits`.
+//! `macos_pol=off` dans le fichier de réglages lui fait annoncer
 //! `<version>-macos-partiel`, comme avant le portage : avec un joueur Windows, les versions
 //! diffèrent, le verdict est 0 pour tous et le BGE Check le montre ; seul dans le salon (ou avec
 //! d'autres Mac réglés de même), le verdict reste 1.

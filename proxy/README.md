@@ -757,9 +757,9 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   (correctifs POL, et ce correctif chez tous les humains : voir « Correctifs POL à bit »), et
   `BgdPartieReseau`. Sans eux, les relais appellent les mêmes fonctions que le jeu, dans le même
   ordre, le saut de la fiche fait les deux mêmes écritures, et les relevés sont effacés à chaque début
-  de tour. Mac (arm64) : [analyse_villes_mac](src/analyse_villes_mac.rs), même règle, posé par
-  défaut (`MAC_SANS_ESSAI`), pas encore essayé avec un PC ; avec un Mac Intel dans la partie, il est
-  coupé pour tous.
+  de tour. Mac : [analyse_villes_mac](src/analyse_villes_mac.rs), même règle, posé par défaut en
+  arm64 (`MAC_SANS_ESSAI`), pas encore essayé avec un PC ; en x86_64 (Mac Intel, Rosetta), seulement
+  avec `macos_essai=on`, jamais essayé dans le jeu : sans ce réglage, il est coupé pour tous.
 - **Limites connues, par lecture.** L'évaluation de l'effet des quartiers parcourt les villes que le
   joueur a quand la tâche l'évalue : une ville prise pendant que les tâches de son joueur tournent peut
   compter sur une machine et pas sur l'autre. Un client qui rejoint en cours de tour n'a pas de relevé
@@ -1182,7 +1182,7 @@ Quand un client crée ou retire sur place un objet que l'hôte n'a pas (`creatio
 démarrage), sa liste et son compteur ne suivent plus ceux de l'hôte : ses objets suivants prennent un
 autre numéro, le contrôle les trouve d'un seul côté, et la réparation recommence à chaque tour. Deux
 modules, correctifs POL à bit (voir « Correctifs POL à bit ») : actifs seulement quand POL l'est et
-que tous les joueurs les ont (un Mac en arm64 les a, un Mac Intel non), en réseau,
+que tous les joueurs les ont (un Mac en arm64 les a, un Mac Intel seulement avec `macos_essai=on`), en réseau,
 sans réglage :
 
 - [places_libres](src/places_libres.rs) : une place rendue prend son rang dans la liste, triée par
@@ -1359,10 +1359,10 @@ Les correctifs POL que tous les portages n'ont pas ont un bit chacun (`POL_BIT_*
 correctifs POL actifs, et ce correctif chez tous les humains de la partie (export `BgdPolBits` du
 proxy de démarrage, d'après une annonce à part au salon, voir
 [startup_proxy/README.md](../startup_proxy/README.md)). Le Mac a ceux de ses portages (`POL_BITS`
-pour macOS, en arm64) ; il pose et annonce ceux de `MAC_SANS_ESSAI` (version.rs), tous depuis le
-2026-12-29, pas encore essayés avec un PC
+pour macOS) ; il pose et annonce ceux de `MAC_SANS_ESSAI` (version.rs) : en arm64, tous depuis le
+2026-12-29, pas encore essayés avec un PC ; en x86_64, aucun sans `macos_essai=on`
 ([analyses/macos/TESTS.md](../analyses/macos/TESTS.md), section 4 bis). Ceux qu'un Mac de la partie
-n'a pas (aucun sur un Mac Intel) sont coupés pour tous et les autres correctifs POL restent
+ne pose pas (tous sur un Mac Intel, sans ce réglage) sont coupés pour tous et les autres correctifs POL restent
 actifs. Un portage qui reçoit un de ces correctifs ajoute son bit à son `POL_BITS`. Proxy de démarrage absent ou sans cet export :
 coupés. Journal : `pol: POL bits <bits> of <bits du portage>` à chaque changement.
 
