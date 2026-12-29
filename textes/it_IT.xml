@@ -134,6 +134,24 @@
 		<Row Tag="LOC_BGD_OPT_CONFIG_GARDEE_AIDE" Language="it_IT">
 			<Text>A ogni ricaricamento, il gioco ricostruisce il database di configurazione e ripristina i suoi testi anche se nulla è cambiato dall'ultimo caricamento. Entrambi vengono mantenuti se invariati; le regole di gioco vengono ricaricate come sempre (circa 3 s per ricaricamento). Ha effetto al prossimo avvio del gioco.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_NOM" Language="it_IT">
+			<Text>Database delle mod letto senza blocchi ripetuti</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_AIDE" Language="it_IT">
+			<Text>A ogni configurazione delle mod (apertura di una lobby, ritorno al menu, caricamento), il gioco blocca e sblocca il file del suo database delle mod a ogni piccola lettura. Viene invece mantenuto un solo blocco per tutta la fase. Il contenuto delle mod e del gioco non cambia. Ha effetto dal prossimo avvio del gioco.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_NOM" Language="it_IT">
+			<Text>Ricerca diretta dei testi del gioco</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_AIDE" Language="it_IT">
+			<Text>Dopo ogni configurazione delle mod, il gioco rilegge circa 15.000 testi uno per uno, ordinando 12 lingue per ciascuno. Il testo nella tua lingua viene cercato direttamente; la ricerca originale serve solo se manca. I testi mostrati sono gli stessi. Ha effetto dal prossimo avvio del gioco.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_NOM" Language="it_IT">
+			<Text>Nessuna statistica di memoria nei database del gioco</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_AIDE" Language="it_IT">
+			<Text>Il motore di database del gioco (SQLite) tiene statistiche a ogni allocazione di memoria, il che ne rallenta il lavoro. Vengono disattivate; il contenuto dei database non cambia. Ha effetto dal prossimo avvio del gioco.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_PAUSE_FIN_CHARGEMENT_NOM" Language="it_IT">
 			<Text>Nessuna pausa alla fine di un caricamento</Text>
 		</Row>
@@ -205,6 +223,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_AIDE" Language="it_IT">
 			<Text>I segnalini e il loro elenco non vengono più ricostruiti quando nulla è cambiato: meno rallentamenti in multigiocatore.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="it_IT">
+			<Text>Scorciatoie dei segnalini della mappa</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="it_IT">
+			<Text>Maiusc+A apre la finestra del segnalino per la casella sotto il cursore, Maiusc+D elimina il tuo segnalino su quella casella e Maiusc+S nasconde o mostra tutti i segnalini. In quella finestra, fai doppio clic su un'icona per confermarla. Sono i tasti di Detailed Map Tacks, che usa le proprie scorciatoie quando è attivo. Nascondere i segnalini cambia solo il tuo schermo.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="it_IT">
 			<Text>Mappa intera fin dall'inizio</Text>
@@ -283,6 +307,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="it_IT">
 			<Text>La barra superiore si aggiorna dopo un titolo di governatore, uno spostamento di governatore o un grande personaggio, senza spostare un cittadino. Solo visualizzazione: nessuna desincronizzazione.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="it_IT">
+			<Text>Disegna tutti i fiumi in 3D</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="it_IT">
+			<Text>Alcuni fiumi esistono nella partita ma mancano sulla mappa 3D: quelli che non finiscono in acqua o la cui foce è nascosta da un difetto dello script della mappa. Ora vengono disegnati. L'estremità di un fiume di questo tipo può inoltrarsi in una casella di terra. Solo visualizzazione: nessuna desincronizzazione, nessun effetto sulla partita. Ha effetto al prossimo avvio del gioco.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="it_IT">
 			<Text>Dati riparati riletti fedelmente</Text>
@@ -490,6 +520,18 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="it_IT">
 			<Text>Nasconde a tutti i giocatori gli indicatori avanzati di BetterGameExperience: scienza e cultura già investite e costo totale della tecnologia e del civismo in corso (x/y), scienza e cultura conservate in eccedenza (+z), e la produzione conservata dalle città. Disattivata per impostazione predefinita.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="it_IT">
+			<Text>Quando più giocatori completano la stessa meraviglia mondiale allo stesso cambio di turno, la ottiene quello con più produzione in eccedenza. Allo stesso modo, un Grande Personaggio viene proposto al giocatore con più punti. La vittoria culturale viene verificata una sola volta, dopo che tutti i giocatori hanno ricevuto la cultura e il turismo del turno; se più giocatori soddisfano la condizione, vince quello con il maggior vantaggio in turisti. Senza questa opzione, il gioco segue l'ordine della lobby; con l'opzione attiva, quest'ordine serve solo in caso di parità. Tutti i giocatori devono avere BetterGameExperience, nella stessa versione. Da scegliere prima di avviare la partita. Disattivata per impostazione predefinita.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_AIDE" Language="it_IT">
+			<Text>Durata minima di una guerra prima di poter fare la pace. Le scelte sono indicate per la velocità online; alle altre velocità, la durata segue la velocità della partita. 8 turni è il valore del gioco base, 12 quello di Better Balanced Game (BBG). «Predefinita» mantiene il valore del gioco o delle sue mod. Tutti i giocatori devono avere BetterGameExperience, nella stessa versione; altrimenti questa opzione non ha effetto. Da scegliere prima di avviare la partita: in seguito non può più essere cambiata.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_DEFAUT" Language="it_IT">
+			<Text>Predefinita (valore del gioco o della mod)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_TOURS" Language="it_IT">
+			<Text>{1} turni (velocità online)</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="it_IT">
 			<Text>Tutti i giocatori hanno BetterGameExperience {1}: correzioni POL attive.</Text>

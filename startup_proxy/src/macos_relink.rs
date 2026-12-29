@@ -838,6 +838,12 @@ unsafe extern "C-unwind" fn repeated_snapshot(msg: *mut u8, s: *mut c_void) {
     process_repeated(2, msg, s)
 }
 
+/// Ce qu'appelle l'accroche de `NetSnapshotProcessed` (0 si elle n'est pas posée) : macos_reload.rs
+/// accroche ensuite la même case et le vérifie.
+pub(crate) fn snapshot_processed() -> usize {
+    ORIG_REPEATED[2].load(Ordering::Acquire)
+}
+
 // ---- tentatives
 
 /// Ouvre une connexion en attente vers `partner`, comme à l'arrivée d'un joueur.

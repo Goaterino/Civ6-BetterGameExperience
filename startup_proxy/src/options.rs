@@ -293,6 +293,7 @@ unsafe extern "C" fn hook_loadbuffer(l: *mut c_void, buf: *const u8, size: usize
         }
         crate::salon::SCRIPT => (crate::salon::prepare(l, src), "salon : annonce de version ajoutée"),
         crate::recherche_dirigeants::SCRIPT_SOLO => (crate::recherche_dirigeants::patch_lua_solo(src), "configuration solo : recherche de dirigeants ajoutée"),
+        crate::liste_parties::SCRIPT => (crate::liste_parties::patch_lua(src), "liste des parties : un seul affichage par image"),
         crate::salon::SCRIPT_PARTIE => {
             let text = crate::salon::prepare_partie(l, src);
             (crate::rapport::prepare_suivi(l, text), "partie : relais du verdict et suivi des rapports de bug ajoutés")
@@ -566,10 +567,14 @@ mod tests {
         lib += include_str!("ramasse_miettes.rs");
         lib += include_str!("bdd.rs");
         lib += include_str!("config_gardee.rs");
+        lib += include_str!("mods_lecture.rs");
+        lib += include_str!("textes_directs.rs");
+        lib += include_str!("sqlite_sans_stats.rs");
         lib += include_str!("vsync.rs");
-        lib += include_str!("fin_chargement.rs");
+        lib += include_str!("fin_chargement_regle.rs");
         lib += include_str!("pool.rs");
         lib += include_str!("remap_leger.rs");
+        lib += include_str!("rivieres.rs");
         lib += include_str!("presets_texte.rs");
         lib += include_str!("maths_communes.rs");
         lib += include_str!("resynchro_volume.rs");
@@ -579,7 +584,7 @@ mod tests {
         // builds de diagnostic (feature `diag`), pour comparer avec le jeu d'origine. Les seuils de
         // la resynchro au volume (hôte seulement) se règlent dans le fichier, sans onglet, comme la
         // loyauté des villes dans le contrôle de synchro.
-        const SANS_ONGLET: [&str; 11] = [
+        const SANS_ONGLET: [&str; 13] = [
             "unites_promises",
             "visibilite_chargee",
             "ecouteurs_charges",
@@ -587,6 +592,8 @@ mod tests {
             "maths_communes",
             "vision_guerre",
             "progression_unites",
+            "priorites_tour",
+            "duree_guerre",
             "resynchro_volume",
             "resynchro_volume_ko",
             "resynchro_volume_archives",

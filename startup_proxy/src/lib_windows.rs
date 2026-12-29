@@ -21,6 +21,7 @@ mod chargeur;
 mod options_texte;
 mod salon_texte;
 mod recherche_dirigeants;
+mod liste_parties;
 mod xml_texte;
 mod rapport_texte;
 mod http;
@@ -57,11 +58,16 @@ mod assets;
 mod ramasse_miettes;
 mod bdd;
 mod config_gardee;
+mod config_menu;
+mod mods_lecture;
+mod textes_directs;
+mod sqlite_sans_stats;
 mod localisation;
 mod vsync;
 mod fin_chargement;
 mod pool;
 mod remap_leger;
+mod rivieres;
 mod presets_mph;
 mod presets_texte;
 #[cfg(feature = "diag")]
@@ -69,6 +75,8 @@ mod zones;
 mod debit_steam;
 #[path = "../../proxy/src/version.rs"]
 mod version;
+#[path = "../../proxy/src/duree_guerre_regle.rs"]
+mod duree_guerre_regle;
 
 use std::ffi::c_void;
 use std::io::Write;
@@ -109,6 +117,20 @@ pub extern "system" fn BgdPolBits() -> u32 {
 #[no_mangle]
 pub extern "system" fn BgdPartieReseau() -> u32 {
     salon::partie_reseau() as u32
+}
+
+/// Export lu par le proxy de GameCore (`priorites`) : 1 si l'option de partie `BGD_PRIORITES_TOUR` est
+/// cochée pour la partie chargée (voir `salon`).
+#[no_mangle]
+pub extern "system" fn BgdPrioritesTour() -> u32 {
+    salon::priorites_tour() as u32
+}
+
+/// Export lu par le proxy de GameCore (`duree_guerre`) : la valeur de l'option de partie
+/// `BGD_DUREE_GUERRE` pour la partie chargée, 0 pour ne rien changer (voir `salon`).
+#[no_mangle]
+pub extern "system" fn BgdDureeGuerre() -> i32 {
+    salon::duree_guerre()
 }
 
 /// Exports lus par le proxy de GameCore (`executions`) : le compteur des messages qu'il exécute, et
@@ -228,12 +250,22 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
             let exe_base = win::GetModuleHandleW(std::ptr::null()) as usize;
             assets::install(exe_base);
             ramasse_miettes::install(exe_base);
+            // Avant que le jeu n'ouvre ses bases et ne crée son dictionnaire des textes : l'exe
+            // l'appelle lui-même (`Localization::Initialize`), après tous les DllMain.
+            sqlite_sans_stats::install();
+            textes_directs::install();
             bdd::install(exe_base);
+            // L'adresse de l'étape de configuration se lit avant config_gardee, qui redirige l'appel
+            // où elle est lue ; le détour à son entrée se pose après config_gardee et config_menu,
+            // qui lisent son code.
+            let etape_config = config_gardee::etape_config(exe_base);
             config_gardee::install(exe_base);
+            mods_lecture::install(exe_base, etape_config);
             vsync::install(exe_base);
             fin_chargement::install(exe_base);
             pool::install(exe_base);
             remap_leger::install(exe_base);
+            rivieres::install(exe_base);
             #[cfg(feature = "diag")]
             zones::install();
             debit_steam::install();
