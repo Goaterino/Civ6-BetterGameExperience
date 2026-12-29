@@ -432,8 +432,8 @@ pub extern "C" fn BgdPolBitsRefuses() -> u32 {
 }
 
 /// Pose les correctifs à bit portés sur le Mac (`POL_BITS`, version.rs) que le chargeur annonce
-/// (`bits_du_chargeur`) : tous avec `macos_essai=on`, sinon ceux qu'un essai avec un PC a confirmés
-/// (`MAC_SANS_ESSAI`). Chacun ne s'applique qu'avec les correctifs POL et son bit
+/// (`bits_du_chargeur`) : ceux de `MAC_SANS_ESSAI`, et tous avec `macos_essai=on`. Chacun ne
+/// s'applique qu'avec les correctifs POL et son bit
 /// (`pol::bit`). Un correctif qui ne se pose pas ne retire pas `ST_POL` : son bit est refusé
 /// (`BgdPolBitsRefuses`), le Mac ne l'annonce plus aux salons suivants, et l'hôte le coupe pour tous.
 /// Ce proxy n'étant chargé qu'au lancement de la première partie, le premier salon de la session a

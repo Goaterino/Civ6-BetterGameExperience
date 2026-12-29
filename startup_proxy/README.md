@@ -544,8 +544,8 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
     la fin de `LoadScreen.lua`, le met à 1 : une seule machine, rien à désynchroniser ;
   - en réseau, rien d'autre ne le change jusqu'au prochain salon.
 - **Les bits des correctifs POL.** Les correctifs POL que tous les portages n'ont pas ont un bit
-  chacun (`POL_BIT_*` et `POL_BITS`, proxy/src/version.rs ; le Mac a ceux de ses portages, posés
-  seulement avec `macos_essai=on` ou une fois dans `MAC_SANS_ESSAI`).
+  chacun (`POL_BIT_*` et `POL_BITS`, proxy/src/version.rs ; le Mac a ceux de ses portages, en
+  arm64, posés quand ils sont dans `MAC_SANS_ESSAI` : tous depuis le 2026-12-29).
   Chaque machine écrit `BGD_POL_BITS = "<ses bits>#<son jeton personnel>"` ; une machine sans la
   native `Civ6Proxy_PolBits` (un Mac qui ne pose aucun bit) n'en écrit pas et efface celle d'une
   session précédente.
@@ -555,7 +555,7 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   (salon, compte à rebours, `chargement.lua`, tous en solo et en hotseat). À l'écran de chargement,
   chaque machine reprend les bits du dernier verdict de l'hôte, plus bas ou plus haut : un joueur
   connecté pendant le lancement peut encore les baisser chez l'hôte. Avec un Mac dans le salon, ceux
-  qu'il ne pose pas sont coupés pour tous (tous sans `macos_essai=on` ni `MAC_SANS_ESSAI`) et les
+  qu'il ne pose pas sont coupés pour tous (tous avec un Mac Intel) et les
   autres correctifs POL restent actifs. Une migration d'hôte en partie : le nouvel hôte récrit ce
   verdict d'après ses propres bits chaque fois qu'il en diffère (`partie.lua`) ; un Mac devenu hôte
   écrit les siens. Un client efface les verdicts restés dans son
