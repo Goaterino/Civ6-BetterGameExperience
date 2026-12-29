@@ -1,0 +1,28 @@
+# GitHub often has no Mac runner free: the job then ends after 15 minutes without having run, and the whole
+# run counts as failed. Such a job is started again, at most 4 times. A job that ran and failed is left alone.
+name: ci-retry
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 5
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+    steps:
+      - run: |
+          for job in $(gh api "$RUN/jobs" --jq '.jobs[] | select(.conclusion == "cancelled" and .runner_name == "") | .id'); do
+            if gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message' | grep -q "not acquired by Runner"; then
+              gh api -X POST "repos/$GITHUB_REPOSITORY/actions/jobs/$job/rerun"
+              echo "job $job had no runner: started again"
+            fi
+          done
