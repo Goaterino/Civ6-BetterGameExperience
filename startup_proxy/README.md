@@ -1094,7 +1094,9 @@ Rechargements (options avancées, section Performances) :
   deuxième configuration : 1,2 à 2,3 s dans les rapports de joueurs, 4,6 s sur un i7-1355U sous
   Linux/Proton. Le module encadre cette écriture : si rien d'autre n'a touché aux textes depuis la
   dernière configuration, il prévient le dictionnaire des textes et met à jour le compteur retenu
-  par l'étape. Sinon, le jeu reconfigure comme avant. Pas encore vérifié en jeu.
+  par l'étape. Sinon, le jeu reconfigure comme avant. Pas encore vérifié en jeu. L'exe d'Epic
+  (1.0.12.54) n'a pas ces textes téléchargés : le module n'y pose rien
+  ([analyses/epic](../analyses/epic/README.md)).
 - Configuration des mods plus rapide (« Configuring game content » : ouverture d'un salon, retour au
   menu, chargement), sans rien changer au contenu. Trois leviers indépendants, tirés d'une mesure par
   échantillonnage sous Proton (gel de 1,5 à 5,8 s). Essayé en jeu le 2026-12-22 (1.0.12.74, Proton) :
