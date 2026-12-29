@@ -117,7 +117,11 @@ pub unsafe fn installer(base: usize) -> Result<String, String> {
     }
     let j = &JEU;
     for (a, n, e) in [j.reception, j.boucle] {
-        if fnv(std::slice::from_raw_parts((base + a + PROLOGUE) as *const u8, n - PROLOGUE)) != e {
+        let mut octets = std::slice::from_raw_parts((base + a) as *const u8, n).to_vec();
+        if a == j.boucle.0 {
+            super::messages_retenus::rendre_test(&mut octets);
+        }
+        if fnv(&octets[PROLOGUE..]) != e {
             return Err(format!("GameCore inattendu ({a:#x}), rien n'est posé, le cache des contrôles de synchro reste coupé"));
         }
     }
