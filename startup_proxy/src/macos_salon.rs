@@ -146,17 +146,19 @@ pub(crate) unsafe extern "C-unwind" fn journal(l: *mut c_void) -> c_int {
     0
 }
 
-const NATIVES_SALON: [(LuaCFn, &str); 8] = [
+const NATIVES_SALON: [(LuaCFn, &str); 10] = [
     (super::remap::mac_oublier, "Civ6Proxy_RemapOublier\0"),
     (mac_version, "Civ6Proxy_MacVersion\0"),
     (jeton, "Civ6Proxy_Jeton\0"),
     (journal, "Civ6Proxy_Journal\0"),
     (super::pol::fixer_pol, "Civ6Proxy_FixerPol\0"),
     (super::pol::fixer_departs, "Civ6Proxy_FixerDeparts\0"),
+    (super::pol::priorites_tour, "Civ6Proxy_PrioritesTour\0"),
+    (super::pol::duree_guerre, "Civ6Proxy_DureeGuerre\0"),
     (super::pol::niveau_departs, "Civ6Proxy_MacNiveauDeparts\0"),
     (version_installee, "Civ6Proxy_VersionInstallee\0"),
 ];
-const NATIVES_PARTIE: [(LuaCFn, &str); 20] = [
+const NATIVES_PARTIE: [(LuaCFn, &str); 21] = [
     (journal, "Civ6Proxy_Journal\0"),
     (pol_actifs, "Civ6Proxy_MacPolActifs\0"),
     (super::pol::departs_actifs, "Civ6Proxy_MacDepartsActifs\0"),
@@ -169,6 +171,7 @@ const NATIVES_PARTIE: [(LuaCFn, &str); 20] = [
     super::reload::NATIVES_PARTIE[3],
     super::reload::NATIVES_PARTIE[4],
     super::reload::NATIVES_PARTIE[5],
+    super::reload::NATIVES_PARTIE[6],
     super::messages::NATIVES_PARTIE[0],
     super::messages::NATIVES_PARTIE[1],
     super::resynchro_volume::NATIVES_PARTIE[0],
