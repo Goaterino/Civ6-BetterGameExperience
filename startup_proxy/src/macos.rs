@@ -133,6 +133,8 @@ mod background_saves;
 mod logos;
 #[path = "macos_chargement.rs"]
 mod chargement;
+#[path = "macos_text_converter.rs"]
+mod text_converter;
 #[path = "rapport_texte.rs"]
 mod rapport_texte;
 #[path = "macos_rapport.rs"]
@@ -332,6 +334,9 @@ unsafe fn installer() {
     }
     if let Err(e) = chargement::installer(mh, slide) {
         log(&format!("load: {e}"));
+    }
+    if let Err(e) = text_converter::install(mh, slide) {
+        log(&format!("text converter: {e}"));
     }
     if std::env::var_os("BGE_DIAG_FICHIERS").is_some() {
         lua::diag_fichiers(mh, slide);
