@@ -101,6 +101,8 @@ Aucun fichier du jeu n'est remplacé, et Steam ne retire donc pas les proxys :
   [lentille du colon](analyses/filtre_colon/README.md) vidée par une ville fondée,
   [Entrée](analyses/raccourci_entree/README.md) active une fois retirée des touches,
   [zone de déplacement](analyses/quartier_capture_mouvements/README.md) sur un quartier ennemi ;
+- [batiments_exclusifs](analyses/batiments_exclusifs/README.md) : production perdue en passant d'un
+  bâtiment à son exclusif (caserne et écurie), cause et correctif proposé, pas corrigé ;
 - [unites_superposees](analyses/unites_superposees/README.md) : deux unités sur la même case après
   un déplacement (analyse statique, détour POL proposé, pas encore corrigé) ou un échange d'unités
   (rapport BGE-DAA7E7, correctif POL, pas encore essayé en partie) ;
