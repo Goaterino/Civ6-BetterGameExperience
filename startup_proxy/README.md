@@ -1126,9 +1126,8 @@ diagnostic) :
   chemin d'origine, comme tout en solo, en hotseat, en PlayByCloud et hors POL. Une machine où il ne
   se pose pas n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `Lua listeners: ...`.
   Mac (arm64) : [macos_ecouteurs_lua](src/macos_ecouteurs_lua.rs), même règle
-  ([ecouteurs_lua_regle](src/ecouteurs_lua_regle.rs)), pas encore essayé avec un PC : posé seulement
-  avec `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI` (journal du Mac :
-  `ordre des écouteurs Lua (macos_essai) : …`).
+  ([ecouteurs_lua_regle](src/ecouteurs_lua_regle.rs)), posé par défaut (`MAC_SANS_ESSAI`),
+  pas encore essayé avec un PC (journal du Mac : `ordre des écouteurs Lua : …`).
 - [attente_ecouteurs](src/attente_ecouteurs.rs), POL à bit, en partie réseau : les écouteurs Lua de
   `CityProductionChanged`, `ImprovementAddedToMap` et `PlayerTurnDeactivated` tournent juste après le
   message de GameCore qui a lancé leur événement. Le jeu range ces événements dans une file que le
@@ -1155,9 +1154,9 @@ diagnostic) :
   et rien n'est retenu avant la première distribution vue. Une machine où il ne se pose pas
   n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `event wait: ...`. Mac (arm64) :
   [macos_attente_ecouteurs](src/macos_attente_ecouteurs.rs), avec `messages_retenus_mac` du proxy de
-  GameCore, même règle ([attente_ecouteurs_regle](src/attente_ecouteurs_regle.rs)), pas encore essayé
-  avec un PC : posé seulement avec `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI`
-  (journal du Mac : `attente des écouteurs (macos_essai) : …`).
+  GameCore, même règle ([attente_ecouteurs_regle](src/attente_ecouteurs_regle.rs)), posé par
+  défaut (`MAC_SANS_ESSAI`), pas encore essayé avec un PC (journal du Mac :
+  `attente des écouteurs : …`).
 - [relecture_sur_place](src/relecture_sur_place.rs), client seulement, avec un réglage
   (`relecture_fidele`, options avancées, section Performances, comme `relecture` dans le proxy de GameCore ; pas POL) :
   quand l'hôte renvoie en données de création une archive que le client a déjà, le client ne relit

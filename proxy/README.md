@@ -1167,8 +1167,8 @@ toutes les machines.
 - Mac (arm64) : [messages_retenus_mac](src/messages_retenus_mac.rs), la même boucle, dont le
   `cbnz w8` devient un saut vers un relais du même rôle, avec le chargeur
   (startup_proxy/src/macos_attente_ecouteurs.rs) ; remise à zéro par le détour de
-  `DllCreateGameContext` (`drop_slot_mac`). Pas encore essayé avec un PC : posé seulement avec
-  `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI`.
+  `DllCreateGameContext` (`drop_slot_mac`). Posé par défaut (`MAC_SANS_ESSAI`), pas
+  encore essayé avec un PC.
 - `cargo test` : le relais, et le site dans les GameCore 1.0.12.58 et 1.0.12.74 présents.
 
 ## Correctifs POL à bit

@@ -1,9 +1,8 @@
 //! `messages_retenus` (messages_retenus.rs, voir son en-tête) sous macOS : la boucle qui vide la file
 //! des messages de GameCore s'arrête tant que l'export `BgdEvenementsEnAttente` du chargeur
 //! (startup_proxy/src/macos_attente_ecouteurs.rs) le demande. Correctif POL à bit
-//! (`POL_BIT_ATTENTE_ECOUTEURS`, version.rs) pas encore essayé avec un PC : posé seulement avec
-//! `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI` (`poser_essais`, macos.rs), et
-//! appliqué d'après le chargeur, qui ne retient rien sans ce bit ou hors réseau.
+//! (`POL_BIT_ATTENTE_ECOUTEURS`, version.rs) posé par défaut (`MAC_SANS_ESSAI` ; `poser_essais`,
+//! macos.rs), pas encore essayé avec un PC, et appliqué d'après le chargeur, qui ne retient rien sans ce bit ou hors réseau.
 //!
 //! Retrouvé dans GameCore_XP2 arm64 (Civ6 Aspyr 1.4.6), adresses relatives à l'image :
 //! `ProcessMessages` `0x848ba0` (Windows `1800372f0`, même constante `0x9ea4c222` après chaque
@@ -18,7 +17,7 @@
 //!
 //! Les comptes du chargeur repartent de zéro à chaque nouvelle partie (`nouvelle_partie`, appelée par
 //! le détour de `DllCreateGameContext`, drop_slot_mac.rs) : le correctif demande ce détour. Pas encore
-//! porté en x86_64 (Rosetta, Mac Intel). Journal : `messages retenus (macos_essai) : …`.
+//! porté en x86_64 (Rosetta, Mac Intel). Journal : `messages retenus : …`.
 
 // En x86_64, seuls `nouvelle_partie` et les tests servent.
 #![cfg_attr(target_arch = "x86_64", allow(dead_code))]
