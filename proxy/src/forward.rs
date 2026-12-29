@@ -75,7 +75,6 @@ pub(crate) fn real_module() -> usize {
         crate::citoyens::on_gamecore_loaded(h);
         crate::unites_promises::on_gamecore_loaded(h);
         crate::partie_chargee::on_gamecore_loaded(h);
-        crate::relecture::on_gamecore_loaded(h);
         crate::ports::on_gamecore_loaded(h);
         crate::production_modifiers::on_gamecore_loaded(h);
         crate::progression_unites::on_gamecore_loaded(h);
@@ -84,6 +83,17 @@ pub(crate) fn real_module() -> usize {
         crate::conversions::on_gamecore_loaded(h);
         crate::empilement::on_gamecore_loaded(h);
         crate::vision_guerre::on_gamecore_loaded(h);
+        // After the last module that sets `ST_POL`: without these hooks `partie_chargee` (POL) does not
+        // keep the analyzers, and this machine must not announce the POL fixes.
+        crate::relecture::on_gamecore_loaded(h);
+        if !crate::relecture::installed() {
+            crate::STATUS.fetch_and(!crate::ST_POL, Ordering::Relaxed);
+        }
+        // Après `coalesce` (la passe) et `vision_guerre`, le dernier à poser `ST_POL` : sa coupure tient,
+        // comme celle de `relecture` ci-dessus.
+        crate::priorites::on_gamecore_loaded(h);
+        // Après `vision_guerre` aussi, pour la même raison.
+        crate::duree_guerre::on_gamecore_loaded(h);
         crate::echange::on_gamecore_loaded(h);
         crate::depart::on_gamecore_loaded(h);
         crate::carte::on_gamecore_loaded();
@@ -136,6 +146,7 @@ macro_rules! forward {
                 crate::echange::reset();
                 crate::depart::reset();
                 crate::rendements_empire::reset();
+                crate::priorites::reset();
                 crate::executions::bump();
             }
             if $name == "DllDestroyGameContext" {

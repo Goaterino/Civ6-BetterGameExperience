@@ -27,6 +27,8 @@ mod noms;
 #[path = "../../proxy/src/version.rs"]
 #[allow(dead_code)]
 mod version;
+#[path = "../../proxy/src/duree_guerre_regle.rs"]
+mod duree_guerre_regle;
 #[path = "../../proxy/src/macho.rs"]
 #[allow(dead_code)]
 pub(crate) mod macho;
@@ -53,6 +55,8 @@ mod salon;
 mod salon_texte;
 #[path = "recherche_dirigeants.rs"]
 mod recherche_dirigeants;
+#[path = "liste_parties.rs"]
+mod liste_parties;
 #[path = "macos_presets.rs"]
 mod presets;
 #[path = "presets_texte.rs"]
@@ -75,6 +79,8 @@ mod ui;
 mod mods;
 #[path = "macos_plantage.rs"]
 mod plantage;
+#[path = "macos_jobs.rs"]
+mod jobs;
 #[path = "../../proxy/src/mods_texte.rs"]
 #[allow(dead_code)]
 mod mods_texte;
@@ -98,6 +104,8 @@ mod messages;
 mod flush;
 #[path = "macos_carte.rs"]
 mod carte;
+#[path = "macos_rivieres.rs"]
+mod rivieres;
 #[path = "macos_pings.rs"]
 mod pings;
 #[path = "macos_signaux.rs"]
@@ -123,10 +131,19 @@ mod pings_texte;
 mod debit;
 #[path = "macos_relink.rs"]
 mod relink;
+#[path = "macos_background_saves.rs"]
+mod background_saves;
 #[path = "macos_logos.rs"]
 mod logos;
+#[path = "macos_chargement.rs"]
+mod chargement;
+#[path = "macos_text_converter.rs"]
+mod text_converter;
 #[path = "rapport_texte.rs"]
 mod rapport_texte;
+#[cfg(feature = "diag")]
+#[path = "macos_priorites_diag.rs"]
+mod priorites_diag;
 #[path = "macos_rapport.rs"]
 mod rapport;
 
@@ -287,6 +304,9 @@ unsafe fn installer() {
     if let Err(e) = carte::installer(mh, slide) {
         log(&format!("carte : {e}"));
     }
+    if let Err(e) = rivieres::installer(mh, slide) {
+        log(&format!("rivers: {e}"));
+    }
     if let Err(e) = pings::installer(mh, slide) {
         log(&format!("pings: {e}"));
     }
@@ -310,8 +330,23 @@ unsafe fn installer() {
     if let Err(e) = relink::installer(mh, slide) {
         log(&format!("relink: {e}"));
     }
+    if let Err(e) = reload::installer_fin_de_chargement() {
+        log(&format!("reload: {e}"));
+    }
+    if let Err(e) = jobs::install(mh, slide) {
+        log(&format!("jobs: {e}"));
+    }
+    if let Err(e) = background_saves::install(mh, slide) {
+        log(&format!("background saves: {e}"));
+    }
     if let Err(e) = logos::installer(mh, slide) {
         log(&format!("logos : {e}"));
+    }
+    if let Err(e) = chargement::installer(mh, slide) {
+        log(&format!("load: {e}"));
+    }
+    if let Err(e) = text_converter::install(mh, slide) {
+        log(&format!("text converter: {e}"));
     }
     if std::env::var_os("BGE_DIAG_FICHIERS").is_some() {
         lua::diag_fichiers(mh, slide);

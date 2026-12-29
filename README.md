@@ -95,6 +95,8 @@ For a menu (status, reinstall, pre-release channel), run
 
 The macOS version is still being tested. Every **[all players]** fix is ported, so Mac and Windows
 players can play together with them on. Most interface additions are Windows only for now.
+[Map pin hotkeys](map_pins/README.md) are available in the Mac preview. Shift+A, Shift+D and
+Shift+S still need confirmation in game.
 
 1. Close Civilization VI.
 2. Download `BetterGameExperience_V<version>_macOS.zip` from the [latest release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest)
@@ -134,6 +136,20 @@ launching. Every player needs BetterGameExperience, at the same version.
 **Disable Advanced UI indicators (BGE)**, just below, is unticked by default. When the host ticks it,
 no player sees the research and civic progress (**x/y (+z)**) or the stored production of cities,
 whatever their own settings.
+
+**Fair Wonders & Great People (BGE)** is unticked by default. When several players finish the same world
+wonder at the same turn change, it goes to the one with the most excess production, and a Great Person is
+offered to the player with the most points. A culture victory is checked only once per turn change, after
+every player has received their culture and tourism, so an attacker no longer gains from sitting before the
+defender in the lobby. If several players qualify, the largest lead in tourists wins. Without the option, the
+game follows the lobby order; with it, that order only breaks ties. The host must tick it before launching,
+and every player needs BetterGameExperience, at the same version.
+
+**Minimum War Duration (BGE)** is a drop-down menu: how long a war must last before peace can be made, from 5
+to 20 turns at online speed. By default, the value of the game or of its mods is kept: 8 turns in the base
+game, 12 with Better Balanced Game. At other speeds, the duration follows the game speed. The host must
+choose it before launching, and every player needs BetterGameExperience, at the same version. Not tried in a
+match yet.
 
 **Team pings (BGE)** is off by default for new network games. The host can turn it on in game setup.
 It uses the same lobby version check as No First/Last moves, including connected observers.
