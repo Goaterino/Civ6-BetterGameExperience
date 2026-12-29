@@ -134,6 +134,24 @@
 		<Row Tag="LOC_BGD_OPT_CONFIG_GARDEE_AIDE" Language="ja_JP">
 			<Text>再読み込みのたびに、前回のロードから何も変わっていなくても、ゲームは構成データベースを作り直し、テキストを元に戻します。変更がなければ両方を保持します。ゲームのルールは通常どおり読み込み直されます（再読み込み1回あたり約3秒）。次回のゲーム起動時に有効になります。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_NOM" Language="ja_JP">
+			<Text>Modデータベースを繰り返しロックせずに読み込む</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_AIDE" Language="ja_JP">
+			<Text>ゲームはModを構成するたびに（ロビーを開く、メニューに戻る、ロード時）、小さな読み込みごとにModデータベースのファイルをロックし、解除します。代わりに、この処理の間は1つのロックを保持します。Modやゲームの内容は変わりません。次回のゲーム起動時に有効になります。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_NOM" Language="ja_JP">
+			<Text>ゲームのテキストを直接検索</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_AIDE" Language="ja_JP">
+			<Text>Modを構成するたびに、ゲームは約15,000件のテキストを1件ずつ読み直し、そのたびに12言語を並べ替えます。使用中の言語のテキストを直接検索し、見つからない場合だけ元の検索を使います。表示されるテキストは同じです。次回のゲーム起動時に有効になります。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_NOM" Language="ja_JP">
+			<Text>ゲームのデータベースでメモリ統計を取らない</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_AIDE" Language="ja_JP">
+			<Text>ゲームのデータベースエンジン（SQLite）はメモリ割り当てのたびに統計を取り、処理が遅くなります。この統計を無効にします。データベースの内容は変わりません。次回のゲーム起動時に有効になります。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_PAUSE_FIN_CHARGEMENT_NOM" Language="ja_JP">
 			<Text>ロードの最後に待機しない</Text>
 		</Row>
@@ -205,6 +223,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_AIDE" Language="ja_JP">
 			<Text>変化がないときはマップピンとその一覧を再構築しません。マルチプレイでの引っかかりが減ります。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="ja_JP">
+			<Text>マップピンのショートカット</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="ja_JP">
+			<Text>Shift+A でカーソル下のタイルのマップピン画面を開き、Shift+D でそのタイルの自分のピンを削除し、Shift+S ですべてのマップピンを表示/非表示にします。その画面では、アイコンをダブルクリックすると確定します。Detailed Map Tacks と同じキーで、Detailed Map Tacks が有効な場合はそちらのショートカットが使われます。ピンの非表示は自分の画面にだけ反映されます。</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="ja_JP">
 			<Text>最初からマップ全体</Text>
@@ -283,6 +307,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="ja_JP">
 			<Text>総督の称号、総督の移動、偉人の後に、市民を動かさなくても上部バーが更新されます。表示のみで、同期ずれは起きません。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="ja_JP">
+			<Text>すべての川を3Dで描画</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="ja_JP">
+			<Text>ゲーム上は存在するのに3Dマップに表示されない川があります。水域で終わらない川や、マップスクリプトの不具合で河口が隠れている川です。これらも描画されるようになります。こうした川の先端は陸地のタイルに入り込むことがあります。表示のみで、同期ずれは起きず、ゲームには影響しません。次回のゲーム起動時に有効になります。</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="ja_JP">
 			<Text>修復データを正確に再読み込み</Text>
@@ -502,6 +532,18 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="ja_JP">
 			<Text>全プレイヤーに対して BetterGameExperience の詳細インジケーターを非表示にします: 研究中のテクノロジーと社会制度に投入済みの科学力・文化力と総コスト (x/y)、超過分として保持された科学力・文化力 (+z)、都市が蓄えている生産力。既定ではオフ。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="ja_JP">
+			<Text>複数のプレイヤーが同じターンの切り替わりで同じ世界遺産を完成させた場合、余剰生産力が最も多いプレイヤーのものになります。同様に、偉人は最も多くのポイントを持つプレイヤーに提示されます。文化による勝利の判定は、全プレイヤーがそのターンの文化力と観光力を得た後に一度だけ行われます。複数のプレイヤーが条件を満たした場合は、観光客数の差が最も大きいプレイヤーが勝利します。このオプションがないと、ゲームはロビーの順番に従います。オプションを有効にすると、ロビーの順番は同点の場合にのみ使われます。全プレイヤーが同じバージョンの BetterGameExperience を持っている必要があります。ゲームの開始前に選択してください。デフォルトではオフです。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_AIDE" Language="ja_JP">
+			<Text>講和できるようになるまでの戦争の最短期間です。選択肢はゲームスピード「オンライン」でのターン数で、他のスピードではゲームスピードに応じて変わります。8 ターンは基本ゲームの値、12 ターンは Better Balanced Game (BBG) の値です。「デフォルト」はゲームまたは MOD の値をそのまま使います。全プレイヤーが同じバージョンの BetterGameExperience を持っている必要があり、そうでない場合は効果がありません。ゲームの開始前に選択してください。開始後は変更できません。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_DEFAUT" Language="ja_JP">
+			<Text>デフォルト (ゲームまたは MOD の値)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_TOURS" Language="ja_JP">
+			<Text>{1} ターン (オンラインスピード)</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="ja_JP">
 			<Text>全プレイヤーが BetterGameExperience {1} を使用中: POL 修正は有効です。</Text>

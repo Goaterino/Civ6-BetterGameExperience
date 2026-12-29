@@ -134,6 +134,24 @@
 		<Row Tag="LOC_BGD_OPT_CONFIG_GARDEE_AIDE" Language="pt_BR">
 			<Text>Ao recarregar, o jogo reconstrói seu banco de dados de configuração e restaura seus textos mesmo que nada tenha mudado desde o último carregamento. Ambos são mantidos quando não mudaram; as regras do jogo são recarregadas normalmente (cerca de 3 s por recarga). Entra em vigor no próximo início do jogo.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_NOM" Language="pt_BR">
+			<Text>Banco de dados de mods lido sem bloqueios repetidos</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_AIDE" Language="pt_BR">
+			<Text>A cada configuração dos mods (abrir uma sala, voltar ao menu, carregar), o jogo bloqueia e desbloqueia o arquivo do seu banco de dados de mods a cada pequena leitura. Em vez disso, um único bloqueio é mantido durante toda a etapa. O conteúdo dos mods e do jogo não muda. Entra em vigor na próxima inicialização do jogo.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_NOM" Language="pt_BR">
+			<Text>Busca direta dos textos do jogo</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_AIDE" Language="pt_BR">
+			<Text>Após cada configuração dos mods, o jogo relê cerca de 15.000 textos um por um, ordenando 12 idiomas para cada um. O texto no seu idioma é buscado diretamente; a busca original só é usada se ele faltar. Os textos exibidos são os mesmos. Entra em vigor na próxima inicialização do jogo.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_NOM" Language="pt_BR">
+			<Text>Sem estatísticas de memória nos bancos de dados do jogo</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_AIDE" Language="pt_BR">
+			<Text>O mecanismo de banco de dados do jogo (SQLite) mantém estatísticas de cada alocação de memória, o que deixa seu trabalho mais lento. Elas são desativadas; o conteúdo dos bancos de dados não muda. Entra em vigor na próxima inicialização do jogo.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_PAUSE_FIN_CHARGEMENT_NOM" Language="pt_BR">
 			<Text>Sem pausa no fim de um carregamento</Text>
 		</Row>
@@ -205,6 +223,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_AIDE" Language="pt_BR">
 			<Text>Os marcadores e sua lista não são mais reconstruídos quando nada mudou: menos travamentos no multijogador.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="pt_BR">
+			<Text>Atalhos dos marcadores do mapa</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="pt_BR">
+			<Text>Shift+A abre a janela de marcador do local sob o cursor, Shift+D exclui o seu marcador nesse local e Shift+S oculta ou mostra todos os marcadores. Nessa janela, clique duas vezes em um ícone para confirmá-lo. São as teclas do Detailed Map Tacks, que usa os próprios atalhos quando está ativado. Ocultar os marcadores afeta apenas a sua tela.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="pt_BR">
 			<Text>Mapa inteiro desde o início</Text>
@@ -283,6 +307,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="pt_BR">
 			<Text>A barra superior é atualizada após um título de governador, uma transferência de governador ou uma grande personalidade, sem mexer num cidadão. Apenas exibição: sem dessincronização.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="pt_BR">
+			<Text>Desenhar todos os rios em 3D</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="pt_BR">
+			<Text>Alguns rios existem na partida, mas faltam no mapa 3D: os que não terminam na água ou cuja foz fica escondida por uma falha do script do mapa. Agora eles são desenhados. A ponta de um rio desses pode avançar sobre um painel de terra. Apenas exibição: sem dessincronização e sem efeito na partida. Entra em vigor no próximo início do jogo.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="pt_BR">
 			<Text>Dados reparados relidos com exatidão</Text>
@@ -502,6 +532,18 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="pt_BR">
 			<Text>Oculta de todos os jogadores os indicadores avançados do BetterGameExperience: ciência e cultura já investidas e custo total da tecnologia e do cívico atuais (x/y), ciência e cultura guardadas como excedente (+z), e a produção guardada pelas cidades. Desativada por padrão.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="pt_BR">
+			<Text>Quando vários jogadores terminam a mesma maravilha mundial na mesma virada de turno, ela vai para quem tem mais produção excedente. Da mesma forma, uma Grande Personalidade é oferecida ao jogador com mais pontos. A vitória cultural é verificada uma única vez, depois que todos os jogadores receberam a cultura e o turismo do turno; se vários jogadores cumprirem a condição, vence o que tiver a maior vantagem em turistas. Sem esta opção, o jogo segue a ordem da sala; com ela, essa ordem só serve para desempatar. Todos os jogadores precisam ter o BetterGameExperience, na mesma versão. Deve ser escolhida antes de iniciar a partida. Desativada por padrão.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_AIDE" Language="pt_BR">
+			<Text>Duração mínima de uma guerra antes de poder fazer a paz. As opções são dadas para a velocidade online; nas outras velocidades, a duração acompanha a velocidade da partida. 8 turnos é o valor do jogo base, e 12 o do Better Balanced Game (BBG). "Padrão" mantém o valor do jogo ou dos mods. Todos os jogadores precisam ter o BetterGameExperience, na mesma versão; caso contrário, esta opção não tem efeito. Deve ser escolhida antes de iniciar a partida: depois não pode mais ser alterada.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_DEFAUT" Language="pt_BR">
+			<Text>Padrão (valor do jogo ou do mod)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_TOURS" Language="pt_BR">
+			<Text>{1} turnos (velocidade online)</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="pt_BR">
 			<Text>Todos os jogadores têm o BetterGameExperience {1}: correções POL ativas.</Text>

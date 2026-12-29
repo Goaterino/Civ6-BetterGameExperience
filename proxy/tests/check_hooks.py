@@ -124,6 +124,13 @@ SITES = (  # nom, RVA, prologue d'origine
     ("dépouillement", 0x3C5F50, "48894c240855535657415441554156"),
     ("annulation pendant le congrès", 0x5B640, "8b057a61b00083f8ff74258bc8488b05"),
     ("envoi des messages (départ simultané)", 0x366B0, "4055535741564157488dac2450faffff"),
+    ("tour d'un joueur", 0x344A30, "488bc448894808554155488d68a1"),
+    ("production du tour", 0xFC330, "48895c241855565741564157488d6c24c9"),
+    ("production versée", 0xF5080, "4889742420554154415541564157488d6c24e0"),
+    ("points de personnage", 0x20D530, "4885d20f84450100004489442418"),
+    ("exigence de victoire culturelle", 0x89DEA0, "48895c24084889742410574883ec40"),
+    ("paix permise (durée de guerre)", 0x2A0CD0, "48896c24185657415441554156"
+     "4881eca0000000"),
     ("villes à convertir", 0x4EC440, "4889542410555341564157488d6c24f84881ec08010000"),
 )
 for name, rva, _ in SITES:
