@@ -204,6 +204,24 @@ do
 	check(not lobby.estPret(2), "Alice se retire elle-même");
 end
 
+-- After the lobby opened, the game drops an option from its list without GameConfigChanged: the first
+-- Ready holds all the same, at the host and at a client.
+do
+	local lobby = NewLobby(2);
+	lobby.open();
+	for _, machine in pairs(lobby.machines) do
+		machine.env.DB.ConfigurationQuery = function() return { CLES[1] }; end
+		machine.env.DB.ConfigurationChanges = function() return 2; end
+	end
+	lobby.pret(1, true);
+	lobby.pret(0, true);
+	check(lobby.estPret(0), "option dropped: the host stays ready");
+	check(lobby.estPret(1), "option dropped: Bob stays ready");
+	lobby.machines[0].game.CITY_STATE_COUNT = 8;
+	lobby.machines[0].env.Network.BroadcastGameConfig();
+	check(not lobby.estPret(0) and not lobby.estPret(1), "changed afterwards: nobody is ready any more");
+end
+
 -- L'hôte se met prêt : configuration renvoyée, empreinte cachée, les prêts restent, rien en public.
 do
 	local lobby = NewLobby(3);
