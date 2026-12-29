@@ -256,12 +256,15 @@ GameCore, exe : l'exe du jeu).
 | Windows | Binaire | POL | macOS | Suite |
 |---|---|---|---|---|
 | les 15 correctifs POL de GameCore (citoyens… départ simultané) | GC | oui | portés, arm64 et x86_64 | — |
+| `priorites` (merveilles et personnages disputés au passage de tour, victoire culturelle, option de partie décochée par défaut) | GC | oui | **porté le 2026-12-27** (priorites_mac.rs ; règles communes priorites_regle.rs ; [priorites_tour/macos.md](../priorites_tour/macos.md)), victoire culturelle **le 2026-12-29** (priorites_culture.rs ; [culturelle_macos.md](../priorites_tour/culturelle_macos.md)) | essai en partie, puis partie mixte Windows et Mac |
+| `duree_guerre` (durée minimale d'une guerre, option de partie, valeur du jeu par défaut) | GC | oui | **porté le 2026-12-29** (duree_guerre_mac.rs ; règles communes duree_guerre_regle.rs ; [duree_guerre](../duree_guerre/README.md)) | essai en partie, puis partie mixte Windows et Mac |
 | `conversions` | GC | oui | **porté le 2026-12-17** (conversions_mac.rs) | essai en partie |
 | `ui` (boutons d'attaque, congrès, MPH, BSM, correctifs en texte seul) | Lua/XML | non | portés (macos_ui, macos_congres, macos_mph, macos_bsm) | — |
+| Épingles de carte (`ui_epingles`, `ui_epingles_touches`) | Lua | non | mêmes blocs que sous Windows, via `macos_ui` et l'onglet commun | vérifier Maj+A/D/S, le double clic et le clavier en partie |
 | `mods_ui` (reprises des mods du Workshop) | Lua/XML | non | portés (macos_mods) | — |
 | `avancement`, `debordement`, badge des quartiers | GC | non | portés (avancement_mac.rs) | — |
 | salon, options, rapport, logos, version au menu | exe | — | portés (macos_salon, macos_options, macos_rapport, macos_logos) | — |
-| options de partie (`option_partie.lua` : « No First/Last moves », fuite des critères de SetupParameters), presets de MPH (`equipes_presets`) | Lua | non | **portés le 2026-12-20** (macos_salon `option_lua`, macos_presets ; textes communs presets_texte.rs) | essai en partie : hôte Mac avec un preset d'équipe |
+| options de partie (`option_partie.lua` : « No First/Last moves », « Fair Wonders & Great People », « Minimum War Duration », fuite des critères de SetupParameters), presets de MPH (`equipes_presets`) | Lua | non | **portés le 2026-12-20** (macos_salon `option_lua`, macos_presets ; textes communs presets_texte.rs) | essai en partie : hôte Mac avec un preset d'équipe |
 | `absent_turn`, `rejoin`, `reload_all`, `snapshots`, `debit_steam` | exe | — | portés (macos_absent, macos_reload, macos_debit) | — |
 | `tours` (`tours_production`) | GC | non | **porté le 2026-12-17** (tours_mac.rs) | essai en partie |
 | `rendements_empire` (`ui_rendements`) | GC, Lua | non | **porté le 2026-12-17** (rendements_empire_mac.rs, `ui_rendements.lua` par macos_ui) | essai en partie |
@@ -281,11 +284,15 @@ GameCore, exe : l'exe du jeu).
 | pings à « 0 ms » (`resend_pings`) | exe | non | **porté le 2026-12-17** (macos_pings.rs) | essai en partie |
 | `pings` (signaux d'équipe) | Lua | non | **porté le 2026-12-17** (macos_signaux.rs ; texte commun proxy/src/pings_texte.rs) | sans mod de médias : glyphes de police et WAV du proxy joués par `NSSound` (`BGD_PingsSansMedias`), fond de la roue et ondes sans image ; fil du son à vérifier (`pings : son joué …`) |
 | `medias` (mod `BGEPings`) | — | non | absent | textures DDS et banque Wwise de Windows ; l'hôte n'ajoute pas le mod à une partie où joue un Mac |
+| `liste_parties` (un seul affichage par image dans la liste des parties en ligne) | Lua | non | **porté le 2026-12-28** (macos_lua.rs, même bloc liste_parties.lua) | mesure en jeu |
 | `remap`, `remap_leger` (remap de MPH) | Lua, exe | non | **portés le 2026-12-17** (macos_remap.rs ; texte commun remap_texte.rs) | armement jeté par son âge seul (pas de compteur de chargements sous macOS) ; essai en partie |
+| `background_saves` (Mac only: the autosave written by a thread of its own) | exe | no | off by default (macos_background_saves.rs), arm64 and x86_64 | x86_64 never run: try `verify`, then `on`, on an Intel Mac and under Rosetta |
 | `maths_communes` | exe (ucrtbase) | non | sans objet | le Mac a sa bibliothèque mathématique |
 | `rendements`, `improvements`, `delaunay` | GC | non | **portés le 2026-12-17** (rendements_mac.rs, improvements_mac.rs, delaunay_mac.rs) | discrets par défaut ; `rendements=verify`, `ameliorations=verify`, `delaunay_rapide=verifier` en partie. Le Delaunay du Mac n'a pas le goulet de Windows (matrice d'adjacence) : seules ses allocations sont reprises, gain non mesuré |
 | `journal_chokepoints` | GC | non | absent | diagnostic seulement |
-| `vsync`, `pool`, `assets`, `bdd`, `config_gardee`, `localisation`, `fin_chargement`, `ramasse_miettes`, `zones` | exe | non | absents | performance du chargement de l'exe DX11/DX12, propre à Windows |
+| `vsync`, `pool`, `assets`, `bdd`, `config_gardee`, `localisation`, `ramasse_miettes`, `zones` | exe | non | absents | performance du chargement de l'exe DX11/DX12, propre à Windows |
+| `fin_chargement`, and the 500 ms sleep of the loading screen (Mac only) | exe | no | ported on 2026-12-28 (macos_chargement.rs; common rules in fin_chargement_regle.rs) | time of a load with and without; load during a match |
+| `rivieres` (rivières absentes de la vue 3D) | exe | non | **porté le 2026-12-28** (macos_rivieres.rs ; saut du test d'eau `0x1006e0990` / `0x100764d0b`, empreinte de la fonction vérifiée) ; tracé vérifié hors du jeu, voir [rivieres_invisibles](../rivieres_invisibles/README.md) | essai sur un Mac : jamais posé, rendu pas vu |
 | `relais`, `wine`, `win`, `pe`, `maj`, `http`, `chargeur` | exe | — | sans objet | plomberie Windows ; le lanceur macOS fait la mise à jour |
 
 ### relink : relevé (2026-12-20)
@@ -453,6 +460,14 @@ atteint `ConnectionClosed` (le détour en ligne le couvre, quel que soit l'appel
      (arm64 et x86_64) le 2026-12-17. Tâche `0xaa4160` (x86_64 `0xaa9b80`), octet « déjà calculé »
      `+0x2c0`, joueur `+0xa0` ; « joueur humain » `0x9bed74` (`0x9b5e40`). Hors du compte de
      `ST_POL`, comme sous Windows. Pas encore essayé en partie.
+   - **Priorités du tour** ([proxy/src/priorites_mac.rs](../../proxy/src/priorites_mac.rs)) : porté
+     (arm64 et x86_64) le 2026-12-27. Posé après `coalesce`, dont il utilise la passe, et compté dans
+     `ST_POL` : s'il échoue, le salon n'annonce pas la machine. Pas encore essayé en partie. La victoire
+     culturelle y est ajoutée le 2026-12-29 (cinquième détour) ; non essayée non plus.
+   - **Durée de guerre** ([proxy/src/duree_guerre_mac.rs](../../proxy/src/duree_guerre_mac.rs)) : porté
+     (arm64 et x86_64) le 2026-12-29. Un détour sur `CanMakePeaceWith`, compté dans `ST_POL`. Il n'écrit
+     que si les correctifs POL sont actifs et la partie en réseau en direct (`BgdPartieReseau`), comme sous
+     Windows. Pas encore essayé en partie.
    - Correctifs POL portés le 2026-12-09 : le suffixe `-macos-partiel` n'est plus annoncé par
      défaut depuis le 2026-12-10, seulement avec `macos_pol=off` (macos_salon.rs).
 5. Distribution : installation sous macOS, signature ad hoc des dylibs (obligatoire en arm64),
