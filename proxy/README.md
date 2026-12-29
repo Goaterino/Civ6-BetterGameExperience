@@ -894,6 +894,27 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   lua proxy/tests/test_ui_depart.lua
   ```
 
+## Délégations des coéquipiers (option de partie « Accept teammates' delegations (BGE) »)
+
+[src/ui_delegations.lua](src/ui_delegations.lua), ajouté à `DiplomacyActionView.lua` après
+`ui_diplomatie.lua`. Si l'hôte a coché l'option (`BGD_DELEGATIONS_EQUIPE`, ajoutée au salon par le proxy de
+démarrage, cochée par défaut), une délégation envoyée par un coéquipier humain est acceptée sans ouvrir
+l'écran du dirigeant, chez chaque joueur qui a BGE. Les correctifs POL ne sont pas nécessaires : la
+réponse part sur le réseau comme un clic. Option absente (hôte Mac ou d'une version précédente) : comme
+décochée.
+
+- **La demande.** Sa notification « en attente » (`DIPLOMACY_SESSION`, valeurs `FromPlayer`, `ToPlayer`,
+  `Initiator`, `StatementType`) est activée comme par un clic. Activée quand le joueur a fini son tour,
+  elle ne fait rien : elle l'est de nouveau quand il le reprend, ou au début de son tour si elle est
+  arrivée avant. Une demande d'un tour passé ne l'est plus : la session de l'envoyeur s'est fermée au
+  passage du tour, une réponse ne crée plus la délégation, et la notification reste comme sans l'option.
+- **La réponse.** La déclaration qui en sort reçoit celle du bouton Accepter
+  (`DiplomacyManager.AddResponse`, « POSITIVE »).
+- Délégations d'une IA ou d'un autre camp, autres demandes d'un coéquipier : la notification attend le
+  clic, l'écran s'ouvre comme avant.
+
+Test hors jeu : `lua proxy/tests/test_ui_delegations.lua`.
+
 ## Merveille retirée de la file après deux échanges
 
 Analyse et trace : [wonder_queue/README.md](../wonder_queue/README.md). Quand une merveille déjà

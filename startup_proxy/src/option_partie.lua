@@ -2,8 +2,9 @@
 -- BetterGameDLLs : options de partie « No First/Last moves (BGE) » (BGD_DEPART_SIMULTANE, voir
 -- depart_tour/README.md), « Disable Advanced UI indicators (BGE) » (BGD_INDICATEURS_OFF), signaux
 -- d'équipe (BGD_TEAM_PINGS), « Fair Wonders & Great People (BGE) » (BGD_PRIORITES_TOUR, voir
--- analyses/priorites_tour/README.md) et « Minimum War Duration (BGE) » (BGD_DUREE_GUERRE, menu
--- déroulant, voir analyses/duree_guerre/README.md), ajoutées à la fin de SetupParameters.lua (ou de son
+-- analyses/priorites_tour/README.md), « Minimum War Duration (BGE) » (BGD_DUREE_GUERRE, menu
+-- déroulant, voir analyses/duree_guerre/README.md) et délégations des coéquipiers acceptées
+-- (BGD_DELEGATIONS_EQUIPE), ajoutées à la fin de SetupParameters.lua (ou de son
 -- remplaçant du même nom, celui de MPH) par le proxy de démarrage (startup_proxy/src/salon.rs).
 -- Fonctions natives :
 --   Civ6Proxy_Journal(texte) -> écrit dans RolloverProxy.log
@@ -18,7 +19,8 @@
 -- pas la ligne : elle ne voit pas l'option et ignore la valeur, qui voyage dans la config de partie
 -- comme toute clé de mod. Pour BGD_DEPART_SIMULTANE, la valeur seule n'active rien : il faut aussi
 -- que tous les humains aient BetterGameDLLs à la même version (ui_depart.lua, en partie).
--- BGD_INDICATEURS_OFF s'applique seule : elle ne fait que masquer des affichages de BetterGameDLLs.
+-- BGD_INDICATEURS_OFF et BGD_DELEGATIONS_EQUIPE s'appliquent seules (`sansPol`) : la première ne fait
+-- que masquer des affichages de BetterGameDLLs, la seconde clique Accepter à la place du joueur.
 -- BGD_PRIORITES_TOUR change la simulation : lue une fois par chargement (chargement.lua), sans effet
 -- sans les correctifs POL, et figée au lancement. BGD_DUREE_GUERRE de même ; sa valeur est un entier.
 -- La valeur que lui donne chaque preset de Multiplayer Helper se règle dans PRESETS_GUERRE, plus bas.
@@ -54,6 +56,8 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 	-- vitesse de partie ; les tours affichés sont ceux de la vitesse en ligne (GameSpeed_Durations
 	-- ONLINE_HALF, sinon valeur * 66 / 100, tronqué). 0 : ne rien changer, valeur du jeu ou d'un mod. Les
 	-- mêmes valeurs sont dans proxy/src/duree_guerre_regle.rs, qui refuse les autres.
+	-- Délégations des coéquipiers humains acceptées d'office (BGD_DELEGATIONS_EQUIPE,
+	-- proxy/src/ui_delegations.lua), cochée par défaut.
 	local OPTIONS = {
 		{
 			id = "BGD_DEPART_SIMULTANE", nom = "No First/Last moves (BGE)", ordre = 43, defaut = 1,
@@ -61,7 +65,7 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 		},
 		{
 			id = "BGD_INDICATEURS_OFF", nom = "Disable Advanced UI indicators (BGE)", ordre = 44, defaut = 0,
-			aide = "LOC_BGD_OPTION_INDICATEURS_AIDE",
+			aide = "LOC_BGD_OPTION_INDICATEURS_AIDE", sansPol = true,
 		},
 		{
 			id = "BGD_TEAM_PINGS", nom = "LOC_BGD_PINGS_NAME", ordre = 45, defaut = 0,
@@ -75,6 +79,10 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 			id = "BGD_DUREE_GUERRE", nom = "Minimum War Duration (BGE)", ordre = 47, defaut = 0,
 			aide = "LOC_BGD_OPTION_GUERRE_AIDE", avantPartie = true,
 			domaine = "BgdDureeGuerre", choix = { { 0 }, { 5, 5 }, { 10, 8 }, { 15, 10 }, { 19, 12 }, { 23, 15 }, { 30, 20 } },
+		},
+		{
+			id = "BGD_DELEGATIONS_EQUIPE", nom = "LOC_BGD_OPTION_DELEGATIONS_NOM", ordre = 48, defaut = 1,
+			aide = "LOC_BGD_OPTION_DELEGATIONS_AIDE", sansPol = true,
 		},
 	};
 
@@ -495,7 +503,7 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 					return false;
 				end
 			end
-			if o.id ~= "BGD_INDICATEURS_OFF" then
+			if not o.sansPol then
 				local ok, disponible = pcall(SetupParameters.BGD_PolDisponible, o.id == "BGD_TEAM_PINGS");
 				if not ok or not disponible then
 					-- Un choix conservé (préréglage, ou joueur incompatible arrivé ensuite) peut être

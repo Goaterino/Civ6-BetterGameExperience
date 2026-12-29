@@ -1100,6 +1100,10 @@ function BGD.ConfigEntier(v)
 	if n == nil or n % 1 ~= 0 then return "?" .. (type(v) == "table" and "table" or tostring(v)); end
 	return "n" .. string.format("%d", n);
 end
+-- Newer game options that only act on each machine's own interface: no difference can desync the game.
+-- Left out of the fingerprint: versions without them (0.15.0, 0.16.0) don't count them, and would be
+-- told to join again. A change still takes this machine's "Ready" back.
+BGD.CFG_CLES_INTERFACE = { BGD_DELEGATIONS_EQUIPE = true };
 
 -- Byte order of SQLite's ORDER BY (BINARY), whatever the locale of the script engine.
 local function BGD_OctetsAvant(x, y)
@@ -1167,8 +1171,9 @@ function BGD.ConfigTexte(v, out, profondeur)
 	end
 end
 
--- The settings of this machine, as one text; nil if they cannot be read.
-function BGD.Empreinte()
+-- The settings of this machine, as one text; nil if they cannot be read. `comparee`: those compared
+-- between machines (without BGD.CFG_CLES_INTERFACE).
+function BGD.Empreinte(comparee)
 	local ok, texte = pcall(function()
 		local out = {};
 		for _, c in ipairs(BGD.ConfigCles()) do
@@ -1179,7 +1184,8 @@ function BGD.Empreinte()
 				if texte ~= nil then
 					table.insert(out, c[1] .. "." .. c[2] .. "=" .. texte .. ";");
 				end
-			elseif v == true or v == 1 or c[1] ~= "Game" or not BGD.CFG_CLES_SI_COCHEE[c[2]] then
+			elseif not (comparee and BGD.CFG_CLES_INTERFACE[c[2]])
+				and (v == true or v == 1 or c[1] ~= "Game" or not BGD.CFG_CLES_SI_COCHEE[c[2]]) then
 				table.insert(out, c[1] .. "." .. c[2] .. "=");
 				BGD.ConfigTexte(v, out, 0);
 				table.insert(out, ";");
@@ -1230,7 +1236,7 @@ end
 -- Host: the configuration to everyone again, then its fingerprint, privately to each player.
 function BGD.HoteEnvoieConfig(raison)
 	if not BGD_Concerne() or not Network.IsGameHost() then return; end
-	local texte = BGD.Empreinte();
+	local texte = BGD.Empreinte(true);
 	if texte == nil then return; end
 	BGD.cfgRenvoi = nil;
 	Network.BroadcastGameConfig();
@@ -1251,7 +1257,7 @@ end
 function BGD.ConfigComparer(final)
 	local attente = BGD.cfgAttente;
 	if attente == nil then return; end
-	local texte = BGD.Empreinte();
+	local texte = BGD.Empreinte(true);
 	if texte == nil then
 		BGD.cfgAttente = nil;
 		return;

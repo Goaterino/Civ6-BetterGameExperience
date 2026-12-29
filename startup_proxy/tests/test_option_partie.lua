@@ -1,7 +1,7 @@
 -- Test hors jeu de src/option_partie.lua : les lignes des options « No First/Last moves (BGE) »,
--- « Disable Advanced UI indicators (BGE) », signaux d'équipe, « Fair Wonders & Great People (BGE) » et
+-- « Disable Advanced UI indicators (BGE) », signaux d'équipe, « Fair Wonders & Great People (BGE) »,
 -- « Minimum War Duration (BGE) » (avec ses choix, table DomainValues, et les presets de MPH, table
--- ConfigurationUpdates) ajoutées à la table Parameters avant chaque lecture des options de partie.
+-- ConfigurationUpdates) et délégations des coéquipiers ajoutées à la table Parameters avant chaque lecture des options de partie.
 --   lua startup_proxy/tests/test_option_partie.lua
 local function ReadFile(path)
 	local f = assert(io.open(path, "rb"));
@@ -122,7 +122,7 @@ do
 	local env, rows, journal, discovered = NewScreen("fr_FR");
 	local r = env.SetupParameters.Data_DiscoverParameters({});
 	Check("lecture d'origine appelée, résultat rendu", r == "liste" and discovered() == 1);
-	Check("cinq lignes ajoutées, dans l'ordre", #rows == 5 and rows[1].ParameterId == "BGD_DEPART_SIMULTANE"
+	Check("six lignes ajoutées, dans l'ordre", #rows == 6 and rows[1].ParameterId == "BGD_DEPART_SIMULTANE"
 		and rows[2].ParameterId == "BGD_INDICATEURS_OFF");
 	Check("libellé « No First/Last moves (BGE) », aide en français", rows[1].Name == "No First/Last moves (BGE)"
 		and rows[1].Description:find("^Tous les joueurs commencent et finissent") ~= nil);
@@ -135,6 +135,10 @@ do
 	Check("merveilles et personnages : réseau seulement, booléenne, décochée par défaut, figée au lancement",
 		rows[4].sql:find("'bool', 0, 'Game', %?1, 'GameOptions', 0, 0, 0, 0, %?4") ~= nil and rows[4].DefaultValue == 0
 		and rows[4].ChangeableAfterGameStart == 0);
+	Check("délégations des coéquipiers : libellé et aide en français, cochée par défaut, en dernier (48)",
+		rows[6].ParameterId == "BGD_DELEGATIONS_EQUIPE" and rows[6].SortIndex == 48 and rows[6].DefaultValue == 1
+		and rows[6].ChangeableAfterGameStart == 1 and rows[6].Name == "Accepter les délégations des coéquipiers (BGE)"
+		and rows[6].Description:find("^Dans les parties en équipes, une délégation") ~= nil);
     Check("position 43 dans les options", rows[1].SortIndex == 43);
 	Check("réseau seulement, option de partie booléenne, cochée par défaut",
 		rows[1].sql:find("'bool', 1, 'Game', %?1, 'GameOptions', 0, 0, 0, 1, %?4") ~= nil and rows[1].DefaultValue == 1);
@@ -144,10 +148,10 @@ do
 		and rows[2].Description:find("^Masque pour tous les joueurs les indicateurs avancés") ~= nil);
 	Check("indicateurs : réseau seulement, booléenne, décochée par défaut",
 		rows[2].sql:find("'bool', 0, 'Game', %?1, 'GameOptions', 0, 0, 0, 1, %?4") ~= nil and rows[2].DefaultValue == 0);
-	Check("journal", #journal == 5 and journal[1] == "option : BGD_DEPART_SIMULTANE ajoutée à Parameters"
+	Check("journal", #journal == 6 and journal[1] == "option : BGD_DEPART_SIMULTANE ajoutée à Parameters"
 		and journal[2] == "option : BGD_INDICATEURS_OFF ajoutée à Parameters");
 	env.SetupParameters.Data_DiscoverParameters({});
-	Check("pas de doublon à la lecture suivante", #rows == 5 and discovered() == 2);
+	Check("pas de doublon à la lecture suivante", #rows == 6 and discovered() == 2);
 end
 
 -- « Minimum War Duration (BGE) » : un menu, valeurs entières.
@@ -195,7 +199,7 @@ do
 	end;
 	env.SetupParameters.Data_DiscoverParameters({});
 	env.SetupParameters.Data_DiscoverParameters({});
-	Check("durée de guerre : choix refusés, option absente, les autres présentes", #rows == 4);
+	Check("durée de guerre : choix refusés, option absente, les autres présentes", #rows == 5);
 	local n = 0;
 	for _, t in ipairs(journal) do if t:find("choix refusés", 1, true) then n = n + 1; end end
 	Check("durée de guerre : refus journalisé une fois", n == 1);
@@ -235,9 +239,10 @@ do
 	local env, rows, journal = NewScreen("fr_FR", false, { { ParameterId = "BGD_DEPART_SIMULTANE", DefaultValue = 0 },
 		{ ParameterId = "BGD_INDICATEURS_OFF", DefaultValue = 1 }, { ParameterId = "BGD_TEAM_PINGS", DefaultValue = 1 },
 		{ ParameterId = "BGD_PRIORITES_TOUR", DefaultValue = 1 },
-		{ ParameterId = "BGD_DUREE_GUERRE", DefaultValue = 0 } }, nil, ChoixComplets());
+		{ ParameterId = "BGD_DUREE_GUERRE", DefaultValue = 0 },
+		{ ParameterId = "BGD_DELEGATIONS_EQUIPE", DefaultValue = 1, ChangeableAfterGameStart = 1 } }, nil, ChoixComplets());
 	env.SetupParameters.Data_DiscoverParameters({});
-	Check("ancienne ligne : cochée par défaut, sans doublon", #rows == 5 and rows[1].DefaultValue == 1);
+	Check("ancienne ligne : cochée par défaut, sans doublon", #rows == 6 and rows[1].DefaultValue == 1);
 	Check("ancienne ligne des indicateurs : décochée par défaut", rows[2].DefaultValue == 0);
 	Check("ancienne ligne des signaux d'équipe (pré-0.10.0, cochée) : décochée par défaut", rows[3].DefaultValue == 0);
 	Check("ancienne ligne des merveilles et personnages : décochée par défaut", rows[4].DefaultValue == 0);
@@ -263,12 +268,13 @@ do
 	local actif = { valeur = 0 };
 	local env, _, journal = NewScreen("fr_FR", false, nil, actif);
 	local S = env.SetupParameters;
-	Check("BGE désactivé : les cinq options grisées",
+	Check("BGE désactivé : les six options grisées",
 		not S:Parameter_GetEnabled({ ParameterId = "BGD_DEPART_SIMULTANE" })
 		and not S:Parameter_GetEnabled({ ParameterId = "BGD_INDICATEURS_OFF" })
 		and not S:Parameter_GetEnabled({ ParameterId = "BGD_TEAM_PINGS" })
 		and not S:Parameter_GetEnabled({ ParameterId = "BGD_PRIORITES_TOUR" })
-		and not S:Parameter_GetEnabled({ ParameterId = "BGD_DUREE_GUERRE" }));
+		and not S:Parameter_GetEnabled({ ParameterId = "BGD_DUREE_GUERRE" })
+		and not S:Parameter_GetEnabled({ ParameterId = "BGD_DELEGATIONS_EQUIPE" }));
 	Check("BGE désactivé : les options du jeu restent modifiables", S:Parameter_GetEnabled({ ParameterId = "GameSpeeds" }) == true);
 	Check("BGE désactivé : journalisé une fois", #journal == 1 and journal[1]:find("grisées") ~= nil);
 	actif.valeur = 1;
@@ -331,7 +337,8 @@ do
 	local function Enabled(id, base) return S:Parameter_GetEnabled({ParameterId=id, base=base}); end
 	local ping, depart, ui = "BGD_TEAM_PINGS", "BGD_DEPART_SIMULTANE", "BGD_INDICATEURS_OFF";
 	Check("pending/mixed POL cannot enable pings or simultaneous turns", not Enabled(ping) and not Enabled(depart));
-	Check("advanced UI restriction and stock settings do not require POL", Enabled(ui) and Enabled("GameSpeeds"));
+	Check("advanced UI restriction, teammates' delegations and stock settings do not require POL", Enabled(ui)
+		and Enabled("BGD_DELEGATIONS_EQUIPE") and Enabled("GameSpeeds"));
 	values[ping], values[depart] = true, 1;
 	local prio = "BGD_PRIORITES_TOUR";
 	Check("sans POL, merveilles et personnages ne se cochent pas", not Enabled(prio));
