@@ -57,6 +57,9 @@ pub fn patch_avancement(src: &[u8]) -> Result<Vec<u8>, String> {
 pub(crate) const LUA_BLOCK: &str = include_str!("ui_boutons.lua");
 pub(crate) const XML_BLOCK: &str = include_str!("ui_boutons.xml");
 pub(crate) const MESURE_BLOCK: &str = include_str!("ui_epingles.lua");
+pub(crate) static TOUCHES: AtomicBool = AtomicBool::new(true);
+pub(crate) const TOUCHES_BLOCK: &str = include_str!("ui_epingles_touches.lua");
+pub(crate) const FENETRE_BLOCK: &str = include_str!("ui_epingles_fenetre.lua");
 pub(crate) const OPTI_BLOCK: &str = include_str!("ui_epingles_opti.lua");
 pub(crate) const MERVEILLES_BLOCK: &str = include_str!("ui_merveilles.lua");
 pub(crate) const RENDEMENTS_BLOCK: &str = include_str!("ui_rendements.lua");
@@ -539,15 +542,63 @@ pub fn patch_minimap_panel(src: &[u8]) -> Result<Vec<u8>, String> {
 /// Scripts que `ui_epingles_opti.lua` allège : les drapeaux des épingles et leur liste.
 pub(crate) const OPTIMIZED: [&str; 4] = ["mappinmanager.lua", "mappinmanager_dmt.lua", "mappinmanager_cqui.lua", "mappinlistpanel.lua"];
 
-/// Le script suivi du bloc d'optimisation (`opti`), puis du bloc de mesure (`mesure`), chacun
-/// précédé de son contexte (`EpinglesOpti_Ctx`, `MesureEpingles_Ctx`). La mesure vient en dernier :
-/// elle enveloppe les fonctions déjà optimisées. Octets laissés tels quels : les fichiers du jeu ne
-/// sont pas tous en UTF-8.
-pub fn patch_epingles(src: &[u8], ctx: &str, opti: bool, mesure: bool) -> Vec<u8> {
+pub(crate) const TOUCHES_SCRIPT: &str = "mappinmanager.lua";
+
+pub(crate) fn sets_input_handler(src: &[u8]) -> bool {
+    const PAT: &[u8] = b"SetInputHandler";
+    src.windows(PAT.len()).any(|w| w == PAT)
+}
+
+pub(crate) const FENETRE_NAMES: [&str; 5] = [
+    "local g_iconOptionEntries",
+    "function PopulateIconOptions(",
+    "function KeyHandler(",
+    "function OnIconOption(",
+    "function OnOk(",
+];
+
+pub fn patch_epingles_fenetre(src: &[u8], double_clic: bool) -> Result<Vec<u8>, String> {
+    let has = |pat: &str| src.windows(pat.len()).any(|w| w == pat.as_bytes());
+    if let Some(missing) = FENETRE_NAMES.iter().find(|n| !has(n)) {
+        return Err(format!("{missing} introuvable"));
+    }
+    if has("Civ6RolloverProxy (src/ui_epingles_fenetre.lua)") {
+        return Err("déjà corrigé".into());
+    }
+    // The block sets the hide handler that drops the name box's focus: it would replace another.
+    if has("SetHideHandler") {
+        return Err("SetHideHandler déjà posé".into());
+    }
+    let mut out = src.to_vec();
+    out.extend_from_slice(format!("\r\nlocal EpinglesFenetre_DoubleClic = {double_clic};\r\n").as_bytes());
+    out.extend_from_slice(FENETRE_BLOCK.as_bytes());
+    Ok(out)
+}
+
+fn patch_map_pin_popup(src: &[u8]) -> Result<Vec<u8>, String> {
+    patch_epingles_fenetre(src, TOUCHES.load(Ordering::Relaxed))
+}
+
+#[cfg(test)]
+#[test]
+fn fenetre_epingles_sans_raccourcis() {
+    let src = FENETRE_NAMES.join("\n");
+    let out = patch_epingles_fenetre(src.as_bytes(), false).unwrap();
+    let texte = String::from_utf8(out).unwrap();
+    assert!(texte.contains("local EpinglesFenetre_DoubleClic = false;"));
+    assert!(texte.contains("DropFocus()"));
+    assert!(texte.contains("Keys.VK_RETURN"));
+}
+
+pub fn patch_epingles(src: &[u8], ctx: &str, opti: bool, touches: bool, mesure: bool) -> Vec<u8> {
     let mut out = src.to_vec();
     if opti {
         out.extend_from_slice(format!("\r\nlocal EpinglesOpti_Ctx = \"{ctx}\";\r\n").as_bytes());
         out.extend_from_slice(OPTI_BLOCK.as_bytes());
+    }
+    if touches {
+        out.extend_from_slice(b"\r\n");
+        out.extend_from_slice(TOUCHES_BLOCK.as_bytes());
     }
     if mesure {
         out.extend_from_slice(format!("\r\nlocal MesureEpingles_Ctx = \"{ctx}\";\r\n").as_bytes());
@@ -716,7 +767,7 @@ pub fn patch_notifications_vidage(src: &[u8]) -> Result<Vec<u8>, String> {
 pub(crate) type Fix = fn(&[u8]) -> Result<Vec<u8>, String>;
 
 /// Corrections appliquées dès que l'accroche Lua est posée : fichier, correction, journal.
-pub(crate) const FIXES: [(&str, Fix, &str); 14] = [
+pub(crate) const FIXES: [(&str, Fix, &str); 15] = [
     ("MPHOptions.lua", patch_popup_mph, POPUP_MPH_DONE),
     ("VotePanel.lua", patch_popup_mph, POPUP_MPH_DONE),
     ("DiplomacyActionView.lua", patch_diplomacy_action_view, DIPLOMATIE_DONE),
@@ -731,6 +782,7 @@ pub(crate) const FIXES: [(&str, Fix, &str); 14] = [
     ("GreatPeoplePopup.lua", patch_great_people, "effet d'Imhotep à la vitesse de la partie"),
     ("CivilopediaPage_GreatPerson.lua", patch_pedia_great_person, "effet d'Imhotep à la vitesse de la partie"),
     ("NotificationPanel.lua", patch_notifications_vidage, "piles de notifications vidées en entier"),
+    ("MapPinPopup.lua", patch_map_pin_popup, "fenêtre d'épingle : Entrée valide sans finir le tour, clavier rendu à la fermeture"),
 ];
 
 /// Les cadres que les calques de ui_boutons.xml reproduisent : sans eux, les boutons déplacés ne

@@ -95,6 +95,8 @@ For a menu (status, reinstall, pre-release channel), run
 
 The macOS version is still being tested. Every **[all players]** fix is ported, so Mac and Windows
 players can play together with them on. Most interface additions are Windows only for now.
+[Map pin hotkeys](map_pins/README.md) are available in the Mac preview. Shift+A, Shift+D and
+Shift+S still need confirmation in game.
 
 1. Close Civilization VI.
 2. Download `BetterGameExperience_V<version>_macOS.zip` from the [latest release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest)

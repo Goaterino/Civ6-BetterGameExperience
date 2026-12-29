@@ -474,10 +474,11 @@ do
 	local w = m.written[1] or "";
 	Check("nouveautés : réglage écrit", w:find("ui_nouveautes=off", 1, true) ~= nil);
 	Check("nouveautés : ajouts actuels gelés", w:find("ui_boutons=on", 1, true) and w:find("wmd_accel=20", 1, true)
-		and w:find("ui_rapports=on", 1, true) and w:find("ui_formations=on", 1, true));
+		and w:find("ui_rapports=on", 1, true) and w:find("ui_formations=on", 1, true)
+		and w:find("ui_epingles_touches=on", 1, true));
 	Check("nouveautés : valeur du fichier gardée", w:find("ui_logement", 1, true) == nil);
 	Check("nouveautés : ni correctifs ni recentrage", w:find("ui_merveilles", 1, true) == nil
-		and w:find("ui_epingles", 1, true) == nil and w:find("ui_recentrage", 1, true) == nil
+		and w:find("ui_epingles=", 1, true) == nil and w:find("ui_recentrage", 1, true) == nil
 		and w:find("ameliorations", 1, true) == nil);
 	m.show();
 	Check("nouveautés : relues désactivées", m.Row("Nouveautés d'interface des mises à jour").PullDown.button.text == "Désactivé"
