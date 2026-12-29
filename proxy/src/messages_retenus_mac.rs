@@ -13,7 +13,8 @@
 //! message reste en tête, la tâche suivante le prendra. Aucun registre volatil n'est vivant à ce
 //! point (le traitement recharge les siens, l'épilogue ne lit que la pile) ; `x30`, que l'appel
 //! écrase, a été rangé par le prologue. La fonction est vérifiée entière (empreinte FNV-1a) avant
-//! l'écriture.
+//! l'écriture. `wmd_mac.rs` et `executions_mac.rs`, posés ensuite, la vérifient aussi : `rendre_test`
+//! leur rend le test d'origine.
 //!
 //! Les comptes du chargeur repartent de zéro à chaque nouvelle partie (`nouvelle_partie`, appelée par
 //! le détour de `DllCreateGameContext`, drop_slot_mac.rs) : le correctif demande ce détour. Pas encore
@@ -23,6 +24,7 @@
 #![cfg_attr(target_arch = "x86_64", allow(dead_code))]
 
 use std::ffi::{c_char, c_void, CStr};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 extern "C" {
     fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
@@ -38,6 +40,17 @@ const TEST: usize = 0x84_8bec;
 const TEST_MOT: u32 = 0x3500_0088;
 const SUITE: usize = 0x84_8bfc;
 const SORTIE: usize = 0x84_8c70;
+
+/// Le test est remplacé.
+static POSE: AtomicBool = AtomicBool::new(false);
+
+/// Remet le test d'origine dans `boucle`, une copie de `ProcessMessages` entière, si ce correctif l'a
+/// remplacé : sans cela, les modules posés après lui ne reconnaîtraient plus la fonction.
+pub fn rendre_test(boucle: &mut [u8]) {
+    if POSE.load(Ordering::Relaxed) {
+        boucle[TEST - BOUCLE..][..4].copy_from_slice(&TEST_MOT.to_le_bytes());
+    }
+}
 
 /// Un export du chargeur (injecté par `DYLD_INSERT_LIBRARIES`, donc visible de tous), ou 0.
 fn export(nom: &CStr) -> usize {
@@ -95,6 +108,7 @@ pub unsafe fn installer(base: usize) -> Result<String, String> {
     let p = super::patch::executable_near(&code, base + TEST, 120 << 20)?;
     let saut = super::patch::branche(base + TEST, p).ok_or("page hors de portée, rien posé")?;
     let methode = super::patch::write_code(base + TEST, &saut)?;
+    POSE.store(true, Ordering::Relaxed);
     Ok(format!("la file des messages attend les écouteurs Lua des événements suivis (test {TEST:#x}) ({methode})"))
 }
 
@@ -142,5 +156,14 @@ mod tests {
         assert_eq!((mot(0x84_8c58), mot(0x84_8c5c)), (0x5298_4440, 0x72b3_d480), "mov w0, #0x9ea4c222");
         assert_eq!(mot(SORTIE), 0xa945_7bfd, "ldp x29, x30, [sp, #0x50]");
         assert_eq!(mot(0x84_8bf8), 0x3400_03c8, "cbz w8, sortie (liste vide)");
+        // Le test remplacé, puis rendu aux modules posés ensuite.
+        let mut boucle = t[BOUCLE..BOUCLE + TAILLE].to_vec();
+        boucle[TEST - BOUCLE..][..4].copy_from_slice(&super::super::patch::branche(TEST, TEST + 0x1000).unwrap());
+        rendre_test(&mut boucle);
+        assert_ne!(fnv(&boucle), EMPREINTE, "pas posé : rien n'est rendu");
+        POSE.store(true, Ordering::Relaxed);
+        rendre_test(&mut boucle);
+        POSE.store(false, Ordering::Relaxed);
+        assert_eq!(fnv(&boucle), EMPREINTE);
     }
 }
