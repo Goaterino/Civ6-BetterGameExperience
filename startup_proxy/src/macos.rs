@@ -139,6 +139,9 @@ mod chargement;
 mod text_converter;
 #[path = "rapport_texte.rs"]
 mod rapport_texte;
+#[cfg(feature = "diag")]
+#[path = "macos_priorites_diag.rs"]
+mod priorites_diag;
 #[path = "macos_rapport.rs"]
 mod rapport;
 

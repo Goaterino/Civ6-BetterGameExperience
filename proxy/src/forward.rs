@@ -89,6 +89,9 @@ pub(crate) fn real_module() -> usize {
         if !crate::relecture::installed() {
             crate::STATUS.fetch_and(!crate::ST_POL, Ordering::Relaxed);
         }
+        // Après `coalesce` (la passe) et `vision_guerre`, le dernier à poser `ST_POL` : sa coupure tient,
+        // comme celle de `relecture` ci-dessus.
+        crate::priorites::on_gamecore_loaded(h);
         crate::echange::on_gamecore_loaded(h);
         crate::depart::on_gamecore_loaded(h);
         crate::carte::on_gamecore_loaded();
@@ -138,6 +141,7 @@ macro_rules! forward {
                 crate::echange::reset();
                 crate::depart::reset();
                 crate::rendements_empire::reset();
+                crate::priorites::reset();
                 crate::executions::bump();
             }
             if $name == "DllDestroyGameContext" {

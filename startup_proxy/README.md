@@ -440,7 +440,8 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
 
 - **La version** est dans [proxy/src/version.rs](../proxy/src/version.rs), commune aux deux
   proxys : l'augmenter à chaque version qui change la simulation ou cet échange. Elle n'est pas
-  réglable, et seule elle est échangée : les correctifs POL n'ont pas de réglage.
+  réglable, et seule elle est échangée : les correctifs POL n'ont pas de réglage local (les options de
+  partie, choisies par l'hôte, viennent de la configuration de la partie).
 - **L'accroche.** La même accroche `luaL_loadbuffer` que l'onglet ajoute `salon.lua` à la fin de
   `StagingRoom.lua`, ou de son remplaçant du même nom (celui de MPH, par exemple), après avoir posé
   `Civ6Proxy_Version()`, `Civ6Proxy_Jeton()`, `Civ6Proxy_Journal(texte)` et
@@ -541,6 +542,14 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   - au chargement d'une partie qui n'est pas en réseau (solo, hotseat), `chargement.lua`, ajouté à
     la fin de `LoadScreen.lua`, le met à 1 : une seule machine, rien à désynchroniser ;
   - en réseau, rien d'autre ne le change jusqu'au prochain salon.
+- **L'option « Fair Wonders & Great People (BGE) »** (`BGD_PRIORITES_TOUR`, décochée par défaut, figée au
+  lancement). `BgdPrioritesTour`, export de ce proxy, rend 1 si elle est cochée pour la partie chargée ; le
+  proxy de GameCore n'applique alors sa règle que si `BgdPolActifs` rend 1 aussi. L'interface le tient à jour
+  par `Civ6Proxy_PrioritesTour` : 0 à chaque ouverture du salon, puis la valeur de la configuration de la
+  partie à chaque écran de chargement (`chargement.lua`) : lancement, arrivée en cours, sauvegarde,
+  rechargement de tous. Toujours 0 en solo, en hotseat et en PlayByCloud. L'empreinte des réglages
+  (`BGD.Empreinte`) ne compte cette clé que cochée : une version qui ne la connaît pas garde la même
+  empreinte tant que l'option est décochée.
 - **En cours de partie : reconnexions.** Un joueur qui rejoint ou se reconnecte repasse par le salon
   et tire un nouveau jeton, que l'hôte, en jeu, ne verrait pas. `partie.lua`, ajouté à la fin de
   `InGame.lua` (ou de son remplaçant, celui de MPH), le relaie : quand un humain connecté annonce la
@@ -1351,7 +1360,8 @@ cd startup_proxy && cargo build --release
   lua startup_proxy/tests/test_maj.lua
   ```
 - Le bloc des options de partie « No First/Last moves (BGE) » (cochée par défaut) et « Disable
-  Advanced UI indicators (BGE) » (décochée par défaut, juste en dessous) (`option_partie.lua`, à la
+  Advanced UI indicators (BGE) » (décochée par défaut, juste en dessous), des signaux d'équipe et de
+  « Fair Wonders & Great People (BGE) » (décochées par défaut) (`option_partie.lua`, à la
   fin de `SetupParameters.lua`) : lignes ajoutées à `Parameters` avant chaque lecture des options,
   sans doublon, valeur par défaut remise sur une ligne d'une version précédente, cache vidé,
   libellés français et anglais, écriture refusée sans casser l'écran ; options grisées chez un hôte

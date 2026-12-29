@@ -105,6 +105,13 @@ pub extern "system" fn BgdPartieReseau() -> u32 {
     salon::partie_reseau() as u32
 }
 
+/// Export lu par le proxy de GameCore (`priorites`) : 1 si l'option de partie `BGD_PRIORITES_TOUR` est
+/// cochée pour la partie chargée (voir `salon`).
+#[no_mangle]
+pub extern "system" fn BgdPrioritesTour() -> u32 {
+    salon::priorites_tour() as u32
+}
+
 /// Exports lus par le proxy de GameCore (`executions`) : le compteur des messages qu'il exécute, et
 /// l'état de ses détours (voir `cache_synchro`).
 #[no_mangle]

@@ -10,6 +10,9 @@
 --   Civ6Proxy_FixerPol(actif, raison)  -> état lu par le proxy de GameCore (1 ou 0) : 0 à chaque
 --                                         ouverture du salon, puis notre conclusion du verdict
 --   Civ6Proxy_FixerDeparts(actif, raison) -> the same for the drop protection (see below)
+--   Civ6Proxy_PrioritesTour(actif)     -> option de partie BGD_PRIORITES_TOUR, lue par le proxy de
+--                                         GameCore : 0 à chaque ouverture du salon, sa valeur au
+--                                         chargement de la partie (chargement.lua)
 --   Civ6Proxy_NiveauDeparts()          -> this proxy's drop protection level (version.rs)
 --   Civ6Proxy_VersionInstallee()       -> version de ce proxy, même s'il est désactivé (BGE Check)
 --   Civ6Proxy_ExeInconnu()             -> 1 if the game version has no address table: the fixes
@@ -742,6 +745,9 @@ local function BGD_Ouverture(migration)
 	-- GameCore se charge (première partie) ou que ses réglages changent.
 	Civ6Proxy_FixerPol(0, "ouverture du salon");
 	BGD_FixerDeparts(0, "lobby opened");
+	if Civ6Proxy_PrioritesTour ~= nil then
+		Civ6Proxy_PrioritesTour(0);
+	end
 	BGD.version, BGD.raison = Civ6Proxy_Version();
 	if BGD.version == nil then
 		BGD_Journal("pas d'annonce : " .. tostring(BGD.raison));
@@ -933,7 +939,11 @@ BGD.CFG_CHAT = ".bgd_cfg ";
 BGD.CFG_MODS_EXCLUS = { ["863cf39b-8e3e-4dd9-aab1-1b4d4a66dabd"] = true };
 
 -- BGE's own game options (option_partie.lua), counted even where Parameters lacks them.
-BGD.CFG_CLES_BGE = { "BGD_DEPART_SIMULTANE", "BGD_INDICATEURS_OFF", "BGD_TEAM_PINGS" };
+BGD.CFG_CLES_BGE = { "BGD_DEPART_SIMULTANE", "BGD_INDICATEURS_OFF", "BGD_TEAM_PINGS", "BGD_PRIORITES_TOUR" };
+-- Counted only when ticked: the host sends its fingerprint to every player, whatever their version,
+-- and a version without this option (0.17.0 and before) does not have the key. Unticked, the
+-- fingerprints stay the same; a new option goes here too.
+BGD.CFG_CLES_SI_COCHEE = { BGD_PRIORITES_TOUR = true };
 
 -- Byte order of SQLite's ORDER BY (BINARY), whatever the locale of the script engine.
 local function BGD_OctetsAvant(x, y)
@@ -1008,9 +1018,11 @@ function BGD.Empreinte()
 		for _, c in ipairs(BGD.ConfigCles()) do
 			local v;
 			if c[1] == "Game" then v = GameConfiguration.GetValue(c[2]); else v = MapConfiguration.GetValue(c[2]); end
-			table.insert(out, c[1] .. "." .. c[2] .. "=");
-			BGD.ConfigTexte(v, out, 0);
-			table.insert(out, ";");
+			if v == true or v == 1 or c[1] ~= "Game" or not BGD.CFG_CLES_SI_COCHEE[c[2]] then
+				table.insert(out, c[1] .. "." .. c[2] .. "=");
+				BGD.ConfigTexte(v, out, 0);
+				table.insert(out, ";");
+			end
 		end
 		table.insert(out, "ruleset=" .. tostring(GameConfiguration.GetRuleSet ~= nil and GameConfiguration.GetRuleSet()) .. ";");
 		table.insert(out, "script=" .. tostring(MapConfiguration.GetScript ~= nil and MapConfiguration.GetScript()) .. ";");
