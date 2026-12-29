@@ -281,11 +281,14 @@ GameCore, exe : l'exe du jeu).
 | pings à « 0 ms » (`resend_pings`) | exe | non | **porté le 2026-12-17** (macos_pings.rs) | essai en partie |
 | `pings` (signaux d'équipe) | Lua | non | **porté le 2026-12-17** (macos_signaux.rs ; texte commun proxy/src/pings_texte.rs) | sans mod de médias : glyphes de police et WAV du proxy joués par `NSSound` (`BGD_PingsSansMedias`), fond de la roue et ondes sans image ; fil du son à vérifier (`pings : son joué …`) |
 | `medias` (mod `BGEPings`) | — | non | absent | textures DDS et banque Wwise de Windows ; l'hôte n'ajoute pas le mod à une partie où joue un Mac |
+| `liste_parties` (un seul affichage par image dans la liste des parties en ligne) | Lua | non | **porté le 2026-12-28** (macos_lua.rs, même bloc liste_parties.lua) | mesure en jeu |
 | `remap`, `remap_leger` (remap de MPH) | Lua, exe | non | **portés le 2026-12-17** (macos_remap.rs ; texte commun remap_texte.rs) | armement jeté par son âge seul (pas de compteur de chargements sous macOS) ; essai en partie |
+| `background_saves` (Mac only: the autosave written by a thread of its own) | exe | no | off by default (macos_background_saves.rs), arm64 and x86_64 | x86_64 never run: try `verify`, then `on`, on an Intel Mac and under Rosetta |
 | `maths_communes` | exe (ucrtbase) | non | sans objet | le Mac a sa bibliothèque mathématique |
 | `rendements`, `improvements`, `delaunay` | GC | non | **portés le 2026-12-17** (rendements_mac.rs, improvements_mac.rs, delaunay_mac.rs) | discrets par défaut ; `rendements=verify`, `ameliorations=verify`, `delaunay_rapide=verifier` en partie. Le Delaunay du Mac n'a pas le goulet de Windows (matrice d'adjacence) : seules ses allocations sont reprises, gain non mesuré |
 | `journal_chokepoints` | GC | non | absent | diagnostic seulement |
-| `vsync`, `pool`, `assets`, `bdd`, `config_gardee`, `localisation`, `fin_chargement`, `ramasse_miettes`, `zones` | exe | non | absents | performance du chargement de l'exe DX11/DX12, propre à Windows |
+| `vsync`, `pool`, `assets`, `bdd`, `config_gardee`, `localisation`, `ramasse_miettes`, `zones` | exe | non | absents | performance du chargement de l'exe DX11/DX12, propre à Windows |
+| `fin_chargement`, and the 500 ms sleep of the loading screen (Mac only) | exe | no | ported on 2026-12-28 (macos_chargement.rs; common rules in fin_chargement_regle.rs) | time of a load with and without; load during a match |
 | `rivieres` (rivières absentes de la vue 3D) | exe | non | **porté le 2026-12-28** (macos_rivieres.rs ; saut du test d'eau `0x1006e0990` / `0x100764d0b`, empreinte de la fonction vérifiée) ; tracé vérifié hors du jeu, voir [rivieres_invisibles](../rivieres_invisibles/README.md) | essai sur un Mac : jamais posé, rendu pas vu |
 | `relais`, `wine`, `win`, `pe`, `maj`, `http`, `chargeur` | exe | — | sans objet | plomberie Windows ; le lanceur macOS fait la mise à jour |
 

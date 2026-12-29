@@ -53,6 +53,8 @@ mod salon;
 mod salon_texte;
 #[path = "recherche_dirigeants.rs"]
 mod recherche_dirigeants;
+#[path = "liste_parties.rs"]
+mod liste_parties;
 #[path = "macos_presets.rs"]
 mod presets;
 #[path = "presets_texte.rs"]
@@ -75,6 +77,8 @@ mod ui;
 mod mods;
 #[path = "macos_plantage.rs"]
 mod plantage;
+#[path = "macos_jobs.rs"]
+mod jobs;
 #[path = "../../proxy/src/mods_texte.rs"]
 #[allow(dead_code)]
 mod mods_texte;
@@ -125,8 +129,14 @@ mod pings_texte;
 mod debit;
 #[path = "macos_relink.rs"]
 mod relink;
+#[path = "macos_background_saves.rs"]
+mod background_saves;
 #[path = "macos_logos.rs"]
 mod logos;
+#[path = "macos_chargement.rs"]
+mod chargement;
+#[path = "macos_text_converter.rs"]
+mod text_converter;
 #[path = "rapport_texte.rs"]
 mod rapport_texte;
 #[path = "macos_rapport.rs"]
@@ -318,8 +328,20 @@ unsafe fn installer() {
     if let Err(e) = reload::installer_fin_de_chargement() {
         log(&format!("reload: {e}"));
     }
+    if let Err(e) = jobs::install(mh, slide) {
+        log(&format!("jobs: {e}"));
+    }
+    if let Err(e) = background_saves::install(mh, slide) {
+        log(&format!("background saves: {e}"));
+    }
     if let Err(e) = logos::installer(mh, slide) {
         log(&format!("logos : {e}"));
+    }
+    if let Err(e) = chargement::installer(mh, slide) {
+        log(&format!("load: {e}"));
+    }
+    if let Err(e) = text_converter::install(mh, slide) {
+        log(&format!("text converter: {e}"));
     }
     if std::env::var_os("BGE_DIAG_FICHIERS").is_some() {
         lua::diag_fichiers(mh, slide);

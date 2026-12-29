@@ -169,9 +169,9 @@ entrées. Si la liste du jeu change de forme, elle reste telle quelle (journal :
 
 ## Passer les logos au démarrage (`sauter_logos`)
 
-Activé par défaut sous Windows et Steam Play, désactivé par défaut sous macOS, et l'onglet y montre
-« désactivé » tant que la clé manque au fichier. Jusqu'à la 0.17.0, l'activer sous macOS bloquait le
-démarrage : l'exe n'enchaîne pas quand le logo de 2K ne s'ouvre pas (corrigé dans macos_logos.rs). Pour revoir les deux logos, désactiver le réglage dans
+Activé par défaut sous Windows, Steam Play et macOS. Jusqu'à la 0.17.0, il était désactivé par défaut
+sous macOS, où l'activer bloquait le démarrage : l'exe n'enchaîne pas quand le logo de 2K ne s'ouvre
+pas (corrigé dans macos_logos.rs). Pour revoir les deux logos, désactiver le réglage dans
 **Options → BetterGameExperience**, puis relancer le jeu. Le réglage général `actif=off`
 les laisse aussi s'afficher. La cinématique d'introduction garde son réglage `PlayIntroVideo`.
 
@@ -335,10 +335,11 @@ tout de suite et remplace celui en attente ; si l'écran est caché, l'attente e
 PlayByCloud, qui n'affiche déjà qu'à la fin de la réception, ne change pas. S'il manque une des
 fonctions attendues (autre version du fichier, mod), rien n'est modifié.
 
-Pas de réglage : c'est un bug, sans effet sur la synchro. Windows et Proton seulement. Remesuré
-en jeu le 2026-12-22 sur la même machine : quatre rafales de 31, 33, 36 et 33 parties, images les plus
-longues de 0,22, 0,20, 0,28 et 0,20 s, contre 3,8, 2,7 et 3,2 s avant (rafales de 37, 33 et 38
-parties). Test : `tests/test_liste_parties.lua`.
+Pas de réglage : c'est un bug, sans effet sur la synchro. Windows, Proton et macOS (par
+[src/macos_lua.rs](src/macos_lua.rs), le même bloc). Remesuré en jeu sous Proton le 2026-12-22, sur la
+même machine : quatre rafales de 31, 33, 36 et 33 parties, images les plus longues de 0,22, 0,20, 0,28
+et 0,20 s, contre 3,8, 2,7 et 3,2 s avant (rafales de 37, 33 et 38 parties). Test :
+`tests/test_liste_parties.lua`.
 
 ## Choix d'un dirigeant plus rapide
 
@@ -1018,6 +1019,43 @@ Only the machine with BGE is protected; the others notice nothing.
 - Not tried in a game yet: it needs a client that finishes loading after the host by less than the
   snapshot's transfer time (a late game, a slow link).
 
+## Autosave in the background on macOS (`background_saves`)
+
+[macos_background_saves](src/macos_background_saves.rs) (`background_saves=on|verify|off`, `off` by default, in
+`rollover_proxy.cfg` only), macOS on Apple silicon and Intel (the addresses below are those of arm64). Only the machine with
+BGE is concerned, nothing changes for the others.
+
+**The problem.** The game writes the autosave of every turn on the Game Core thread, in one go, and the turn stands
+still meanwhile. Nearly all of that time is a single `deflate` of the game state (30 MB in a game at turn 136).
+
+**What BGE does.** During an autosave (`0x101324a60`), the game's imports `deflateInit_`, `deflate` and `deflateEnd` only
+copy the state. When the game writes its buffer to the file (`0x10089a7c0`), a thread compresses the copy the way the game
+does (same zlib, level and 64 KB chunks), writes a temporary file in the same folder and renames it. The file is the same,
+byte for byte.
+
+- **Never half a save**: until the rename, the final name is absent or holds the old file. The disk space is reserved
+  first. If anything fails (a full disk, for example), a message at the top of the screen says so, in single player too
+  (`Civ6Proxy_AutosaveLost`, read by a block after StatusMessagePanel.lua), and the game writes its later autosaves itself until it is
+  restarted.
+- **What it costs**: the game goes on about 0.3 s before the file is in place. A crash in that time loses the autosave of
+  that turn; the older ones stay.
+- **What waits for the thread** (10 s at most): the next autosave, any request to save or load (`0x101310d04`), listing the
+  folder of the save (`opendir`), and quitting (`exit`, `_exit`, `atexit`), which after 10 s ends without that autosave.
+- Manual saves, quicksaves and what is sent over the network stay as they are.
+- **`verify`**: the game writes its autosave itself, and BGE only compares its own with it, in `save_check`. Log:
+  `background saves: verify: EQUAL, …` or `DIFFERENT, …`.
+- All 14 functions relied on are checked whole (FNV-1a) at the start: with another version of the game nothing is
+  installed. `actif=off` installs nothing.
+- Log: `background saves: on, …` at the start, then for the first autosaves how long each held the game and when the file was
+  in place.
+- `cargo test` plays the game's way of saving against the hooks: pieces of all sizes, the borders of a chunk, no temporary
+  file, a failed rename, a missing state. `BGE_TEST_DISK=<folder on a small disk>` adds a full disk. `BGE_TEST_SAVES=<folder>` writes the saves of a folder again and compares them.
+
+- **Intel Macs and Rosetta**: the addresses come from reading the x86_64 part of the exe, and it has never run there. Start
+  with `verify`, which writes nothing in the place of the game, and use `on` once it says `EQUAL`.
+
+Windows: not ported, the addresses are not known there.
+
 ## Désynchros réparées sur place, rechargements plus rapides (contribution d'OzrielTheLost)
 
 Correctifs de stabilité, sans réglage joueur (les clés ne sont lues que par les builds de
@@ -1082,6 +1120,12 @@ Rechargements (options avancées, section Performances) :
   0.14.0, il restait à 0 jusqu'à `LoadGameViewState::End()` : toute l'attente qui suivait sur
   l'écran de chargement tournait sans pause, VSync levée, CPU à fond (plaintes de joueurs). Journal :
   `post-load: N step(s) without pause in X ms, tick interval back to Y ms (terrain done|time cap)`.
+  macOS: [macos_chargement](src/macos_chargement.rs), same setting, rules (fin_chargement_regle.rs) and log
+  line. It also shortens a pause that only the Mac version has: while a game loads, the main thread sleeps
+  500 ms per step, and the timings suggest that the loading thread waits for it. Now 20 ms, the game's own
+  value for the end of the load. `pause_chargement=off` in `rollover_proxy.cfg` keeps the original pause (not in the options tab).
+- **macOS, text converter** ([macos_text_converter](src/macos_text_converter.rs)): the game opens a text converter (`iconv`) for every file name, and the threads that load wait for each other there. Now each thread keeps its own.
+  `faster_text_converter_game_load=off` in `rollover_proxy.cfg` keeps the original (not in the options tab).
 - [vsync](src/vsync.rs) (`vsync_chargement`) : aussi en DX11.
 
 Mesure de l'auteur (client, petite carte, deux joueurs, DX11) : 13 s → 9 s. Les sites DX12 ne sont
@@ -1212,6 +1256,47 @@ piste 1.
   appel du hachage `1407f6cd2`, hachage `140dca1b0`, gestionnaire `1407f65e0` (celui de
   `sync_notes`), table `14104ead0` ; en DX11 .74 : `1407f5ac2`, `140dbc070`, `1407f53d0`,
   `14103f590`.
+
+## Crash fix on macOS: forgotten jobs
+
+**This is a crash fix.** On macOS the game can stop at any moment with SIGABRT in a "TBB" thread
+(`__cxa_pure_virtual`, `Civ6_Exe_Child+0x8cbbec` in arm64). The fault is in the game's own job library, not in a mod.
+The game hands jobs to TBB, waits for them, then destroys them; here a job was forgotten by the wait and run after
+it was destroyed. [macos_jobs.rs](src/macos_jobs.rs) (macOS only) makes sure that no job is left behind.
+
+**Cause.** In the game's libtbb (TBB 2017, interface 9006), `internal_spawn` stores the task,
+then reads the arena state with no full barrier in between. A thread that finds nothing can declare the arena empty
+at that moment, and nobody is woken for the task. The wait returns with the task still queued, and the next push
+runs it. Reproduced outside the game; that the crashes seen in the game (two full reports, 2026-12-17 and
+2026-12-26, M4 Pro) come from it is probable, **not proven**.
+
+**Fix.** The exe's import of `internal_spawn` leads to `internal_enqueue`, which has the barrier and which
+`internal_spawn` already uses in some cases. No code is patched. Jobs start in the order they were sent instead of
+last first.
+
+**Checked** with the game's own libtbb, outside the game (arm64, second send aimed at the moment the arena is
+declared empty; test `race`, 20 s per path):
+
+| path | rounds | waits returned too early |
+|---|---|---|
+| original (`internal_spawn`) | 154,036 | 18 |
+| queue (`internal_enqueue`) | 223,249 | 0 |
+
+In the game (M4 Pro, 120 Hz display, a test build that switched paths every 10 s, 34 minutes on each):
+
+| | original | queue |
+|---|---|---|
+| average frame rate | 111.7 fps | 111.7 fps |
+| 99 % of frames under | 11.4 ms | 11.5 ms |
+| longest frame | 464 ms | 286 ms |
+| longest single send | 1.1 ms | 10.6 ms |
+
+x86_64: same gap and same barrier in the code, same symbols; built, **not run**.
+
+- `actif=off` installs nothing; `job_queue=off` in `rollover_proxy.cfg` turns off this fix alone. An unexpected
+  libtbb is left as it is.
+- Log: `jobs: sent through libtbb's queue (1 import(s))`.
+- Race test, with the game installed: `cargo test --release --no-default-features race -- --ignored --nocapture`.
 
 ## Rivières absentes de la vue 3D (`rivieres`)
 
