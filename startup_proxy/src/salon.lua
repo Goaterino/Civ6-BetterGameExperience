@@ -10,6 +10,11 @@
 --   Civ6Proxy_FixerPol(actif, raison)  -> état lu par le proxy de GameCore (1 ou 0) : 0 à chaque
 --                                         ouverture du salon, puis notre conclusion du verdict
 --   Civ6Proxy_FixerDeparts(actif, raison) -> the same for the drop protection (see below)
+--   Civ6Proxy_PrioritesTour(actif)     -> option de partie BGD_PRIORITES_TOUR, lue par le proxy de
+--                                         GameCore : 0 à chaque ouverture du salon, sa valeur au
+--                                         chargement de la partie (chargement.lua)
+--   Civ6Proxy_DureeGuerre(valeur)      -> option de partie BGD_DUREE_GUERRE, un entier en texte, aux
+--                                         mêmes moments ("0" : ne rien changer)
 --   Civ6Proxy_NiveauDeparts()          -> this proxy's drop protection level (version.rs)
 --   Civ6Proxy_NiveauSynchro()          -> this proxy's sync level (synchro_commune.rs), nil without one
 --   Civ6Proxy_FixerSynchro(joueur)     -> the host if it has our sync level: -1 at each lobby opening,
@@ -875,9 +880,15 @@ local function BGD_Ouverture(migration)
 	-- Correctifs POL coupés jusqu'au verdict ; disponibilité relue, elle change quand le proxy de
 	-- GameCore se charge (première partie) ou que ses réglages changent.
 	Civ6Proxy_FixerPol(0, "ouverture du salon");
-	BGD_FixerDeparts(0, "lobby opened");
 	if Civ6Proxy_FixerSynchro ~= nil then
 		Civ6Proxy_FixerSynchro(-1);
+	end
+	BGD_FixerDeparts(0, "lobby opened");
+	if Civ6Proxy_PrioritesTour ~= nil then
+		Civ6Proxy_PrioritesTour(0);
+	end
+	if Civ6Proxy_DureeGuerre ~= nil then
+		Civ6Proxy_DureeGuerre("0");
 	end
 	BGD_FixerPolBits(0, "lobby opened");
 	BGD.version, BGD.raison = Civ6Proxy_Version();
@@ -1072,7 +1083,23 @@ BGD.CFG_CHAT = ".bgd_cfg ";
 BGD.CFG_MODS_EXCLUS = { ["863cf39b-8e3e-4dd9-aab1-1b4d4a66dabd"] = true };
 
 -- BGE's own game options (option_partie.lua), counted even where Parameters lacks them.
-BGD.CFG_CLES_BGE = { "BGD_DEPART_SIMULTANE", "BGD_INDICATEURS_OFF", "BGD_TEAM_PINGS" };
+BGD.CFG_CLES_BGE = { "BGD_DEPART_SIMULTANE", "BGD_INDICATEURS_OFF", "BGD_TEAM_PINGS", "BGD_PRIORITES_TOUR",
+	"BGD_DUREE_GUERRE" };
+-- Counted only when ticked: the host sends its fingerprint to every player, whatever their version,
+-- and a version without this option (0.17.0 and before) does not have the key. Unticked, the
+-- fingerprints stay the same; a new option goes here too.
+BGD.CFG_CLES_SI_COCHEE = { BGD_PRIORITES_TOUR = true };
+-- The same for an option holding a whole number: counted when it is not 0, its default. Written as a
+-- whole number, so that 10, 10.0 and "10" give one fingerprint.
+BGD.CFG_CLES_ENTIERES = { BGD_DUREE_GUERRE = true };
+-- The number as text; nil when the option is not counted (missing, false or 0).
+function BGD.ConfigEntier(v)
+	if v == nil or v == false then return nil; end
+	local n = tonumber(v);
+	if n == 0 then return nil; end
+	if n == nil or n % 1 ~= 0 then return "?" .. (type(v) == "table" and "table" or tostring(v)); end
+	return "n" .. string.format("%d", n);
+end
 -- Newer game options that only act on each machine's own interface: no difference can desync the game.
 -- Left out of the fingerprint: versions without them (0.15.0, 0.16.0) don't count them, and would be
 -- told to join again. A change still takes this machine's "Ready" back.
@@ -1150,9 +1177,15 @@ function BGD.Empreinte(comparee)
 	local ok, texte = pcall(function()
 		local out = {};
 		for _, c in ipairs(BGD.ConfigCles()) do
-			if not (comparee and BGD.CFG_CLES_INTERFACE[c[2]]) then
-				local v;
-				if c[1] == "Game" then v = GameConfiguration.GetValue(c[2]); else v = MapConfiguration.GetValue(c[2]); end
+			local v;
+			if c[1] == "Game" then v = GameConfiguration.GetValue(c[2]); else v = MapConfiguration.GetValue(c[2]); end
+			if c[1] == "Game" and BGD.CFG_CLES_ENTIERES[c[2]] then
+				local texte = BGD.ConfigEntier(v);
+				if texte ~= nil then
+					table.insert(out, c[1] .. "." .. c[2] .. "=" .. texte .. ";");
+				end
+			elseif not (comparee and BGD.CFG_CLES_INTERFACE[c[2]])
+				and (v == true or v == 1 or c[1] ~= "Game" or not BGD.CFG_CLES_SI_COCHEE[c[2]]) then
 				table.insert(out, c[1] .. "." .. c[2] .. "=");
 				BGD.ConfigTexte(v, out, 0);
 				table.insert(out, ";");
@@ -1311,6 +1344,11 @@ do
 			if pret == false and dansConfig and not change then
 				BGD_Journal("config: « Prêt » gardé (configuration identique)");
 				return;
+			end
+			if pret == true then
+				-- Ready is for the settings of now. Those seen when the lobby opened can have options that
+				-- the game dropped since, without GameConfigChanged: the first Ready was lost.
+				BGD.cfgVue = BGD.Empreinte() or BGD.cfgVue;
 			end
 			local avant = Network.IsGameHost() and pret == true and not BGD_HotePret();
 			local r = base(pret, ...);

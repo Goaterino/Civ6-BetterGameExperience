@@ -38,10 +38,11 @@
 //! Chaque correction ne s'applique qu'à un objet en service (liste non vide avant la lecture) : le
 //! chargement d'une partie, qui lit dans des objets neufs, reste celui du jeu d'origine, et l'hôte ne
 //! relit rien. Ce n'est donc pas un correctif POL : un client qui a ce proxy converge vers l'hôte,
-//! que les autres joueurs l'aient ou non.
+//! que les autres joueurs l'aient ou non. Seule exception, la remise à zéro des analyseurs, que
+//! `partie_chargee` fait sauter aussi pendant un chargement (`keep_while_loading`, POL).
 //!
-//! Réglage : `relecture_fidele=on|off` (on par défaut). Les sites sont vérifiés avant d'en poser un
-//! seul.
+//! Réglage : `relecture_fidele=on|off` (on par défaut) ; les détours sont posés dans les deux cas,
+//! pour `partie_chargee`. Les sites sont vérifiés avant d'en poser un seul.
 
 use crate::exe::rd;
 use crate::patch::{self, Site};
@@ -114,7 +115,7 @@ static ON: AtomicBool = AtomicBool::new(true);
 static BASE: AtomicUsize = AtomicUsize::new(0);
 static TRAMPS: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
 /// Octet de décision du relais de la remise à zéro : non nul pendant la relecture d'un vecteur
-/// d'analyseurs en service.
+/// d'analyseurs en service, ou la lecture d'un joueur d'une partie chargée.
 static KEEP: AtomicUsize = AtomicUsize::new(0);
 /// Lignes de journal écrites (plafond `MAX_LINES`).
 static LINES: AtomicU32 = AtomicU32::new(0);
@@ -122,6 +123,18 @@ const MAX_LINES: u32 = 200;
 
 pub fn set_enabled(on: bool) {
     ON.store(on, Ordering::Relaxed);
+}
+
+pub fn installed() -> bool {
+    BASE.load(Ordering::Relaxed) != 0
+}
+
+/// Called around the read of a player of a loaded game (`partie_chargee`): its analyzers keep the
+/// values of the save.
+pub unsafe fn keep_while_loading(keep: bool) {
+    if installed() {
+        *(KEEP.load(Ordering::Relaxed) as *mut u8) = keep as u8;
+    }
 }
 
 fn say(msg: String) {
@@ -178,9 +191,10 @@ unsafe extern "system-unwind" fn analyzers_read_hook(stream: usize, vec: usize) 
     let n: u32 = if vec != 0 { rd(vec + ANALYZERS_COUNT) } else { 0 };
     let keep = ON.load(Ordering::Relaxed) && n != 0;
     let flag = KEEP.load(Ordering::Relaxed) as *mut u8;
-    *flag = keep as u8;
+    let before = *flag;
+    *flag = before | keep as u8;
     let r = orig(stream, vec);
-    *flag = 0;
+    *flag = before;
     if keep {
         say(format!("re-read: {} resolution analyzer(s) kept the values they read", rd::<u32>(vec + ANALYZERS_COUNT)));
     }
@@ -215,10 +229,6 @@ unsafe fn build_relay(page: usize, tramp: usize, resume: usize) {
 // ------------------------------------------------------------------ pose
 
 pub unsafe fn on_gamecore_loaded(base: usize) {
-    if !ON.load(Ordering::Relaxed) {
-        log("re-read: off (relecture_fidele=off), no hooks");
-        return;
-    }
     if let Err(e) = patch::check(base, &SITES).and_then(|_| patch::check(base, &[OPS_RELEASE])) {
         log(&format!("re-read: unexpected game version, no hooks: {e}"));
         return;
@@ -259,7 +269,7 @@ pub unsafe fn on_gamecore_loaded(base: usize) {
             }
         }
     }
-    log("re-read: 4 hooks installed");
+    log(if ON.load(Ordering::Relaxed) { "re-read: 4 hooks installed" } else { "re-read: 4 hooks installed, relecture_fidele=off" });
 }
 
 pub unsafe fn on_proxy_unload() {

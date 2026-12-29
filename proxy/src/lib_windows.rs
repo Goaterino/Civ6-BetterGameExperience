@@ -16,6 +16,8 @@ mod debordement;
 mod delaunay;
 mod depart;
 mod drop_slot;
+mod duree_guerre;
+mod duree_guerre_regle;
 mod echange;
 mod empilement;
 mod empilement_regle;
@@ -44,6 +46,11 @@ mod pol;
 mod ports;
 mod production_calcul;
 mod production_modifiers;
+mod priorites;
+mod priorites_culture;
+#[cfg(feature = "diag")]
+mod priorites_diag;
+mod priorites_regle;
 mod progression_unites;
 mod progression_unites_regle;
 mod relecture;
@@ -219,6 +226,9 @@ pub(crate) fn read_config() {
         if let Some(v) = line.trim().strip_prefix("ui_epingles=") {
             ui::set_epingles(v.trim() != "off");
         }
+        if let Some(v) = line.trim().strip_prefix("ui_epingles_touches=") {
+            ui::set_epingles_touches(v.trim() != "off");
+        }
         if let Some(v) = line.trim().strip_prefix("ui_carte_entiere=") {
             carte::set_enabled(v.trim() != "off");
         }
@@ -319,6 +329,12 @@ pub(crate) fn read_config() {
             if let Some(v) = line.trim().strip_prefix("progression_unites=") {
                 progression_unites::set_enabled(v.trim() != "off");
             }
+            if let Some(v) = line.trim().strip_prefix("priorites_tour=") {
+                priorites::set_enabled(v.trim() != "off");
+            }
+            if let Some(v) = line.trim().strip_prefix("duree_guerre=") {
+                duree_guerre::set_enabled(v.trim() != "off");
+            }
         }
         if let Some(v) = line.trim().strip_prefix("relecture_fidele=") {
             relecture::set_enabled(v.trim() != "off");
@@ -345,6 +361,7 @@ pub(crate) fn read_config() {
 const NOUVEAUTES_UI: &[(&str, fn())] = &[
     ("wmd_accel", || wmd::set_factor(1.0)),
     ("ui_boutons", || ui::set_boutons(false)),
+    ("ui_epingles_touches", || ui::set_epingles_touches(false)),
     ("ui_carte_entiere", || carte::set_enabled(false)),
     ("ui_banniere_annuler", || ui::set_banniere_annuler(false)),
     ("ui_reduction_quartiers", || ui::set_reduction_quartiers(false)),
@@ -406,6 +423,8 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, reserve
             ports::on_proxy_unload();
             production_modifiers::on_proxy_unload();
             progression_unites::on_proxy_unload();
+            priorites::on_proxy_unload();
+            duree_guerre::on_proxy_unload();
             fin_tour::on_proxy_unload();
             drop_slot::on_proxy_unload();
             absent_reactivation::on_proxy_unload();

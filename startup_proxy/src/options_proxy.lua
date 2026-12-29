@@ -99,6 +99,12 @@ local PROXY_REGLAGES = {
 	-- Vitesse des rechargements : lus par le proxy de démarrage.
 	{ cle = "config_gardee", defaut = "on", demarrage = true,
 		choix = PROXY_ON_OFF },
+	{ cle = "mods_lecture", defaut = "on", demarrage = true,
+		choix = PROXY_ON_OFF },
+	{ cle = "textes_directs", defaut = "on", demarrage = true,
+		choix = PROXY_ON_OFF },
+	{ cle = "sqlite_sans_stats", defaut = "on", demarrage = true,
+		choix = PROXY_ON_OFF },
 	{ cle = "pause_fin_chargement", defaut = "on", demarrage = true,
 		choix = PROXY_ON_OFF },
 	{ cle = "remap_leger", defaut = "on", demarrage = true,
@@ -165,6 +171,8 @@ local PROXY_REGLAGES = {
 		} },
 	{ cle = "ui_epingles", defaut = "on",
 		choix = PROXY_ON_OFF },
+	{ cle = "ui_epingles_touches", defaut = "on", nouveaute_ui = true,
+		choix = PROXY_ON_OFF },
 	{ cle = "ui_carte_entiere", defaut = "on", nouveaute_ui = true,
 		choix = PROXY_ON_OFF },
 	{ cle = "tours_production", defaut = "on",
@@ -192,6 +200,9 @@ local PROXY_REGLAGES = {
 	{ cle = "ui_merveilles", defaut = "on",
 		choix = PROXY_ON_OFF },
 	{ cle = "ui_rendements", defaut = "on",
+		choix = PROXY_ON_OFF },
+	-- Rivières sans embouchure dans l'eau (src/rivieres.rs).
+	{ cle = "rivieres", defaut = "on", demarrage = true,
 		choix = PROXY_ON_OFF },
 
 	{ titre = "LOC_BGD_OPT_TITRE_MODS" },

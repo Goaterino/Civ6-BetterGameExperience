@@ -277,9 +277,18 @@ fn production(cfg: &str, src: &[u8], lu: Lectures, notes: &mut Vec<String>) -> O
 /// `lu` : les natives de lecture de GameCore posées.
 fn texte_seul(cfg: &str, nom: &str, src: &[u8], lu: Lectures) -> Option<(Vec<u8>, Vec<String>)> {
     let mut notes = Vec::new();
-    let t = if reglage(cfg, "ui_epingles", true) && ui_texte::OPTIMIZED.contains(&nom) {
-        notes.push("épingles allégées".into());
-        Some(ui_texte::patch_epingles(src, nom, true, false))
+    let opti = reglage(cfg, "ui_epingles", true) && ui_texte::OPTIMIZED.contains(&nom);
+    let touches = matches!(nom, ui_texte::TOUCHES_SCRIPT | "mappinpopup.lua")
+        && reglage(cfg, "ui_epingles_touches", reglage(cfg, "ui_nouveautes", true));
+    let raccourcis = touches && nom == ui_texte::TOUCHES_SCRIPT && !ui_texte::sets_input_handler(src);
+    let t = if opti || raccourcis {
+        if opti {
+            notes.push("épingles allégées".into());
+        }
+        if raccourcis {
+            notes.push("raccourcis des épingles (Maj+A, Maj+D, Maj+S)".into());
+        }
+        Some(ui_texte::patch_epingles(src, nom, opti, raccourcis, false))
     } else if reglage(cfg, "ui_espions", true) && nom == "espionagesupport.lua" {
         notes.push("taux de succès des espions avec l'évasion".into());
         Some(ui_texte::patch_espions(src))
@@ -296,6 +305,9 @@ fn texte_seul(cfg: &str, nom: &str, src: &[u8], lu: Lectures) -> Option<(Vec<u8>
     } else if nom == "citybannermanager.lua" {
         bannieres(cfg, src, lu, &mut notes)
     } else if let Some((fichier, patch, quoi)) = ui_texte::FIXES.iter().find(|(f, _, _)| f.eq_ignore_ascii_case(nom)) {
+        if nom == "mappinpopup.lua" {
+            ui_texte::TOUCHES.store(touches, Ordering::Relaxed);
+        }
         ui_texte::MESURE_MOUVEMENTS.store(reglage(cfg, "ui_mesure_mouvements", false), Ordering::Relaxed);
         let t = appliquer(fichier, patch(src), quoi, &mut notes);
         if nom == "productionpanel.lua" {
@@ -397,6 +409,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn raccourcis_epingles() {
+        let patch = |cfg| texte_seul(cfg, "mappinmanager.lua", b"", Lectures { quartiers: false, debordement: false });
+        assert!(patch("ui_epingles=off\nui_nouveautes=off").is_none());
+        let (t, _) = patch("ui_epingles=off\nui_nouveautes=off\nui_epingles_touches=on").unwrap();
+        assert!(t.ends_with(ui_texte::TOUCHES_BLOCK.as_bytes()));
+    }
+
+    #[test]
     fn reglages() {
         assert!(reglage("", "ui_avancement", true));
         assert!(!reglage("ui_avancement=off\n", "ui_avancement", true));
@@ -411,6 +431,21 @@ mod tests {
         let texte = ui_texte::patch_avancement(src).unwrap();
         assert!(texte.starts_with(src));
         assert!(CALE_AVANCEMENT.contains("BGD_Excedent = function"));
+    }
+
+    /// NotificationPanel.lua only, not the NotificationPanel_ files it includes, nor another script;
+    /// left alone without the functions the block needs.
+    #[test]
+    fn notifications_videes_en_entier() {
+        let panel = b"local m_notifications = {};\nfunction ReleaseNotificationEntry( a, b, c )\nend\nfunction ClearNotifications()\nend\n";
+        let patched = |nom: &str, src: &[u8]| texte_seul("", nom, src, Lectures::default()).map(|(t, _)| t);
+        let new = patched("notificationpanel.lua", panel).unwrap();
+        assert!(new.starts_with(panel) && new.ends_with(ui_texte::NOTIFICATIONS_VIDAGE_BLOCK.as_bytes()));
+        assert!(patched("notificationpanel.lua", &new).is_none(), "pas deux fois");
+        assert!(patched("notificationpanel.lua", b"function ClearNotifications() end").is_none());
+        for autre in ["notificationpanel_expansion2.lua", "notificationpanel_babylon_heroes.lua", "mynotificationpanel.lua", "worldtracker.lua"] {
+            assert!(patched(autre, panel).is_none(), "{autre}");
+        }
     }
 
     /// Chaque correctif sur les fichiers du jeu Mac installé (ignoré sans le jeu) : appliqué, et
@@ -436,8 +471,9 @@ mod tests {
         }
         let attendus = [
             "pausepanel.lua", "diplomacydealview.lua", "citybannermanager.lua", "espionagesupport.lua", "productionhelper.lua",
-            "mappinmanager.lua", "diplomacyactionview.lua", "minimappanel.lua", "selectedunit.lua", "citystates.lua", "citypanel.lua",
+            "mappinmanager.lua", "mappinpopup.lua", "mappinlistpanel.lua", "diplomacyactionview.lua", "minimappanel.lua", "selectedunit.lua", "citystates.lua", "citypanel.lua",
             "unitflagmanager.lua", "productionpanel.lua", "greatpeoplepopup.lua", "civilopediapage_greatperson.lua",
+            "notificationpanel.lua",
         ];
         let luac = std::process::Command::new("luac").arg("-v").output().is_ok();
         let compile = |t: &[u8]| {

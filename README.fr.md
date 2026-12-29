@@ -102,7 +102,8 @@ Pour un menu (état, réinstallation, canal pré-release), lancez
 
 La version macOS est encore en test. Tous les correctifs **[tous les joueurs]** sont portés : joueurs
 Mac et Windows peuvent jouer ensemble avec ces correctifs actifs. La plupart des ajouts d'interface
-restent pour l'instant réservés à Windows.
+restent pour l'instant réservés à Windows. Les [raccourcis des épingles](map_pins/README.md)
+sont disponibles en préversion sur Mac. Maj+A, Maj+D et Maj+S restent à vérifier en partie.
 
 1. Fermez Civilization VI.
 2. Téléchargez `BetterGameExperience_V<version>_macOS.zip` depuis la [dernière release](https://github.com/Goaterino/Civ6-BetterGameExperience/releases/latest)
@@ -145,6 +146,21 @@ décocher avant le lancement. Tous les joueurs doivent avoir BetterGameExperienc
 **Disable Advanced UI indicators (BGE)**, juste en dessous, est décochée par défaut. Quand l'hôte la
 coche, aucun joueur ne voit l'avancement de la recherche et du dogme (**x/y (+z)**) ni la production
 en réserve des villes, quels que soient ses propres réglages.
+
+**Fair Wonders & Great People (BGE)** est décochée par défaut. Quand plusieurs joueurs finissent la même
+merveille mondiale au même passage de tour, elle va à celui qui a le plus de production en excédent, et un
+personnage illustre est proposé au joueur qui a le plus de points. La victoire culturelle est testée une seule
+fois par passage de tour, quand tous les joueurs ont reçu leur culture et leur tourisme : l'attaquant ne profite
+plus d'être placé avant le défenseur. Si plusieurs joueurs remplissent la condition, la plus grande avance en
+touristes l'emporte. Sans l'option, le jeu suit l'ordre du salon ; avec elle, cet ordre ne sert plus qu'en cas
+d'égalité. L'hôte doit la cocher avant le lancement, et tous les joueurs doivent avoir BetterGameExperience, à la
+même version.
+
+**Minimum War Duration (BGE)** est un menu déroulant : la durée minimale d'une guerre avant de pouvoir faire la
+paix, de 5 à 20 tours en vitesse en ligne. Par défaut, la valeur du jeu ou de ses mods est gardée : 8 tours dans
+le jeu de base, 12 avec Better Balanced Game. Aux autres vitesses, la durée suit la vitesse de la partie. L'hôte
+doit la choisir avant le lancement, et tous les joueurs doivent avoir BetterGameExperience, à la même version.
+Pas encore essayé en partie.
 
 **Signaux d’équipe (BGE)** est désactivé par défaut pour les nouvelles parties en réseau. L’hôte peut
 le cocher dans les options de partie. Tous les joueurs et observateurs connectés doivent avoir la

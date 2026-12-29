@@ -134,6 +134,24 @@
 		<Row Tag="LOC_BGD_OPT_CONFIG_GARDEE_AIDE" Language="zh_Hans_CN">
 			<Text>重新加载时，即使自上次加载以来没有任何变化，游戏也会重建其配置数据库并还原其文本。两者未变化时将予以保留；游戏规则仍照常重新加载（每次重新加载约 3 秒）。下次启动游戏时生效。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_NOM" Language="zh_Hans_CN">
+			<Text>读取模组数据库时不重复加锁</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_AIDE" Language="zh_Hans_CN">
+			<Text>每次配置模组时（打开房间、返回菜单、加载），游戏每做一次小的读取，都会对模组数据库文件加锁再解锁。改为在整个步骤中只保持一个锁。模组和游戏的内容不变。下次启动游戏时生效。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_NOM" Language="zh_Hans_CN">
+			<Text>直接查找游戏文本</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_AIDE" Language="zh_Hans_CN">
+			<Text>每次配置模组后，游戏会逐条重新读取约 15,000 条文本，每条都要对 12 种语言排序。改为直接查找您所用语言的文本，仅在缺失时才使用原来的查找方式。显示的文本相同。下次启动游戏时生效。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_NOM" Language="zh_Hans_CN">
+			<Text>关闭游戏数据库的内存统计</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_AIDE" Language="zh_Hans_CN">
+			<Text>游戏的数据库引擎（SQLite）在每次分配内存时都会记录统计信息，拖慢其工作。此项将其关闭；数据库的内容不变。下次启动游戏时生效。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_PAUSE_FIN_CHARGEMENT_NOM" Language="zh_Hans_CN">
 			<Text>加载末尾不暂停</Text>
 		</Row>
@@ -205,6 +223,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_AIDE" Language="zh_Hans_CN">
 			<Text>没有变化时不再重建地图标记及其列表：减少多人游戏中的卡顿。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="zh_Hans_CN">
+			<Text>地图标记快捷键</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="zh_Hans_CN">
+			<Text>Shift+A 打开光标下单元格的地图标记窗口，Shift+D 删除你在该单元格的标记，Shift+S 隐藏或显示所有地图标记。在该窗口中，双击图标即可确认。这些是 Detailed Map Tacks 的按键；启用该模组时会使用它自己的快捷键。隐藏标记只影响你自己的屏幕。</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="zh_Hans_CN">
 			<Text>从一开始显示整张地图</Text>
@@ -283,6 +307,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="zh_Hans_CN">
 			<Text>在总督头衔、总督调任或伟人之后，无需调整公民，顶部栏也会更新。仅影响显示：不会不同步。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="zh_Hans_CN">
+			<Text>以 3D 显示所有河流</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="zh_Hans_CN">
+			<Text>有些河流在游戏中存在，却没有出现在 3D 地图上：它们没有流入水域，或者河口因地图脚本的缺陷而被遮住。现在这些河流都会显示。此类河流的末端可能会伸入陆地单元格。仅影响显示：不会不同步，也不影响游戏。下次启动游戏时生效。</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="zh_Hans_CN">
 			<Text>按原样重读修复的数据</Text>
@@ -508,6 +538,18 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="zh_Hans_CN">
 			<Text>在团队游戏中，人类队友派遣的代表团会在所有安装了 BetterGameExperience 的玩家处立即被接受，不会打开领袖界面。来自 AI 或其他队伍的代表团以及其他所有请求，仍会照常打开界面。默认开启。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="zh_Hans_CN">
+			<Text>当多名玩家在同一次回合切换时完成同一座世界奇观，奇观归剩余生产力最多的玩家所有。同样，伟人会提供给点数最多的玩家。文化胜利只判定一次，在所有玩家都获得本回合的文化值和旅游业绩之后进行；若有多名玩家满足条件，则游客领先最多的玩家获胜。不启用此选项时，游戏按大厅中的顺序决定；启用后，大厅顺序只用于平局。所有玩家都需要安装相同版本的 BetterGameExperience。必须在游戏开始前选择。默认关闭。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_AIDE" Language="zh_Hans_CN">
+			<Text>战争至少要持续多少回合才能议和。选项按联机速度给出；在其他速度下，时长随游戏速度变化。8 回合是原版游戏的数值，12 回合是 Better Balanced Game（BBG）的数值。“默认”保留游戏或模组的数值。所有玩家都需要安装相同版本的 BetterGameExperience，否则此选项无效。必须在游戏开始前选择，之后无法更改。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_DEFAUT" Language="zh_Hans_CN">
+			<Text>默认（游戏或模组的数值）</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_TOURS" Language="zh_Hans_CN">
+			<Text>{1} 回合（联机速度）</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="zh_Hans_CN">
 			<Text>所有玩家都安装了 BetterGameExperience {1}：POL 修正已启用。</Text>
