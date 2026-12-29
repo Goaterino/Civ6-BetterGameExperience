@@ -134,6 +134,24 @@
 		<Row Tag="LOC_BGD_OPT_CONFIG_GARDEE_AIDE" Language="en_US">
 			<Text>On a reload, the game rebuilds its configuration database and reverts its texts even when nothing changed since the last load. Both are kept when unchanged; the game rules are still reloaded as usual (about 3 s per reload). Takes effect at the next game launch.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_NOM" Language="en_US">
+			<Text>Mod database read without repeated locking</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_AIDE" Language="en_US">
+			<Text>Each time the game configures its mods (opening a lobby, returning to the menu, loading), it locks and unlocks its mod database file for every small read. One lock is held for the whole step instead. Nothing changes in the content of the mods or of the game. Takes effect at the next game launch.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_NOM" Language="en_US">
+			<Text>Direct lookup of game texts</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_AIDE" Language="en_US">
+			<Text>After each mod configuration, the game reads about 15,000 texts again one by one, sorting 12 languages for each. The text in your language is looked up directly; the original search is used only when it is missing. The texts shown are the same. Takes effect at the next game launch.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_NOM" Language="en_US">
+			<Text>No memory statistics in the game databases</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_AIDE" Language="en_US">
+			<Text>The game's database engine (SQLite) keeps statistics on every memory allocation, which slows down its work. They are turned off; the content of the databases does not change. Takes effect at the next game launch.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_PAUSE_FIN_CHARGEMENT_NOM" Language="en_US">
 			<Text>No pause at the end of a load</Text>
 		</Row>
@@ -205,6 +223,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_AIDE" Language="en_US">
 			<Text>Map pins and their list are no longer rebuilt when nothing changed: fewer slowdowns in multiplayer.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="en_US">
+			<Text>Map pin hotkeys</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="en_US">
+			<Text>Shift+A opens the map pin window for the tile under the cursor, Shift+D deletes your pin on that tile, and Shift+S hides or shows all map pins. In that window, double-click an icon to confirm it. These are the keys of Detailed Map Tacks, which uses its own hotkeys when enabled. Hiding pins only changes your screen.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="en_US">
 			<Text>Whole map from the start</Text>
@@ -283,6 +307,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="en_US">
 			<Text>The top bar updates after a governor title, a governor move or a great person, without changing a citizen. Display only: no desync.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="en_US">
+			<Text>Draw every river in 3D</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="en_US">
+			<Text>Some rivers exist in the game but are missing from the 3D map: those that do not end in water, or whose mouth is hidden by a flaw of the map script. They are now drawn. The end of such a river may reach into a land tile. Display only: no desync, no effect on the game. Takes effect at the next game launch.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="en_US">
 			<Text>Repaired data read back exactly</Text>
@@ -490,6 +520,18 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="en_US">
 			<Text>Hides BetterGameExperience's advanced indicators for every player: science and culture already put in and total cost of the current technology and civic (x/y), science and culture kept in excess (+z), and the production stored by cities. Off by default.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="en_US">
+			<Text>When several players finish the same world wonder at the same turn change, it goes to the one with the most excess production. Likewise, a Great Person is offered to the player with the most points. A culture victory is checked only once, after every player has received the culture and tourism of the turn; if several players qualify, the largest lead in tourists wins. Without this option, the game follows the lobby order; with it, that order is only used to break ties. Every player needs BetterGameExperience, at the same version. Must be chosen before the game is launched. Off by default.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_AIDE" Language="en_US">
+			<Text>How long a war must last before peace can be made. The choices are given for online speed; at other speeds, the duration follows the game speed. 8 turns is the base game's value, 12 is that of Better Balanced Game (BBG). "Default" keeps the value of the game or of its mods. Every player needs BetterGameExperience, at the same version; otherwise, this option has no effect. Must be chosen before the game is launched: it cannot be changed afterwards.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_DEFAUT" Language="en_US">
+			<Text>Default (game or mod value)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_TOURS" Language="en_US">
+			<Text>{1} turns (online speed)</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="en_US">
 			<Text>All players have BetterGameExperience {1}: POL fixes enabled.</Text>

@@ -209,7 +209,7 @@ unsafe extern "C-unwind" fn round_complete(ctl: *mut u8) {
         return;
     }
     if let Some((_, _, host)) = network() {
-        crate::reload_all::round_done(host, after_turn_end);
+        crate::reload_all::round_done(host);
     }
 }
 
@@ -240,7 +240,6 @@ pub(crate) unsafe extern "C-unwind" fn lua_keep_check(_l: *mut std::ffi::c_void)
 /// Called by the snapshot guard (`snapshots.rs`) for each snapshot handed to the game, before the
 /// game's own processing sends an owed acknowledgement.
 pub unsafe fn snapshot_arrives(msg: *const u8) {
-    crate::reload_all::copy_arrived();
     let Some(t) = EXES.get(TABLE.load(Ordering::Relaxed)) else { return };
     let sync: usize = read(image(t.sync));
     let ack = sync != 0 && read::<u8>(sync + SYNC_ACK_OWED) != 0;
@@ -288,6 +287,7 @@ unsafe fn local_reason(t: &Exe) -> Option<i32> {
 unsafe extern "C-unwind" fn turn_end(ctl: *mut u8) {
     AFTER_TURN_END.store(true, Ordering::Relaxed);
     LAST_SNAPSHOT.store(0, Ordering::Relaxed);
+    crate::reload_all::turn_ended();
     let orig: unsafe extern "C-unwind" fn(*mut u8) = std::mem::transmute(TURN_END_ORIG.load(Ordering::Relaxed));
     orig(ctl)
 }

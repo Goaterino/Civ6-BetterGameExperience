@@ -169,9 +169,9 @@ entrées. Si la liste du jeu change de forme, elle reste telle quelle (journal :
 
 ## Passer les logos au démarrage (`sauter_logos`)
 
-Activé par défaut sous Windows et Steam Play, désactivé par défaut sous macOS : sur Apple Silicon,
-le démarrage restait bloqué à 95 % (essai du 2026-12-09), et l'onglet y montre « désactivé » tant
-que la clé manque au fichier. Pour revoir les deux logos, désactiver le réglage dans
+Activé par défaut sous Windows, Steam Play et macOS. Jusqu'à la 0.17.0, il était désactivé par défaut
+sous macOS, où l'activer bloquait le démarrage : l'exe n'enchaîne pas quand le logo de 2K ne s'ouvre
+pas (corrigé dans macos_logos.rs). Pour revoir les deux logos, désactiver le réglage dans
 **Options → BetterGameExperience**, puis relancer le jeu. Le réglage général `actif=off`
 les laisse aussi s'afficher. La cinématique d'introduction garde son réglage `PlayIntroVideo`.
 
@@ -322,6 +322,25 @@ plusieurs fois. Quand aucune recherche n'est en cours, que les valeurs reçues s
 affichées et que le cadre a gardé ses dimensions, rien n'est refait. Le pilote de MPH, sans cache,
 aurait reconstruit toutes les lignes à chaque passage.
 
+## La liste des parties en ligne
+
+`OnGameListUpdated` (`Lobby.lua`, jeu de base) trie et reconstruit toute la liste à chaque partie
+reçue, et Steam les livre en rafale dans une même image. Mesuré le 2026-12-22 (Linux/Proton,
+i7-1355U) : 37 appels dans une image, 3,7 s de gel ; 72 appels sur une session, 5,7 s.
+
+[src/liste_parties.lua](src/liste_parties.lua), ajouté à la fin de `Lobby.lua`, garde chaque ajout et
+chaque retrait immédiat, mais ne fait qu'un affichage pour tout le lot, à l'image suivante
+(`ContextPtr:SetUpdate`). Un affichage demandé entre-temps (tri par colonne, par exemple) est fait
+tout de suite et remplace celui en attente ; si l'écran est caché, l'attente est abandonnée.
+PlayByCloud, qui n'affiche déjà qu'à la fin de la réception, ne change pas. S'il manque une des
+fonctions attendues (autre version du fichier, mod), rien n'est modifié.
+
+Pas de réglage : c'est un bug, sans effet sur la synchro. Windows, Proton et macOS (par
+[src/macos_lua.rs](src/macos_lua.rs), le même bloc). Remesuré en jeu sous Proton le 2026-12-22, sur la
+même machine : quatre rafales de 31, 33, 36 et 33 parties, images les plus longues de 0,22, 0,20, 0,28
+et 0,20 s, contre 3,8, 2,7 et 3,2 s avant (rafales de 37, 33 et 38 parties). Test :
+`tests/test_liste_parties.lua`.
+
 ## Choix d'un dirigeant plus rapide
 
 Mesuré le 2026-12-07 avec le profil du salon (`profil_zones`), MPH, 14 emplacements : un clic sur un
@@ -421,7 +440,8 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
 
 - **La version** est dans [proxy/src/version.rs](../proxy/src/version.rs), commune aux deux
   proxys : l'augmenter à chaque version qui change la simulation ou cet échange. Elle n'est pas
-  réglable, et seule elle est échangée : les correctifs POL n'ont pas de réglage.
+  réglable, et seule elle est échangée : les correctifs POL n'ont pas de réglage local (les options de
+  partie, choisies par l'hôte, viennent de la configuration de la partie).
 - **L'accroche.** La même accroche `luaL_loadbuffer` que l'onglet ajoute `salon.lua` à la fin de
   `StagingRoom.lua`, ou de son remplaçant du même nom (celui de MPH, par exemple), après avoir posé
   `Civ6Proxy_Version()`, `Civ6Proxy_Jeton()`, `Civ6Proxy_Journal(texte)` et
@@ -539,6 +559,22 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   verdict d'après ses propres bits chaque fois qu'il en diffère (`partie.lua`) ; un Mac devenu hôte
   écrit les siens. Un client efface les verdicts restés dans son
   emplacement, qu'un swap avec l'hôte y aurait laissés.
+- **L'option « Fair Wonders & Great People (BGE) »** (`BGD_PRIORITES_TOUR`, décochée par défaut, figée au
+  lancement). `BgdPrioritesTour`, export de ce proxy, rend 1 si elle est cochée pour la partie chargée ; le
+  proxy de GameCore n'applique alors sa règle que si `BgdPolActifs` rend 1 aussi. L'interface le tient à jour
+  par `Civ6Proxy_PrioritesTour` : 0 à chaque ouverture du salon, puis la valeur de la configuration de la
+  partie à chaque écran de chargement (`chargement.lua`) : lancement, arrivée en cours, sauvegarde,
+  rechargement de tous. Toujours 0 en solo, en hotseat et en PlayByCloud. L'empreinte des réglages
+  (`BGD.Empreinte`) ne compte cette clé que cochée : une version qui ne la connaît pas garde la même
+  empreinte tant que l'option est décochée.
+- **L'option « Minimum War Duration (BGE) »** (`BGD_DUREE_GUERRE`, un menu déroulant, figée au lancement).
+  `BgdDureeGuerre`, export de ce proxy, rend la valeur choisie pour la partie chargée, 0 pour laisser celle du jeu
+  ou du mod. L'interface la tient à jour par `Civ6Proxy_DureeGuerre`, aux mêmes moments que la précédente ; le proxy
+  la remet aussi à 0 quand `LoadScreen.lua` est compilé, avant le chargement de GameCore. Une valeur hors du
+  menu compte pour 0. Dans l'empreinte des réglages, 0 et une clé absente ne comptent pas, et 10,
+  10.0 et « 10 » s'écrivent pareil. Sa durée pour chaque preset de Multiplayer Helper est dans la table
+  `PRESETS_GUERRE` d'`option_partie.lua`, toutes à 0 pour l'instant. Analyse :
+  [duree_guerre](../analyses/duree_guerre/README.md). Pas encore essayé en partie.
 - **En cours de partie : reconnexions.** Un joueur qui rejoint ou se reconnecte repasse par le salon
   et tire un nouveau jeton, que l'hôte, en jeu, ne verrait pas. `partie.lua`, ajouté à la fin de
   `InGame.lua` (ou de son remplaçant, celui de MPH), le relaie : quand un humain connecté annonce la
@@ -1025,6 +1061,43 @@ Only the machine with BGE is protected; the others notice nothing.
 - Not tried in a game yet: it needs a client that finishes loading after the host by less than the
   snapshot's transfer time (a late game, a slow link).
 
+## Autosave in the background on macOS (`background_saves`)
+
+[macos_background_saves](src/macos_background_saves.rs) (`background_saves=on|verify|off`, `off` by default, in
+`rollover_proxy.cfg` only), macOS on Apple silicon and Intel (the addresses below are those of arm64). Only the machine with
+BGE is concerned, nothing changes for the others.
+
+**The problem.** The game writes the autosave of every turn on the Game Core thread, in one go, and the turn stands
+still meanwhile. Nearly all of that time is a single `deflate` of the game state (30 MB in a game at turn 136).
+
+**What BGE does.** During an autosave (`0x101324a60`), the game's imports `deflateInit_`, `deflate` and `deflateEnd` only
+copy the state. When the game writes its buffer to the file (`0x10089a7c0`), a thread compresses the copy the way the game
+does (same zlib, level and 64 KB chunks), writes a temporary file in the same folder and renames it. The file is the same,
+byte for byte.
+
+- **Never half a save**: until the rename, the final name is absent or holds the old file. The disk space is reserved
+  first. If anything fails (a full disk, for example), a message at the top of the screen says so, in single player too
+  (`Civ6Proxy_AutosaveLost`, read by a block after StatusMessagePanel.lua), and the game writes its later autosaves itself until it is
+  restarted.
+- **What it costs**: the game goes on about 0.3 s before the file is in place. A crash in that time loses the autosave of
+  that turn; the older ones stay.
+- **What waits for the thread** (10 s at most): the next autosave, any request to save or load (`0x101310d04`), listing the
+  folder of the save (`opendir`), and quitting (`exit`, `_exit`, `atexit`), which after 10 s ends without that autosave.
+- Manual saves, quicksaves and what is sent over the network stay as they are.
+- **`verify`**: the game writes its autosave itself, and BGE only compares its own with it, in `save_check`. Log:
+  `background saves: verify: EQUAL, …` or `DIFFERENT, …`.
+- All 14 functions relied on are checked whole (FNV-1a) at the start: with another version of the game nothing is
+  installed. `actif=off` installs nothing.
+- Log: `background saves: on, …` at the start, then for the first autosaves how long each held the game and when the file was
+  in place.
+- `cargo test` plays the game's way of saving against the hooks: pieces of all sizes, the borders of a chunk, no temporary
+  file, a failed rename, a missing state. `BGE_TEST_DISK=<folder on a small disk>` adds a full disk. `BGE_TEST_SAVES=<folder>` writes the saves of a folder again and compares them.
+
+- **Intel Macs and Rosetta**: the addresses come from reading the x86_64 part of the exe, and it has never run there. Start
+  with `verify`, which writes nothing in the place of the game, and use `on` once it says `EQUAL`.
+
+Windows: not ported, the addresses are not known there.
+
 ## Désynchros réparées sur place, rechargements plus rapides (contribution d'OzrielTheLost)
 
 Correctifs de stabilité, sans réglage joueur (les clés ne sont lues que par les builds de
@@ -1114,6 +1187,36 @@ Rechargements (options avancées, section Performances) :
   complet, donc GameCore est toujours rechargé (la contrainte de
   [analyses/chargement](../analyses/chargement/README.md)). `bdd` laisse alors la localisation
   intacte (avec `textes_gardes`).
+- [config_menu](src/config_menu.rs) (même réglage, `config_gardee`) : vise à éviter la deuxième
+  configuration des mods au lancement, dans les langues autres que l'anglais. À l'arrivée au menu, le jeu écrit les
+  textes du contenu téléchargé (carrousel, panthéon des défis) dans la base de localisation. Les
+  `<Row>` anglais, déjà présents, sont refusés ; les `<Replace>` des autres langues changent le
+  compteur de modifications, et l'étape de configuration refait tout pour la même liste de mods.
+  Constaté dans 7 lancements sur 7 en français et en russe, 0 sur 18 en anglais ; coût de cette
+  deuxième configuration : 1,2 à 2,3 s dans les rapports de joueurs, 4,6 s sur un i7-1355U sous
+  Linux/Proton. Le module encadre cette écriture : si rien d'autre n'a touché aux textes depuis la
+  dernière configuration, il prévient le dictionnaire des textes et met à jour le compteur retenu
+  par l'étape. Sinon, le jeu reconfigure comme avant. Pas encore vérifié en jeu. L'exe d'Epic
+  (1.0.12.54) n'a pas ces textes téléchargés : le module n'y pose rien
+  ([analyses/epic](../analyses/epic/README.md)).
+- Configuration des mods plus rapide (« Configuring game content » : ouverture d'un salon, retour au
+  menu, chargement), sans rien changer au contenu. Trois leviers indépendants, tirés d'une mesure par
+  échantillonnage sous Proton (gel de 1,5 à 5,8 s). Essayé en jeu le 2026-12-22 (1.0.12.74, Proton) :
+  0,9 à 1,0 s par configuration, salon et retour au menu. La machine était plus rapide et les mods
+  différents ; à vitesse égale (un seul retour au menu comparable), 1,50 s → 0,94 s, dont 530 → 60 ms
+  pour les trois postes visés. Chargement d'une partie pas encore essayé.
+  - [mods_lecture](src/mods_lecture.rs) (`mods_lecture`) : une lecture reste ouverte sur
+    `Mods.sqlite` pendant l'étape de configuration (détour à son entrée, donc pour tous ses appelants)
+    et pendant l'étape de gameplay (dans le crochet de `bdd`, s'il est posé). SQLite garde ainsi son
+    verrou partagé au lieu de le reprendre, avec la vérification du journal, à chaque petite lecture.
+    Le jeu peut toujours écrire dans la base ; une autre instance peut la lire, mais attend la fin de
+    l'étape pour l'écrire.
+  - [textes_directs](src/textes_directs.rs) (`textes_directs`) : la requête qui relit les 15 000 textes
+    du dictionnaire après chaque configuration cherche d'abord le texte dans la langue du jeu, au lieu
+    de trier 12 langues à chaque fois. Le tri d'origine reste pour les textes absents de cette langue.
+  - [sqlite_sans_stats](src/sqlite_sans_stats.rs) (`sqlite_sans_stats` ; `on` : statistiques coupées) :
+    SQLite ne compte plus sa mémoire, donc plus de verrou global ni de `_msize` à chaque allocation et
+    libération.
 - [fin_chargement](src/fin_chargement.rs) (`pause_fin_chargement`) : la phase d'après chargement
   (cache du terrain) n'attend plus 16 ms entre ses ticks. L'intervalle est remis dès que
   `WorldView_PostLoadUpdate` n'a plus rien à cuire, au plus tard 3 s après le premier appel, et la
@@ -1121,6 +1224,12 @@ Rechargements (options avancées, section Performances) :
   0.14.0, il restait à 0 jusqu'à `LoadGameViewState::End()` : toute l'attente qui suivait sur
   l'écran de chargement tournait sans pause, VSync levée, CPU à fond (plaintes de joueurs). Journal :
   `post-load: N step(s) without pause in X ms, tick interval back to Y ms (terrain done|time cap)`.
+  macOS: [macos_chargement](src/macos_chargement.rs), same setting, rules (fin_chargement_regle.rs) and log
+  line. It also shortens a pause that only the Mac version has: while a game loads, the main thread sleeps
+  500 ms per step, and the timings suggest that the loading thread waits for it. Now 20 ms, the game's own
+  value for the end of the load. `pause_chargement=off` in `rollover_proxy.cfg` keeps the original pause (not in the options tab).
+- **macOS, text converter** ([macos_text_converter](src/macos_text_converter.rs)): the game opens a text converter (`iconv`) for every file name, and the threads that load wait for each other there. Now each thread keeps its own.
+  `faster_text_converter_game_load=off` in `rollover_proxy.cfg` keeps the original (not in the options tab).
 - [vsync](src/vsync.rs) (`vsync_chargement`) : aussi en DX11.
 
 Mesure de l'auteur (client, petite carte, deux joueurs, DX11) : 13 s → 9 s. Les sites DX12 ne sont
@@ -1162,6 +1271,52 @@ piste 2).
   everyone`, puis `… again … no automatic reload before turn T` ou `(paused)`.
 
 Pas encore essayé en partie : le seuil n'a été vérifié que sur les chiffres des rapports.
+
+## Un joueur ignoré après un rechargement de tout le monde (BGE-DA4955)
+
+[reload_all](src/reload_all.rs), [macos_reload](src/macos_reload.rs), règles et tests dans
+[reload_all_regle](src/reload_all_regle.rs). Côté **client** ; rien ne change chez l'hôte ni dans ce
+que les machines s'envoient.
+
+**Le problème.** Au rechargement de tout le monde du T47, les demandes de l'hôte pour le joueur 3
+attendaient derrière 4,9 Mo de réparations sur la même liaison. Le joueur 7, déjà rechargé, l'a dit
+au joueur 3 par leur liaison directe (`NetSnapshotProcessed`, 02:57:29) avant que n'arrive la
+demande de l'hôte à son sujet (`NetSnapshotRequest`, 02:57:37). Cette demande a donc marqué « en
+rechargement » un joueur qui avait fini, et plus rien ne baissait cette marque sur un client : les
+68 ordres du joueur 7 au T48 ont été ignorés, sa fin de tour comprise, et le tour ne s'est jamais
+terminé chez le joueur 3, donc pour toute la partie.
+
+**Ce que fait BGE.**
+
+- **Fin de chargement arrivée avant sa demande** : un `NetSnapshotProcessed` (`infoOnly=0`) d'un
+  joueur dont « attend la partie » n'est pas levé est retenu ; la demande de l'hôte à son sujet n'est
+  alors pas appliquée. Oublié à la fin du tour et au départ du suivant.
+- **Filet** : le `GameUpdate` de l'hôte (ID `0x5851cc3b`, le même dans tous les GameCore pris en
+  charge, Windows et macOS) efface sur un client toutes les marques de rechargement. L'hôte ne lance
+  un tour qu'une fois tout le monde chargé et contrôlé. Le début de tour vu par l'interface
+  viendrait trop tard : les ordres des autres joueurs peuvent arriver avant.
+- **Contrôle d'après chargement** : la fin d'une manche de synchro n'oublie plus, sur un client,
+  que ce contrôle est attendu par l'hôte ; elle arrive parfois avant la copie elle-même.
+
+- **Accroches** : l'entrée « process » de `NetSnapshotProcessed` (après `relink`, qui prend la même
+  case : son accroche est appelée à la suite) et le test de réception déjà remplacé. La fonction
+  « texte » de `NetGameCoreMessage` est seulement vérifiée : elle lit l'ID de l'ordre et sa taille
+  là où le proxy les lit. Tables : DX12 et DX11 de 1.0.12.74, 1.0.12.58 et 1.0.12.54 (Epic),
+  macOS arm64 et x86_64.
+- **Journal** : `reload: the host's request for player N came after the end of that player's load,
+  not applied` ; si le filet a servi, `reload: the host starts the turn, player(s) N no longer
+  counted as reloading`.
+- `reload_orders=off` retire aussi le filet : les marques sont alors effacées à la fin du tour.
+
+Pas encore essayé en partie. Les tests rejouent l'ordre des messages du rapport.
+
+**Essayer un rechargement de tous sans désynchro, même seul** (builds de diagnostic) :
+`reload_test=<tour>` dans le `rollover_proxy.cfg` de l'hôte recharge tout le monde à la fin de ce
+tour, par le vrai chemin (`start`). Le réglage est relu à chaque fin de tour : pas besoin de relancer
+le jeu. Déclenché par la réponse de l'hôte à sa propre manche de synchro, qui arrive même sans client
+(manche ouverte, `+0x3c`). Une seule fois par tour ; pour recommencer, mettre un autre tour. Journal :
+`reload: test (reload_test=N): started`, ou `not possible (state S)` (valeurs de
+`Civ6Proxy_ReloadAllState`). Essayé en partie le 2026-12-28, hôte seul (DX12 1.0.12.74, Proton).
 
 ## Contrôles de synchro plus rapides : cache des hachages de l'hôte
 
@@ -1252,6 +1407,66 @@ piste 1.
   arrive alors que la liste n'est pas vide, `stale sync checks: player P's check was not noted when
   the game was left; the N noted check(s) that never came up are dropped`.
 
+## Crash fix on macOS: forgotten jobs
+
+**This is a crash fix.** On macOS the game can stop at any moment with SIGABRT in a "TBB" thread
+(`__cxa_pure_virtual`, `Civ6_Exe_Child+0x8cbbec` in arm64). The fault is in the game's own job library, not in a mod.
+The game hands jobs to TBB, waits for them, then destroys them; here a job was forgotten by the wait and run after
+it was destroyed. [macos_jobs.rs](src/macos_jobs.rs) (macOS only) makes sure that no job is left behind.
+
+**Cause.** In the game's libtbb (TBB 2017, interface 9006), `internal_spawn` stores the task,
+then reads the arena state with no full barrier in between. A thread that finds nothing can declare the arena empty
+at that moment, and nobody is woken for the task. The wait returns with the task still queued, and the next push
+runs it. Reproduced outside the game; that the crashes seen in the game (two full reports, 2026-12-17 and
+2026-12-26, M4 Pro) come from it is probable, **not proven**.
+
+**Fix.** The exe's import of `internal_spawn` leads to `internal_enqueue`, which has the barrier and which
+`internal_spawn` already uses in some cases. No code is patched. Jobs start in the order they were sent instead of
+last first.
+
+**Checked** with the game's own libtbb, outside the game (arm64, second send aimed at the moment the arena is
+declared empty; test `race`, 20 s per path):
+
+| path | rounds | waits returned too early |
+|---|---|---|
+| original (`internal_spawn`) | 154,036 | 18 |
+| queue (`internal_enqueue`) | 223,249 | 0 |
+
+In the game (M4 Pro, 120 Hz display, a test build that switched paths every 10 s, 34 minutes on each):
+
+| | original | queue |
+|---|---|---|
+| average frame rate | 111.7 fps | 111.7 fps |
+| 99 % of frames under | 11.4 ms | 11.5 ms |
+| longest frame | 464 ms | 286 ms |
+| longest single send | 1.1 ms | 10.6 ms |
+
+x86_64: same gap and same barrier in the code, same symbols; built, **not run**.
+
+- `actif=off` installs nothing; `job_queue=off` in `rollover_proxy.cfg` turns off this fix alone. An unexpected
+  libtbb is left as it is.
+- Log: `jobs: sent through libtbb's queue (1 import(s))`.
+- Race test, with the game installed: `cargo test --release --no-default-features race -- --ignored --nocapture`.
+
+## Rivières absentes de la vue 3D (`rivieres`)
+
+[rivieres](src/rivieres.rs), [macos_rivieres](src/macos_rivieres.rs), actif par défaut, dans la section des correctifs de l'onglet ; lu au
+lancement du jeu. Au chargement, la vue 3D trace chaque réseau de rivières depuis son embouchure, et
+n'accepte une embouchure que face à de l'eau : une rivière qui finit dans les terres, ou dont une
+arête parasite du script de carte repart de l'embouchure, n'est jamais dessinée (BGE-0D5C24,
+BGE-F88DE3). Le proxy retire ce seul test, deux octets de l'exe trouvés par motif en DX11 et DX12. Si
+le motif n'est pas unique, rien n'est posé. Sous macOS, le site est fixe (Civ6 1.4.6), et l'empreinte
+de la fonction est vérifiée avant d'écrire. Dessin seulement, chez le joueur qui l'a : sans effet sur
+la partie ni sur la synchro.
+
+Journal : `rivers: drawn even when they do not end in water`, `rivers: drawn as the game does
+(rivieres=off)` ou `rivers: not installed (…)`.
+
+Vérifié hors jeu : le site dans les exe des 1.0.12.54, .58 et .74, et le tracé sur les cartes de 31
+sauvegardes ; sous macOS, les octets et les empreintes des deux tranches, et le tracé par le code
+x86_64. Essayé en jeu le 2026-12-29 : les rivières sont dessinées. Correctif jamais posé sur un Mac.
+Détail : [analyses/rivieres_invisibles](../analyses/rivieres_invisibles/README.md).
+
 ## Compiler, tester, installer
 
 ```bash
@@ -1284,12 +1499,14 @@ cd startup_proxy && cargo build --release
   lua startup_proxy/tests/test_maj.lua
   ```
 - Le bloc des options de partie « No First/Last moves (BGE) » (cochée par défaut) et « Disable
-  Advanced UI indicators (BGE) » (décochée par défaut, juste en dessous) (`option_partie.lua`, à la
+  Advanced UI indicators (BGE) » (décochée par défaut, juste en dessous), des signaux d'équipe et de
+  « Fair Wonders & Great People (BGE) » (décochées par défaut) (`option_partie.lua`, à la
   fin de `SetupParameters.lua`) : lignes ajoutées à `Parameters` avant chaque lecture des options,
   sans doublon, valeur par défaut remise sur une ligne d'une version précédente, cache vidé,
   libellés français et anglais, écriture refusée sans casser l'écran ; options grisées chez un hôte
   dont BetterGameExperience est désactivé (`actif=off` ou proxy de GameCore absent, native
-  `Civ6Proxy_Actif()`), les autres options intactes, règle du jeu gardée chez les clients. Voir
+  `Civ6Proxy_Actif()`), les autres options intactes, règle du jeu gardée chez les clients. « Minimum War
+  Duration (BGE) » : menu, valeurs entières, presets, clé absente, correctifs POL perdus. Voir
   [depart_tour/README.md](../depart_tour/README.md).
 
   ```bash
