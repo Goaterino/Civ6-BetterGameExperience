@@ -512,6 +512,15 @@
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="pt_BR">
 			<Text>Quando vários jogadores terminam a mesma maravilha mundial na mesma virada de turno, ela vai para quem tem mais produção excedente. Da mesma forma, uma Grande Personalidade é oferecida ao jogador com mais pontos. A vitória cultural é verificada uma única vez, depois que todos os jogadores receberam a cultura e o turismo do turno; se vários jogadores cumprirem a condição, vence o que tiver a maior vantagem em turistas. Sem esta opção, o jogo segue a ordem da sala; com ela, essa ordem só serve para desempatar. Todos os jogadores precisam ter o BetterGameExperience, na mesma versão. Deve ser escolhida antes de iniciar a partida. Desativada por padrão.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_AIDE" Language="pt_BR">
+			<Text>Duração mínima de uma guerra antes de poder fazer a paz. As opções são dadas para a velocidade online; nas outras velocidades, a duração acompanha a velocidade da partida. 8 turnos é o valor do jogo base, e 12 o do Better Balanced Game (BBG). "Padrão" mantém o valor do jogo ou dos mods. Todos os jogadores precisam ter o BetterGameExperience, na mesma versão; caso contrário, esta opção não tem efeito. Deve ser escolhida antes de iniciar a partida: depois não pode mais ser alterada.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_DEFAUT" Language="pt_BR">
+			<Text>Padrão (valor do jogo ou do mod)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_TOURS" Language="pt_BR">
+			<Text>{1} turnos (velocidade online)</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="pt_BR">
 			<Text>Todos os jogadores têm o BetterGameExperience {1}: correções POL ativas.</Text>
 		</Row>

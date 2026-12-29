@@ -13,6 +13,8 @@
 --   Civ6Proxy_PrioritesTour(actif)     -> option de partie BGD_PRIORITES_TOUR, lue par le proxy de
 --                                         GameCore : 0 à chaque ouverture du salon, sa valeur au
 --                                         chargement de la partie (chargement.lua)
+--   Civ6Proxy_DureeGuerre(valeur)      -> option de partie BGD_DUREE_GUERRE, un entier en texte, aux
+--                                         mêmes moments ("0" : ne rien changer)
 --   Civ6Proxy_NiveauDeparts()          -> this proxy's drop protection level (version.rs)
 --   Civ6Proxy_VersionInstallee()       -> version de ce proxy, même s'il est désactivé (BGE Check)
 --   Civ6Proxy_ExeInconnu()             -> 1 if the game version has no address table: the fixes
@@ -748,6 +750,9 @@ local function BGD_Ouverture(migration)
 	if Civ6Proxy_PrioritesTour ~= nil then
 		Civ6Proxy_PrioritesTour(0);
 	end
+	if Civ6Proxy_DureeGuerre ~= nil then
+		Civ6Proxy_DureeGuerre("0");
+	end
 	BGD.version, BGD.raison = Civ6Proxy_Version();
 	if BGD.version == nil then
 		BGD_Journal("pas d'annonce : " .. tostring(BGD.raison));
@@ -939,11 +944,23 @@ BGD.CFG_CHAT = ".bgd_cfg ";
 BGD.CFG_MODS_EXCLUS = { ["863cf39b-8e3e-4dd9-aab1-1b4d4a66dabd"] = true };
 
 -- BGE's own game options (option_partie.lua), counted even where Parameters lacks them.
-BGD.CFG_CLES_BGE = { "BGD_DEPART_SIMULTANE", "BGD_INDICATEURS_OFF", "BGD_TEAM_PINGS", "BGD_PRIORITES_TOUR" };
+BGD.CFG_CLES_BGE = { "BGD_DEPART_SIMULTANE", "BGD_INDICATEURS_OFF", "BGD_TEAM_PINGS", "BGD_PRIORITES_TOUR",
+	"BGD_DUREE_GUERRE" };
 -- Counted only when ticked: the host sends its fingerprint to every player, whatever their version,
 -- and a version without this option (0.17.0 and before) does not have the key. Unticked, the
 -- fingerprints stay the same; a new option goes here too.
 BGD.CFG_CLES_SI_COCHEE = { BGD_PRIORITES_TOUR = true };
+-- The same for an option holding a whole number: counted when it is not 0, its default. Written as a
+-- whole number, so that 10, 10.0 and "10" give one fingerprint.
+BGD.CFG_CLES_ENTIERES = { BGD_DUREE_GUERRE = true };
+-- The number as text; nil when the option is not counted (missing, false or 0).
+function BGD.ConfigEntier(v)
+	if v == nil or v == false then return nil; end
+	local n = tonumber(v);
+	if n == 0 then return nil; end
+	if n == nil or n % 1 ~= 0 then return "?" .. (type(v) == "table" and "table" or tostring(v)); end
+	return "n" .. string.format("%d", n);
+end
 
 -- Byte order of SQLite's ORDER BY (BINARY), whatever the locale of the script engine.
 local function BGD_OctetsAvant(x, y)
@@ -1018,7 +1035,12 @@ function BGD.Empreinte()
 		for _, c in ipairs(BGD.ConfigCles()) do
 			local v;
 			if c[1] == "Game" then v = GameConfiguration.GetValue(c[2]); else v = MapConfiguration.GetValue(c[2]); end
-			if v == true or v == 1 or c[1] ~= "Game" or not BGD.CFG_CLES_SI_COCHEE[c[2]] then
+			if c[1] == "Game" and BGD.CFG_CLES_ENTIERES[c[2]] then
+				local texte = BGD.ConfigEntier(v);
+				if texte ~= nil then
+					table.insert(out, c[1] .. "." .. c[2] .. "=" .. texte .. ";");
+				end
+			elseif v == true or v == 1 or c[1] ~= "Game" or not BGD.CFG_CLES_SI_COCHEE[c[2]] then
 				table.insert(out, c[1] .. "." .. c[2] .. "=");
 				BGD.ConfigTexte(v, out, 0);
 				table.insert(out, ";");

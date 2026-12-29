@@ -512,6 +512,15 @@
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="ja_JP">
 			<Text>複数のプレイヤーが同じターンの切り替わりで同じ世界遺産を完成させた場合、余剰生産力が最も多いプレイヤーのものになります。同様に、偉人は最も多くのポイントを持つプレイヤーに提示されます。文化による勝利の判定は、全プレイヤーがそのターンの文化力と観光力を得た後に一度だけ行われます。複数のプレイヤーが条件を満たした場合は、観光客数の差が最も大きいプレイヤーが勝利します。このオプションがないと、ゲームはロビーの順番に従います。オプションを有効にすると、ロビーの順番は同点の場合にのみ使われます。全プレイヤーが同じバージョンの BetterGameExperience を持っている必要があります。ゲームの開始前に選択してください。デフォルトではオフです。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_AIDE" Language="ja_JP">
+			<Text>講和できるようになるまでの戦争の最短期間です。選択肢はゲームスピード「オンライン」でのターン数で、他のスピードではゲームスピードに応じて変わります。8 ターンは基本ゲームの値、12 ターンは Better Balanced Game (BBG) の値です。「デフォルト」はゲームまたは MOD の値をそのまま使います。全プレイヤーが同じバージョンの BetterGameExperience を持っている必要があり、そうでない場合は効果がありません。ゲームの開始前に選択してください。開始後は変更できません。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_DEFAUT" Language="ja_JP">
+			<Text>デフォルト (ゲームまたは MOD の値)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_TOURS" Language="ja_JP">
+			<Text>{1} ターン (オンラインスピード)</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="ja_JP">
 			<Text>全プレイヤーが BetterGameExperience {1} を使用中: POL 修正は有効です。</Text>
 		</Row>

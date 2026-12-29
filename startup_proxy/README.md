@@ -550,6 +550,14 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   rechargement de tous. Toujours 0 en solo, en hotseat et en PlayByCloud. L'empreinte des réglages
   (`BGD.Empreinte`) ne compte cette clé que cochée : une version qui ne la connaît pas garde la même
   empreinte tant que l'option est décochée.
+- **L'option « Minimum War Duration (BGE) »** (`BGD_DUREE_GUERRE`, un menu déroulant, figée au lancement).
+  `BgdDureeGuerre`, export de ce proxy, rend la valeur choisie pour la partie chargée, 0 pour laisser celle du jeu
+  ou du mod. L'interface la tient à jour par `Civ6Proxy_DureeGuerre`, aux mêmes moments que la précédente ; le proxy
+  la remet aussi à 0 quand `LoadScreen.lua` est compilé, avant le chargement de GameCore. Une valeur hors du
+  menu compte pour 0. Dans l'empreinte des réglages, 0 et une clé absente ne comptent pas, et 10,
+  10.0 et « 10 » s'écrivent pareil. Sa durée pour chaque preset de Multiplayer Helper est dans la table
+  `PRESETS_GUERRE` d'`option_partie.lua`, toutes à 0 pour l'instant. Analyse :
+  [duree_guerre](../analyses/duree_guerre/README.md). Pas encore essayé en partie.
 - **En cours de partie : reconnexions.** Un joueur qui rejoint ou se reconnecte repasse par le salon
   et tire un nouveau jeton, que l'hôte, en jeu, ne verrait pas. `partie.lua`, ajouté à la fin de
   `InGame.lua` (ou de son remplaçant, celui de MPH), le relaie : quand un humain connecté annonce la
@@ -1366,7 +1374,8 @@ cd startup_proxy && cargo build --release
   sans doublon, valeur par défaut remise sur une ligne d'une version précédente, cache vidé,
   libellés français et anglais, écriture refusée sans casser l'écran ; options grisées chez un hôte
   dont BetterGameExperience est désactivé (`actif=off` ou proxy de GameCore absent, native
-  `Civ6Proxy_Actif()`), les autres options intactes, règle du jeu gardée chez les clients. Voir
+  `Civ6Proxy_Actif()`), les autres options intactes, règle du jeu gardée chez les clients. « Minimum War
+  Duration (BGE) » : menu, valeurs entières, presets, clé absente, correctifs POL perdus. Voir
   [depart_tour/README.md](../depart_tour/README.md).
 
   ```bash

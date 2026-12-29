@@ -16,6 +16,8 @@ mod debordement;
 mod delaunay;
 mod depart;
 mod drop_slot;
+mod duree_guerre;
+mod duree_guerre_regle;
 mod echange;
 mod empilement;
 mod empilement_regle;
@@ -322,6 +324,9 @@ pub(crate) fn read_config() {
             if let Some(v) = line.trim().strip_prefix("priorites_tour=") {
                 priorites::set_enabled(v.trim() != "off");
             }
+            if let Some(v) = line.trim().strip_prefix("duree_guerre=") {
+                duree_guerre::set_enabled(v.trim() != "off");
+            }
         }
         if let Some(v) = line.trim().strip_prefix("relecture_fidele=") {
             relecture::set_enabled(v.trim() != "off");
@@ -410,6 +415,7 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, reserve
             production_modifiers::on_proxy_unload();
             progression_unites::on_proxy_unload();
             priorites::on_proxy_unload();
+            duree_guerre::on_proxy_unload();
             fin_tour::on_proxy_unload();
             drop_slot::on_proxy_unload();
             absent_reactivation::on_proxy_unload();

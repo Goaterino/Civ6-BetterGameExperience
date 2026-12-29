@@ -1,6 +1,6 @@
 //! État des correctifs POL et de la protection des départs sous macOS, le pendant de pol.rs : les
-//! exports `BgdPolActifs`, `BgdDepartsActifs` et `BgdPrioritesTour` du chargeur (startup_proxy/src/macos_pol.rs),
-//! injecté par `DYLD_INSERT_LIBRARIES`, donc visibles de tous. Chargeur absent : tout est coupé.
+//! exports `BgdPolActifs`, `BgdDepartsActifs`, `BgdPrioritesTour` et `BgdDureeGuerre` du chargeur
+//! (startup_proxy/src/macos_pol.rs), injecté par `DYLD_INSERT_LIBRARIES`, donc visibles de tous. Chargeur absent : tout est coupé.
 
 use super::journal::log;
 use std::ffi::{c_char, c_void};
@@ -12,6 +12,8 @@ static EXPORT: AtomicUsize = AtomicUsize::new(0);
 static LAST: AtomicU8 = AtomicU8::new(2);
 /// Export `BgdPrioritesTour` : 0 pas encore cherché, 1 absent, sinon son adresse.
 static PRIORITES: AtomicUsize = AtomicUsize::new(0);
+/// Export `BgdDureeGuerre` : 0 pas encore cherché, 1 absent, sinon son adresse.
+static GUERRE: AtomicUsize = AtomicUsize::new(0);
 /// Export `BgdDepartsActifs` : 0 pas encore cherché, 1 absent, sinon son adresse.
 static DEPARTS: AtomicUsize = AtomicUsize::new(0);
 /// Dernier état de la protection des départs journalisé : 2 inconnu, puis 0 ou 1.
@@ -97,4 +99,25 @@ pub fn priorites_tour() -> bool {
     }
     let f: extern "C" fn() -> u32 = unsafe { std::mem::transmute(p) };
     f() != 0
+}
+
+/// Option de partie « Minimum War Duration (BGE) » (`BGD_DUREE_GUERRE`) : la valeur choisie, 0 pour ne
+/// rien changer, comme sous Windows : export `BgdDureeGuerre` du chargeur, posé à chaque écran de
+/// chargement (`chargement.lua`), à 0 hors d'une partie en réseau en direct. Chargeur absent ou d'une
+/// version sans cet export : 0. Elle ne dit rien des correctifs POL : l'appelant contrôle aussi `actifs`.
+pub fn duree_guerre() -> i32 {
+    let mut p = GUERRE.load(Ordering::Relaxed);
+    if p == 0 {
+        let f = unsafe { dlsym(RTLD_DEFAULT, c"BgdDureeGuerre".as_ptr()) };
+        p = if f.is_null() { 1 } else { f as usize };
+        if p == 1 {
+            log("pol : export BgdDureeGuerre absent du chargeur, option de la durée de guerre sans effet");
+        }
+        GUERRE.store(p, Ordering::Relaxed);
+    }
+    if p == 1 {
+        return 0;
+    }
+    let f: extern "C" fn() -> i32 = unsafe { std::mem::transmute(p) };
+    f()
 }

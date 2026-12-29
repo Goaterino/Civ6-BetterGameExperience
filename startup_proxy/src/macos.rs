@@ -27,6 +27,8 @@ mod noms;
 #[path = "../../proxy/src/version.rs"]
 #[allow(dead_code)]
 mod version;
+#[path = "../../proxy/src/duree_guerre_regle.rs"]
+mod duree_guerre_regle;
 #[path = "../../proxy/src/macho.rs"]
 #[allow(dead_code)]
 pub(crate) mod macho;

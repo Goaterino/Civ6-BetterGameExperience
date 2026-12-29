@@ -746,6 +746,31 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   lit par l'export `BgdPrioritesDiag`. Test : `tests/test_ui_diag_priorites.lua`.
 - **Tests.** `cargo test`, `check_hooks.py`.
 
+## Durée minimale d'une guerre (option de partie « Minimum War Duration (BGE) »)
+
+[src/duree_guerre.rs](src/duree_guerre.rs), règles dans
+[src/duree_guerre_regle.rs](src/duree_guerre_regle.rs), communes avec macOS
+([src/duree_guerre_mac.rs](src/duree_guerre_mac.rs)) et avec le proxy de démarrage. Analyse :
+[duree_guerre](../analyses/duree_guerre/README.md). Pas encore essayé en partie.
+
+- **Le comportement du jeu.** La paix est refusée avant `DIPLOMACY_WAR_MIN_TURNS`, mis à l'échelle de la vitesse
+  de partie : 10 dans le jeu de base (8 tours en ligne), 19 avec BBG (12 tours). Seule `1802a0cd0`
+  (`CanMakePeaceWith`) lit ce champ (`+0x2a0` des GlobalParameters, pointeur `180b8aa70`).
+- **Le détour.** Avant l'originale, il écrit dans ce champ la valeur choisie par l'hôte. Rien n'est remis ensuite :
+  le jeu refait cet objet à chaque partie.
+- **Option de partie et correctif POL.** `BGD_DUREE_GUERRE`, un entier choisi avant le lancement
+  ([option_partie.lua](../startup_proxy/src/option_partie.lua)), 0 par défaut (ne rien changer). Le détour n'écrit
+  que si `BgdPolActifs` et `BgdPartieReseau` rendent 1 et que `BgdDureeGuerre`, exports du proxy de démarrage,
+  rend une valeur admise (5, 10, 15, 19, 23 ou 30) ; ils sont lus à chaque appel. Sinon il appelle l'originale.
+  `duree_guerre=on|off` dans les seuls builds de diagnostic.
+- **Garde-fou.** Le prologue et les deux lectures (pointeur, champ) doivent correspondre (1.0.12.58, 1.0.12.74,
+  1.0.12.54), sinon aucun détour et `ST_POL` est retiré, quelle que soit l'option. Le module est posé après
+  `vision_guerre`, qui lève `ST_POL`.
+- **macOS.** Même détour, arm64 et x86_64 (Civ6 1.4.6), contrôlé par l'empreinte de toute la fonction. Un échec de
+  la pose prive la machine de `ST_POL`. Mêmes conditions que sous Windows, `BgdPartieReseau` compris.
+- **Journal.** `war duration: minimum war duration 19 -> 10`, une fois par partie, quand le champ change.
+- **Tests.** `cargo test`, `check_hooks.py`.
+
 ## Départ et fin de tour simultanés (option de partie « No First/Last moves (BGE) »)
 
 [src/depart.rs](src/depart.rs), [src/ui_depart.lua](src/ui_depart.lua),

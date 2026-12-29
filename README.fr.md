@@ -155,6 +155,12 @@ touristes l'emporte. Sans l'option, le jeu suit l'ordre du salon ; avec elle, ce
 d'égalité. L'hôte doit la cocher avant le lancement, et tous les joueurs doivent avoir BetterGameExperience, à la
 même version.
 
+**Minimum War Duration (BGE)** est un menu déroulant : la durée minimale d'une guerre avant de pouvoir faire la
+paix, de 5 à 20 tours en vitesse en ligne. Par défaut, la valeur du jeu ou de ses mods est gardée : 8 tours dans
+le jeu de base, 12 avec Better Balanced Game. Aux autres vitesses, la durée suit la vitesse de la partie. L'hôte
+doit la choisir avant le lancement, et tous les joueurs doivent avoir BetterGameExperience, à la même version.
+Pas encore essayé en partie.
+
 **Signaux d’équipe (BGE)** est désactivé par défaut pour les nouvelles parties en réseau. L’hôte peut
 le cocher dans les options de partie. Tous les joueurs et observateurs connectés doivent avoir la
 même version de salon BGE. Appuyez sur **X** pour marquer une case, ou maintenez **X**, déplacez la

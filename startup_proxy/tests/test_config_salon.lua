@@ -356,6 +356,53 @@ do
 	check(not lobby.estPret(1), "option cochée par l'hôte : Bob n'est plus prêt");
 end
 
+-- « Minimum War Duration (BGE) », un entier : compté dès qu'il n'est pas 0, à l'identique quelle que
+-- soit son écriture ; absent ou à 0, même empreinte qu'une version sans l'option.
+do
+	local AVEC = { { ConfigurationGroup = "Game", ConfigurationId = "BGD_DUREE_GUERRE" },
+		{ ConfigurationGroup = "Game", ConfigurationId = "CITY_STATE_COUNT" },
+		{ ConfigurationGroup = "Map", ConfigurationId = "MAP_SIZE" } };
+	-- `chezBob` : ce que rend la configuration du client pour la clé ("ancien" : version sans l'option).
+	local function Rouge(valeur, chezBob)
+		local lobby = NewLobby(2);
+		lobby.machines[0].env.DB.ConfigurationQuery = function() return AVEC; end
+		lobby.machines[0].game.BGD_DUREE_GUERRE = valeur;
+		lobby.open();
+		if chezBob ~= nil then
+			local env = lobby.machines[1].env;
+			local lire = env.GameConfiguration.GetValue;
+			env.GameConfiguration.GetValue = function(k)
+				if k ~= "BGD_DUREE_GUERRE" then return lire(k); end
+				if chezBob ~= "ancien" then return chezBob; end
+			end
+		end
+		lobby.pret(0, true);
+		lobby.tic(6);
+		return #Rouges(lobby);
+	end
+	check(Rouge(nil, "ancien") == 0, "durée absente : même empreinte qu'une version sans l'option");
+	check(Rouge(0, "ancien") == 0 and Rouge(0.0, "ancien") == 0, "durée 0 : même empreinte qu'une version sans l'option");
+	check(Rouge(10) == 0 and Rouge(30) == 0, "même durée : même empreinte");
+	check(Rouge(10, 10.0) == 0 and Rouge(10, "10") == 0, "10, 10.0 et le texte 10 : une seule empreinte");
+	check(Rouge(10, "ancien") == 1, "durée 10, version sans l'option : réglages différents");
+	check(Rouge(10, 0) == 1 and Rouge(10, 19) == 1 and Rouge(19, 1) == 1, "durées différentes : signalées");
+	-- La changer retire le « Prêt » des autres, revenir au défaut aussi.
+	local lobby = NewLobby(2);
+	lobby.open();
+	local h = lobby.machines[0];
+	h.env.Network.BroadcastGameConfig();
+	for _, v in ipairs({ 10, 19, 0 }) do
+		lobby.pret(1, true);
+		h.game.BGD_DUREE_GUERRE = v;
+		h.env.Network.BroadcastGameConfig();
+		check(not lobby.estPret(1), "durée changée à " .. v .. " : Bob n'est plus prêt");
+	end
+	lobby.pret(1, true);
+	h.game.BGD_DUREE_GUERRE = nil;
+	h.env.Network.BroadcastGameConfig();
+	check(lobby.estPret(1), "de 0 à absente : rien n'a changé, Bob reste prêt");
+end
+
 if failures == 0 then
 	print("config salon : tous les tests passent");
 else

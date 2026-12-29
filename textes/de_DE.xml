@@ -512,6 +512,15 @@
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="de_DE">
 			<Text>Wenn mehrere Spieler dasselbe Weltwunder beim selben Rundenwechsel fertigstellen, erhält es derjenige mit der meisten überschüssigen Produktion. Ebenso wird eine Große Persönlichkeit dem Spieler mit den meisten Punkten angeboten. Der Kultursieg wird nur einmal geprüft, nachdem alle Spieler Kultur und Tourismus der Runde erhalten haben; erfüllen mehrere Spieler die Bedingung, gewinnt der größte Vorsprung an Touristen. Ohne diese Option richtet sich das Spiel nach der Reihenfolge in der Lobby; mit ihr zählt diese Reihenfolge nur noch bei Gleichstand. Alle Spieler brauchen BetterGameExperience in derselben Version. Muss vor dem Start der Partie gewählt werden. Standardmäßig aus.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_AIDE" Language="de_DE">
+			<Text>Wie lange ein Krieg mindestens dauern muss, bevor Frieden geschlossen werden kann. Die Werte gelten für die Online-Geschwindigkeit; bei anderen Geschwindigkeiten richtet sich die Dauer nach der Spielgeschwindigkeit. 8 Runden ist der Wert des Grundspiels, 12 der von Better Balanced Game (BBG). „Standard“ behält den Wert des Spiels oder seiner Mods bei. Alle Spieler brauchen BetterGameExperience in derselben Version; sonst hat diese Option keine Wirkung. Muss vor dem Start der Partie gewählt werden und lässt sich danach nicht mehr ändern.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_DEFAUT" Language="de_DE">
+			<Text>Standard (Wert des Spiels oder der Mod)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_TOURS" Language="de_DE">
+			<Text>{1} Runden (Online-Geschwindigkeit)</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="de_DE">
 			<Text>Alle Spieler haben BetterGameExperience {1}: POL-Korrekturen aktiv.</Text>
 		</Row>

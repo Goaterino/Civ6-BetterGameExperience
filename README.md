@@ -143,6 +143,12 @@ defender in the lobby. If several players qualify, the largest lead in tourists 
 game follows the lobby order; with it, that order only breaks ties. The host must tick it before launching,
 and every player needs BetterGameExperience, at the same version.
 
+**Minimum War Duration (BGE)** is a drop-down menu: how long a war must last before peace can be made, from 5
+to 20 turns at online speed. By default, the value of the game or of its mods is kept: 8 turns in the base
+game, 12 with Better Balanced Game. At other speeds, the duration follows the game speed. The host must
+choose it before launching, and every player needs BetterGameExperience, at the same version. Not tried in a
+match yet.
+
 **Team pings (BGE)** is off by default for new network games. The host can turn it on in game setup.
 It uses the same lobby version check as No First/Last moves, including connected observers.
 The host must select it before starting the game; it is locked for games already started,

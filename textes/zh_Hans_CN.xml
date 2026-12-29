@@ -512,6 +512,15 @@
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="zh_Hans_CN">
 			<Text>当多名玩家在同一次回合切换时完成同一座世界奇观，奇观归剩余生产力最多的玩家所有。同样，伟人会提供给点数最多的玩家。文化胜利只判定一次，在所有玩家都获得本回合的文化值和旅游业绩之后进行；若有多名玩家满足条件，则游客领先最多的玩家获胜。不启用此选项时，游戏按大厅中的顺序决定；启用后，大厅顺序只用于平局。所有玩家都需要安装相同版本的 BetterGameExperience。必须在游戏开始前选择。默认关闭。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_AIDE" Language="zh_Hans_CN">
+			<Text>战争至少要持续多少回合才能议和。选项按联机速度给出；在其他速度下，时长随游戏速度变化。8 回合是原版游戏的数值，12 回合是 Better Balanced Game（BBG）的数值。“默认”保留游戏或模组的数值。所有玩家都需要安装相同版本的 BetterGameExperience，否则此选项无效。必须在游戏开始前选择，之后无法更改。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_DEFAUT" Language="zh_Hans_CN">
+			<Text>默认（游戏或模组的数值）</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_TOURS" Language="zh_Hans_CN">
+			<Text>{1} 回合（联机速度）</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="zh_Hans_CN">
 			<Text>所有玩家都安装了 BetterGameExperience {1}：POL 修正已启用。</Text>
 		</Row>
