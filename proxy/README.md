@@ -1022,8 +1022,8 @@ Quand un client crée ou retire sur place un objet que l'hôte n'a pas (`creatio
 démarrage), sa liste et son compteur ne suivent plus ceux de l'hôte : ses objets suivants prennent un
 autre numéro, le contrôle les trouve d'un seul côté, et la réparation recommence à chaque tour. Deux
 modules, correctifs POL à bit (voir « Correctifs POL à bit ») : actifs seulement quand POL l'est et
-que tous les joueurs les ont (un Mac en arm64 avec `macos_essai=on`, ou une fois leur bit dans
-`MAC_SANS_ESSAI`), en réseau, sans réglage :
+que tous les joueurs les ont (un Mac en arm64 les a, un Mac Intel non), en réseau,
+sans réglage :
 
 - [places_libres](src/places_libres.rs) : une place rendue prend son rang dans la liste, triée par
   numéro, au lieu de passer en tête. La liste ne dépend plus de l'ordre des destructions, que la
@@ -1188,8 +1188,8 @@ toutes les machines.
 - Mac (arm64) : [messages_retenus_mac](src/messages_retenus_mac.rs), la même boucle, dont le
   `cbnz w8` devient un saut vers un relais du même rôle, avec le chargeur
   (startup_proxy/src/macos_attente_ecouteurs.rs) ; remise à zéro par le détour de
-  `DllCreateGameContext` (`drop_slot_mac`). Pas encore essayé avec un PC : posé seulement avec
-  `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI`.
+  `DllCreateGameContext` (`drop_slot_mac`). Posé par défaut (`MAC_SANS_ESSAI`), pas
+  encore essayé avec un PC.
 - `cargo test` : le relais, et le site dans les GameCore 1.0.12.58 et 1.0.12.74 présents.
 
 ## Correctifs POL à bit
@@ -1199,10 +1199,10 @@ Les correctifs POL que tous les portages n'ont pas ont un bit chacun (`POL_BIT_*
 correctifs POL actifs, et ce correctif chez tous les humains de la partie (export `BgdPolBits` du
 proxy de démarrage, d'après une annonce à part au salon, voir
 [startup_proxy/README.md](../startup_proxy/README.md)). Le Mac a ceux de ses portages (`POL_BITS`
-pour macOS), pas encore essayés avec un PC : il ne les pose et ne les annonce qu'avec `macos_essai=on`
-([analyses/macos/TESTS.md](../analyses/macos/TESTS.md), section 4 bis), ou une fois confirmés,
-quand leur bit est dans `MAC_SANS_ESSAI` (version.rs ; `MAC_SANS_ESSAI = POL_BITS` retire
-l'interrupteur). Sans, avec un Mac, ils sont coupés pour tous et les autres correctifs POL restent
+pour macOS, en arm64) ; il pose et annonce ceux de `MAC_SANS_ESSAI` (version.rs), tous depuis le
+2026-12-29, pas encore essayés avec un PC
+([analyses/macos/TESTS.md](../analyses/macos/TESTS.md), section 4 bis). Ceux qu'un Mac de la partie
+n'a pas (aucun sur un Mac Intel) sont coupés pour tous et les autres correctifs POL restent
 actifs. Un portage qui reçoit un de ces correctifs ajoute son bit à son `POL_BITS`. Proxy de démarrage absent ou sans cet export :
 coupés. Journal : `pol: POL bits <bits> of <bits du portage>` à chaque changement.
 
