@@ -900,7 +900,7 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
 
 [src/ui_delegations.lua](src/ui_delegations.lua), ajouté à `DiplomacyActionView.lua` après
 `ui_diplomatie.lua`. Si l'hôte a coché l'option (`BGD_DELEGATIONS_EQUIPE`, ajoutée au salon par le proxy de
-démarrage, cochée par défaut), une délégation envoyée par un coéquipier humain est acceptée sans ouvrir
+démarrage, décochée par défaut), une délégation envoyée par un coéquipier humain est acceptée sans ouvrir
 l'écran du dirigeant, chez chaque joueur qui a BGE. Les correctifs POL ne sont pas nécessaires : la
 réponse part sur le réseau comme un clic. Option absente (hôte Mac ou d'une version précédente) : comme
 décochée.
