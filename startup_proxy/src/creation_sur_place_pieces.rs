@@ -153,6 +153,11 @@ const DISTRICT_SHOW: &str = "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 40 80 B9 
      24 30 02 39 18 C3 4C 8D 87 C0 00 00 00 C7 44 24 34 00 00 00 00 48 8D 54 24 50 44 8B CE C7 44 24 20 00 00 00 00 0F BE \
      48 1C B8 03 00 00 00 66 89 44 24 52 8B 87 A0 00 00 00 66 89 4C 24 50 48 8B 4C 24 30 89 44 24 54 E8 ?? ?? ?? ?? 48 8B \
      CF E8 ?? ?? ?? ?? 48 8B 5C 24 58 B0 01 48 8B 74 24 60 48 83 C4 40 5F C3";
+/// Which units can stand on a plot: ships on the center of a coastal city, among others. The game works it
+/// out when a city is founded or a game is loaded; no archive holds it.
+const PLOT_DOMAINS: &str = "48 89 5C 24 08 57 48 83 EC 20 48 8B 02 48 8B CA 48 8B DA FF 50 38 48 8B F8 48 8B CB 33 C0 66 89 47 14 \
+     E8 ?? ?? ?? ?? 84 C0 75 26 48 8B 13 48 8B CB FF 52 30 48 8B C8 E8 ?? ?? ?? ?? 84 C0 74 21 BA 01 00 00 00 48 8B CB \
+     E8 ?? ?? ?? ?? 84 C0 74 10 41 B0 01 BA 01 00 00 00 48 8B CF E8 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 10";
 /// Dans la prise d'une ville (`1801440af`) : chaque bâtiment qu'elle garde est montré sur la carte par
 /// trois événements, « bâtiment ajouté », « bâtiment changé » (fini à 100 %, ville prise : sans le film
 /// d'une merveille) et sa visibilité pour le joueur local.
@@ -257,7 +262,7 @@ impl Genre {
 // ------------------------------------------------------------------ pièces de GameCore
 
 /// Cherchées une fois par GameCore chargé.
-const CHERCHES: [(&str, &str); 16] = [
+const CHERCHES: [(&str, &str); 17] = [
     ("tree subscription", SUBSCRIBE),
     ("control entry", ENTRY_ALLOC),
     ("unit type", UNIT_TYPE),
@@ -274,15 +279,16 @@ const CHERCHES: [(&str, &str); 16] = [
     ("city buildings", BUILDINGS_REMOVE),
     ("plot wonder", PLOT_WONDER_CHECK),
     ("unit hidden", UNIT_HIDE),
+    ("plot domains", PLOT_DOMAINS),
 ];
 /// (module, adresses de `CHERCHES`).
-static CHERCHEES: Mutex<(usize, [usize; 16])> = Mutex::new((0, [0; 16]));
+static CHERCHEES: Mutex<(usize, [usize; 17])> = Mutex::new((0, [0; 17]));
 
-unsafe fn cherchees(module: usize) -> Result<[usize; 16], String> {
+unsafe fn cherchees(module: usize) -> Result<[usize; 17], String> {
     let mut c = CHERCHEES.lock().unwrap_or_else(|e| e.into_inner());
     // Un autre GameCore a pu être chargé à la même adresse.
     if c.0 != module || CHERCHES.iter().zip(c.1).any(|((_, m), at)| !motifs::correspond(at, &motifs::motif(m))) {
-        let mut la = [0; 16];
+        let mut la = [0; 17];
         for (at, (nom, m)) in la.iter_mut().zip(CHERCHES) {
             match motifs::chercher(module, &motifs::motif(m))[..] {
                 [h] => *at = h,
@@ -345,8 +351,8 @@ unsafe fn pieces(
     fabrique: HashMap<Genre, Fabrique>,
     [
         abonner, entree, typer, table, preparer, charger, contrats_ia, contrats_arbre, ia_joueur, quitter_formation, numero_troncon,
-        liberer, batiment, _, _, cacher,
-    ]: [usize; 16],
+        liberer, batiment, _, _, cacher, domaines,
+    ]: [usize; 17],
 ) -> Outils {
     let appel = |g: Genre, o: usize| motifs::cible_rel32(fabrique[&g].creer + o);
     let globale = |g: Genre, o: usize| {
@@ -398,6 +404,7 @@ unsafe fn pieces(
             afficher,
             carte: motifs::cible_rel32(afficher + 0x28),
             evenement: motifs::cible_rel32(afficher + 0xe3),
+            domaines,
         },
         batiment: Batiments { ajout, lieu, vue },
         modificateur: Modificateurs {
