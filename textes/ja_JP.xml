@@ -629,6 +629,9 @@
 		<Row Tag="LOC_BGD_CONGRES_FERMER" Language="ja_JP">
 			<Text>閉じる</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CONGRES_ABSENT" Language="ja_JP">
+			<Text>不在</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CONGRES_REVOTER" Language="ja_JP">
 			<Text>投票に戻る</Text>
 		</Row>

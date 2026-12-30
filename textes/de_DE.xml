@@ -629,6 +629,9 @@
 		<Row Tag="LOC_BGD_CONGRES_FERMER" Language="de_DE">
 			<Text>Schließen</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CONGRES_ABSENT" Language="de_DE">
+			<Text>Abwesend</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CONGRES_REVOTER" Language="de_DE">
 			<Text>Zurück zur Abstimmung</Text>
 		</Row>

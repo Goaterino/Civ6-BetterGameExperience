@@ -629,6 +629,9 @@
 		<Row Tag="LOC_BGD_CONGRES_FERMER" Language="ko_KR">
 			<Text>닫기</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CONGRES_ABSENT" Language="ko_KR">
+			<Text>부재 중</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CONGRES_REVOTER" Language="ko_KR">
 			<Text>투표로 돌아가기</Text>
 		</Row>

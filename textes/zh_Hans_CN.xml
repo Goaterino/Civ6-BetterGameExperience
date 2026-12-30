@@ -629,6 +629,9 @@
 		<Row Tag="LOC_BGD_CONGRES_FERMER" Language="zh_Hans_CN">
 			<Text>关闭</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CONGRES_ABSENT" Language="zh_Hans_CN">
+			<Text>缺席</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CONGRES_REVOTER" Language="zh_Hans_CN">
 			<Text>返回投票</Text>
 		</Row>
