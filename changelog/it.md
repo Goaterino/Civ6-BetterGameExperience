@@ -8,39 +8,41 @@ In multigiocatore, tutti i giocatori umani devono avere la 0.18.0 per le correzi
 giocatori]**: una sala d'attesa che mescola 0.17.0 e 0.18.0 le disattiva.
 
 ### Opzioni di partita, scelte dall'host
-- **Fair Wonders & Great People (BGE)** [tutti i giocatori], disattivata per impostazione predefinita:
-  quando più giocatori completano la stessa meraviglia mondiale allo stesso cambio di turno, la
-  ottiene quello con più produzione in eccedenza, e un Grande Personaggio viene proposto al giocatore
-  con più punti. La vittoria culturale viene verificata una sola volta, dopo il turno di tutti.
-  L'ordine della sala serve solo in caso di parità. Non ancora provato in una vera partita.
+- **Fair Wonders & Great People (BGE)** [tutti i giocatori], disattivata per impostazione
+  predefinita: quando più giocatori completano la stessa meraviglia mondiale allo stesso cambio di
+  turno, la ottiene quello con più produzione in eccedenza, e un Grande Personaggio viene proposto
+  al giocatore con più punti. Cambia anche la vittoria culturale: la difesa viene sempre prima
+  dell'attacco. Prima si conta la cultura di tutti, poi il turismo di tutti, e solo allora il gioco
+  cerca un vincitore; se più giocatori soddisfano la condizione, vince il maggior vantaggio in
+  turisti. L'ordine della sala serve solo in caso di parità. Non ancora provato in una vera partita.
 - **Minimum War Duration (BGE)** [tutti i giocatori]: quanto deve durare una guerra prima di poter
   fare la pace, da 5 a 20 turni a velocità online. Per impostazione predefinita resta il valore del
   gioco o delle sue mod. Non ancora provato in una vera partita.
 - **Accetta le delegazioni dei compagni (BGE)**, disattivata per impostazione predefinita: nelle
   partite a squadre, la delegazione di un compagno umano viene accettata subito, senza aprire la
-  schermata del leader. Contributo di KiWidaSmil3r.
+  schermata del leader. Per ora nessun effetto per i giocatori Mac. Contributo di KiWidaSmil3r.
 
 ### Correzioni multigiocatore [tutti i giocatori]
 - **IA delle città e desincronizzazioni**: l'IA valutava alcuni edifici (le Piramidi, o il canale di
   Panama di una mod) su dati che nel frattempo cambiavano, in modo diverso su ogni computer. Ora legge
   lo stato di inizio turno. Contributo di KiWidaSmil3r.
 - **Script delle mod e desincronizzazioni**: gli script che reagiscono agli eventi del gioco vengono
-  ora eseguiti nello stesso ordine e nello stesso momento su ogni computer. I turni durano circa l'1%
-  in più. Contributo di KiWidaSmil3r.
+  ora eseguiti nello stesso ordine e nello stesso momento su ogni computer. I turni durano
+  leggermente di più. Contributo di KiWidaSmil3r.
 - **Congresso mondiale dopo un caricamento**: le IA non dimenticano più come volevano votare quando un
   giocatore ricarica o ritorna. Contributo di vonox7.
 
 ### Multigiocatore
-- **Meno ricaricamenti completi** (Windows): un'unità, una città, un distretto o una rotta commerciale
-  presente su un solo computer viene ora creata o rimossa durante il controllo di sincronizzazione,
-  senza ricaricare la partita. Anche la lealtà delle città viene controllata e riparata. Le
-  riparazioni durano solo se tutti i giocatori umani hanno la 0.18.0. Contributo di KiWidaSmil3r.
+- **Meno ricaricamenti completi** (Windows, con un host Windows): un'unità, una città, un distretto
+  o una rotta commerciale presente su un solo computer viene ora creata o rimossa durante il
+  controllo di sincronizzazione, senza ricaricare la partita. Anche la lealtà delle città viene
+  controllata e riparata. Le riparazioni durano solo se tutti i giocatori umani hanno la 0.18.0.
+  Contributo di KiWidaSmil3r.
 - **Riparazioni che durano** (Windows): dopo una riparazione le navi possono di nuovo entrare nelle
   città, l'IA mantiene i suoi piani e le differenze che tornavano a ogni turno restano riparate.
   Contributo di KiWidaSmil3r.
 - **Fine turno più rapida** (Windows): il controllo di sincronizzazione invia un breve riassunto
-  invece dell'intera tabella. In una partita di prova con 152 mod, un turno è passato da 36 s a 3 s.
-  Contributo di KiWidaSmil3r.
+  invece dell'intera tabella. Si nota soprattutto con molte mod. Contributo di KiWidaSmil3r.
 - **Ricaricamento di tutti**: l'host lo avvia solo dopo due riparazioni troppo grandi di seguito. Un
   giocatore che aveva finito di caricare poteva poi essere ignorato, e il turno non finiva mai:
   corretto. Contributo in parte di KiWidaSmil3r.

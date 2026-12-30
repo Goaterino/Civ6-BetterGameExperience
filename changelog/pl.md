@@ -8,37 +8,40 @@ W grze wieloosobowej wszyscy ludzcy gracze muszą mieć 0.18.0, aby działały p
 gracze]**: poczekalnia, w której są 0.17.0 i 0.18.0, je wyłącza.
 
 ### Opcje gry, wybierane przez hosta
-- **Fair Wonders & Great People (BGE)** [wszyscy gracze], domyślnie wyłączona: gdy kilku graczy kończy
-  ten sam cud świata przy tej samej zmianie tury, otrzymuje go ten, kto ma największą nadwyżkę
-  produkcji, a wielki człowiek jest proponowany graczowi z największą liczbą punktów. Zwycięstwo
-  kulturowe jest sprawdzane raz, po turach wszystkich. Kolejność w poczekalni rozstrzyga tylko remisy.
-  Jeszcze niewypróbowane w prawdziwej grze.
+- **Fair Wonders & Great People (BGE)** [wszyscy gracze], domyślnie wyłączona: gdy kilku graczy
+  kończy ten sam cud świata przy tej samej zmianie tury, otrzymuje go ten, kto ma największą
+  nadwyżkę produkcji, a wielki człowiek jest proponowany graczowi z największą liczbą punktów.
+  Zmienia też zwycięstwo kulturowe: obrona zawsze jest przed atakiem. Najpierw liczona jest kultura
+  wszystkich, potem turystyka wszystkich, a dopiero wtedy gra szuka zwycięzcy; jeśli warunek spełnia
+  kilku graczy, wygrywa największa przewaga w turystach. Kolejność w poczekalni rozstrzyga tylko
+  remisy. Jeszcze niewypróbowane w prawdziwej grze.
 - **Minimum War Duration (BGE)** [wszyscy gracze]: jak długo musi trwać wojna, zanim można zawrzeć
   pokój, od 5 do 20 tur przy szybkości online. Domyślnie zostaje wartość gry lub jej modów. Jeszcze
   niewypróbowane w prawdziwej grze.
 - **Przyjmowanie delegacji sojuszników z drużyny (BGE)**, domyślnie wyłączone: w grach drużynowych
   delegacja od ludzkiego sojusznika z drużyny jest od razu przyjmowana, bez otwierania ekranu
-  przywódcy. Wkład: KiWidaSmil3r.
+  przywódcy. Na razie nie działa u graczy na Macu. Wkład: KiWidaSmil3r.
 
 ### Poprawki gry wieloosobowej [wszyscy gracze]
 - **SI miast i desynchronizacje**: SI oceniała niektóre budynki (piramidy albo Kanał Panamski z moda)
   na podstawie danych, które w tym czasie się zmieniały, inaczej na każdym komputerze. Teraz czyta
   stan z początku tury. Wkład: KiWidaSmil3r.
-- **Skrypty modów i desynchronizacje**: skrypty reagujące na zdarzenia gry działają teraz w tej samej
-  kolejności i w tym samym momencie na każdym komputerze. Tury trwają o około 1% dłużej. Wkład:
+- **Skrypty modów i desynchronizacje**: skrypty reagujące na zdarzenia gry działają teraz w tej
+  samej kolejności i w tym samym momencie na każdym komputerze. Tury trwają nieco dłużej. Wkład:
   KiWidaSmil3r.
 - **Kongres Światowy po wczytaniu**: SI nie zapomina już, jak chciała głosować, gdy gracz wczytuje grę
   ponownie lub wraca. Wkład: vonox7.
 
 ### Tryb wieloosobowy
-- **Mniej pełnych przeładowań** (Windows): jednostka, miasto, dzielnica lub szlak handlowy istniejące
-  tylko na jednym komputerze są teraz tworzone lub usuwane podczas sprawdzania synchronizacji, bez
-  przeładowania gry. Lojalność miast też jest sprawdzana i naprawiana. Naprawy są trwałe tylko wtedy,
-  gdy wszyscy ludzcy gracze mają 0.18.0. Wkład: KiWidaSmil3r.
+- **Mniej pełnych przeładowań** (Windows, z hostem na Windowsie): jednostka, miasto, dzielnica lub
+  szlak handlowy istniejące tylko na jednym komputerze są teraz tworzone lub usuwane podczas
+  sprawdzania synchronizacji, bez przeładowania gry. Lojalność miast też jest sprawdzana i
+  naprawiana. Naprawy są trwałe tylko wtedy, gdy wszyscy ludzcy gracze mają 0.18.0. Wkład:
+  KiWidaSmil3r.
 - **Trwałe naprawy** (Windows): po naprawie statki znów mogą wpływać do miast, SI zachowuje swoje
   plany, a różnice wracające co turę pozostają naprawione. Wkład: KiWidaSmil3r.
 - **Szybszy koniec tury** (Windows): sprawdzanie synchronizacji wysyła krótki skrót zamiast całej
-  tabeli. W grze testowej ze 152 modami tura skróciła się z 36 s do 3 s. Wkład: KiWidaSmil3r.
+  tabeli. Odczuwalne głównie przy wielu modach. Wkład: KiWidaSmil3r.
 - **Przeładowanie u wszystkich**: host uruchamia je dopiero po dwóch zbyt dużych naprawach z rzędu.
   Gracz, który skończył wczytywanie, mógł potem być ignorowany i tura nigdy się nie kończyła:
   naprawione. Częściowo wkład: KiWidaSmil3r.

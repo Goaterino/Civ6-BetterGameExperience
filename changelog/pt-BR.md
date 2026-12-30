@@ -10,37 +10,39 @@ jogadores]**: uma sala de espera que mistura 0.17.0 e 0.18.0 as desliga.
 ### Opções de partida, escolhidas pelo anfitrião
 - **Fair Wonders & Great People (BGE)** [todos os jogadores], desativada por padrão: quando vários
   jogadores terminam a mesma maravilha mundial na mesma virada de turno, ela vai para quem tem mais
-  produção excedente, e uma Grande Personalidade é oferecida ao jogador com mais pontos. A vitória
-  cultural é verificada uma única vez, depois do turno de todos. A ordem da sala só serve para
+  produção excedente, e uma Grande Personalidade é oferecida ao jogador com mais pontos. Ela também
+  muda a vitória cultural: a defesa sempre vem antes do ataque. Primeiro é contada a cultura de
+  todos, depois o turismo de todos, e só então o jogo procura um vencedor; se vários jogadores
+  cumprirem a condição, vence a maior vantagem em turistas. A ordem da sala só serve para
   desempatar. Ainda não testado em uma partida real.
 - **Minimum War Duration (BGE)** [todos os jogadores]: quanto uma guerra deve durar antes de se poder
   fazer a paz, de 5 a 20 turnos na velocidade online. Por padrão, o valor do jogo ou dos seus mods é
   mantido. Ainda não testado em uma partida real.
 - **Aceitar as delegações dos colegas de equipe (BGE)**, desativada por padrão: em partidas por
   equipes, a delegação de um colega de equipe humano é aceita na hora, sem abrir a tela do líder.
-  Contribuição de KiWidaSmil3r.
+  Por enquanto, sem efeito para jogadores de Mac. Contribuição de KiWidaSmil3r.
 
 ### Correções do multijogador [todos os jogadores]
 - **IA das cidades e dessincronizações**: a IA avaliava alguns edifícios (as Pirâmides ou o Canal do
   Panamá de um mod) com dados que mudavam nesse meio-tempo, de forma diferente em cada computador.
   Agora ela lê o estado do início do turno. Contribuição de KiWidaSmil3r.
 - **Scripts de mods e dessincronizações**: os scripts que reagem a eventos do jogo agora rodam na
-  mesma ordem e no mesmo momento em todos os computadores. Os turnos duram cerca de 1% a mais.
+  mesma ordem e no mesmo momento em todos os computadores. Os turnos duram um pouco mais.
   Contribuição de KiWidaSmil3r.
 - **Congresso Mundial após um carregamento**: as IAs não esquecem mais como queriam votar quando um
   jogador recarrega ou volta. Contribuição de vonox7.
 
 ### Multijogador
-- **Menos recarregamentos completos** (Windows): uma unidade, cidade, distrito ou rota comercial que
-  existe em um só computador agora é criada ou removida durante a verificação de sincronização, sem
-  recarregar a partida. A lealdade das cidades também é verificada e reparada. Os reparos só duram se
-  todos os jogadores humanos estiverem na 0.18.0. Contribuição de KiWidaSmil3r.
+- **Menos recarregamentos completos** (Windows, com um anfitrião no Windows): uma unidade, cidade,
+  distrito ou rota comercial que existe em um só computador agora é criada ou removida durante a
+  verificação de sincronização, sem recarregar a partida. A lealdade das cidades também é verificada
+  e reparada. Os reparos só duram se todos os jogadores humanos estiverem na 0.18.0. Contribuição de
+  KiWidaSmil3r.
 - **Reparos que duram** (Windows): após um reparo, os navios podem voltar a entrar nas cidades, a IA
   mantém seus planos, e as diferenças que voltavam a cada turno continuam reparadas. Contribuição de
   KiWidaSmil3r.
-- **Fim de turno mais rápido** (Windows): a verificação de sincronização envia um resumo curto em vez
-  da tabela inteira. Em uma partida de teste com 152 mods, um turno passou de 36 s para 3 s.
-  Contribuição de KiWidaSmil3r.
+- **Fim de turno mais rápido** (Windows): a verificação de sincronização envia um resumo curto em
+  vez da tabela inteira. Perceptível principalmente com muitos mods. Contribuição de KiWidaSmil3r.
 - **Recarregamento de todos**: o anfitrião só o inicia após dois reparos grandes demais seguidos. Um
   jogador que já tinha terminado de carregar podia ser ignorado depois, e o turno nunca acabava:
   corrigido. Contribuição em parte de KiWidaSmil3r.

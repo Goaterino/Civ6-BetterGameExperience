@@ -9,38 +9,40 @@ un salon qui mélange 0.17.0 et 0.18.0 les coupe.
 
 ### Options de partie, choisies par l'hôte
 - **Fair Wonders & Great People (BGE)** [tous les joueurs], décochée par défaut : quand plusieurs
-  joueurs finissent la même merveille mondiale au même passage de tour, elle va à celui qui a le plus
-  de production en excédent, et un personnage illustre est proposé au joueur qui a le plus de points.
-  La victoire culturelle est testée une seule fois, après le tour de tous. L'ordre du salon ne sert
-  plus qu'en cas d'égalité. Pas encore essayé en vraie partie.
+  joueurs finissent la même merveille mondiale au même passage de tour, elle va à celui qui a le
+  plus de production en excédent, et un personnage illustre est proposé au joueur qui a le plus de
+  points. Elle change aussi la victoire culturelle : la défense passe toujours avant l'attaque. La
+  culture de tous est comptée d'abord, puis le tourisme de tous, et le jeu ne cherche un vainqueur
+  qu'ensuite ; si plusieurs joueurs remplissent la condition, la plus grande avance en touristes
+  l'emporte. L'ordre du salon ne sert plus qu'en cas d'égalité. Pas encore essayé en vraie partie.
 - **Minimum War Duration (BGE)** [tous les joueurs] : durée minimale d'une guerre avant de pouvoir
   faire la paix, de 5 à 20 tours en vitesse en ligne. Par défaut, la valeur du jeu ou de ses mods est
   gardée. Pas encore essayé en vraie partie.
 - **Accepter les délégations des coéquipiers (BGE)**, décochée par défaut : dans les parties en
   équipes, la délégation d'un coéquipier humain est acceptée aussitôt, sans ouvrir l'écran du
-  dirigeant. Contribution de KiWidaSmil3r.
+  dirigeant. Sans effet pour les joueurs Mac pour l'instant. Contribution de KiWidaSmil3r.
 
 ### Correctifs multijoueur [tous les joueurs]
 - **IA des villes et désynchros** : l'IA notait certains bâtiments (les pyramides, ou le canal de
   Panama d'un mod) d'après des données qui changeaient pendant ce temps, différemment sur chaque
   machine. Elle lit maintenant l'état du début du tour. Contribution de KiWidaSmil3r.
 - **Scripts des mods et désynchros** : les scripts qui réagissent aux événements du jeu s'exécutent
-  dans le même ordre et au même moment sur chaque machine. Les tours durent environ 1 % de plus.
+  dans le même ordre et au même moment sur chaque machine. Les tours durent un peu plus longtemps.
   Contribution de KiWidaSmil3r.
 - **Congrès mondial après un chargement** : les IA n'oublient plus ce qu'elles voulaient voter quand
   un joueur recharge ou revient. Contribution de vonox7.
 
 ### Multijoueur
-- **Moins de rechargements complets** (Windows) : une unité, une ville, un quartier ou une route
-  commerciale présent sur une seule machine est créé ou retiré pendant le contrôle de synchro, sans
-  recharger la partie. La loyauté des villes est aussi contrôlée et réparée. Les réparations ne
-  tiennent que si tous les humains sont en 0.18.0. Contribution de KiWidaSmil3r.
+- **Moins de rechargements complets** (Windows, avec un hôte Windows) : une unité, une ville, un
+  quartier ou une route commerciale présent sur une seule machine est créé ou retiré pendant le
+  contrôle de synchro, sans recharger la partie. La loyauté des villes est aussi contrôlée et
+  réparée. Les réparations ne tiennent que si tous les humains sont en 0.18.0. Contribution de
+  KiWidaSmil3r.
 - **Des réparations qui durent** (Windows) : après une réparation, les navires peuvent de nouveau
   entrer dans les villes, l'IA garde ses plans, et les écarts qui revenaient à chaque tour restent
   réparés. Contribution de KiWidaSmil3r.
-- **Fins de tour plus rapides** (Windows) : le contrôle de synchro envoie un court condensé au lieu de
-  toute la table. Dans une partie d'essai avec 152 mods, un tour est passé de 36 s à 3 s. Contribution
-  de KiWidaSmil3r.
+- **Fins de tour plus rapides** (Windows) : le contrôle de synchro envoie un court condensé au lieu
+  de toute la table. Surtout sensible avec beaucoup de mods. Contribution de KiWidaSmil3r.
 - **Rechargement de tous** : l'hôte ne le lance plus qu'après deux trop grosses réparations de suite.
   Un joueur qui avait fini de charger pouvait ensuite être ignoré, et le tour ne finissait jamais :
   corrigé. Contribution en partie de KiWidaSmil3r.

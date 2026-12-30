@@ -11,37 +11,38 @@ Eine Lobby, die 0.17.0 und 0.18.0 mischt, schaltet sie ab.
 - **Fair Wonders & Great People (BGE)** [alle Spieler], standardmäßig aus: Wenn mehrere Spieler
   dasselbe Weltwunder beim selben Rundenwechsel fertigstellen, erhält es derjenige mit der meisten
   überschüssigen Produktion, und eine Große Persönlichkeit wird dem Spieler mit den meisten Punkten
-  angeboten. Der Kultursieg wird einmal geprüft, nach den Zügen aller. Die Reihenfolge in der Lobby
-  zählt nur noch bei Gleichstand. Noch nicht in einer echten Partie getestet.
+  angeboten. Sie ändert auch den Kultursieg: Verteidigung kommt immer vor Angriff. Zuerst wird die
+  Kultur aller gezählt, dann der Tourismus aller, und erst danach sucht das Spiel einen Sieger;
+  erfüllen mehrere Spieler die Bedingung, gewinnt der größte Vorsprung an Touristen. Die Reihenfolge
+  in der Lobby zählt nur noch bei Gleichstand. Noch nicht in einer echten Partie getestet.
 - **Minimum War Duration (BGE)** [alle Spieler]: wie lange ein Krieg dauern muss, bevor Frieden
   möglich ist, von 5 bis 20 Runden bei Online-Geschwindigkeit. Standardmäßig bleibt der Wert des
   Spiels oder seiner Mods. Noch nicht in einer echten Partie getestet.
 - **Delegationen von Teammitgliedern annehmen (BGE)**, standardmäßig aus: In Teamspielen wird eine
   Delegation eines menschlichen Teammitglieds sofort angenommen, ohne den Anführerbildschirm zu
-  öffnen. Beitrag von KiWidaSmil3r.
+  öffnen. Für Mac-Spieler vorerst ohne Wirkung. Beitrag von KiWidaSmil3r.
 
 ### Mehrspieler-Korrekturen [alle Spieler]
 - **Städte-KI und Desyncs**: Die KI bewertete einige Gebäude (die Pyramiden oder den Panamakanal einer
   Mod) anhand von Daten, die sich währenddessen änderten, auf jedem Rechner anders. Jetzt liest sie
   den Stand vom Rundenbeginn. Beitrag von KiWidaSmil3r.
 - **Mod-Skripte und Desyncs**: Skripte, die auf Spielereignisse reagieren, laufen jetzt auf jedem
-  Rechner in derselben Reihenfolge und zum selben Zeitpunkt. Runden dauern etwa 1 % länger. Beitrag
-  von KiWidaSmil3r.
+  Rechner in derselben Reihenfolge und zum selben Zeitpunkt. Runden dauern etwas länger. Beitrag von
+  KiWidaSmil3r.
 - **Weltkongress nach dem Laden**: Die KI-Spieler vergessen nicht mehr, wie sie abstimmen wollten,
   wenn ein Spieler neu lädt oder zurückkehrt. Beitrag von vonox7.
 
 ### Mehrspieler
-- **Weniger vollständige Neuladevorgänge** (Windows): Eine Einheit, eine Stadt, ein Bezirk oder eine
-  Handelsroute, die nur auf einem Rechner existiert, wird jetzt während der Synchronisierungsprüfung
-  erstellt oder entfernt, ohne die Partie neu zu laden. Auch die Loyalität der Städte wird geprüft und
-  repariert. Die Reparaturen halten nur, wenn alle menschlichen Spieler 0.18.0 haben. Beitrag von
-  KiWidaSmil3r.
+- **Weniger vollständige Neuladevorgänge** (Windows, mit einem Windows-Host): Eine Einheit, eine
+  Stadt, ein Bezirk oder eine Handelsroute, die nur auf einem Rechner existiert, wird jetzt während
+  der Synchronisierungsprüfung erstellt oder entfernt, ohne die Partie neu zu laden. Auch die
+  Loyalität der Städte wird geprüft und repariert. Die Reparaturen halten nur, wenn alle
+  menschlichen Spieler 0.18.0 haben. Beitrag von KiWidaSmil3r.
 - **Reparaturen, die halten** (Windows): Nach einer Reparatur können Schiffe wieder in Städte
   einfahren, die KI behält ihre Pläne, und Abweichungen, die jede Runde wiederkamen, bleiben behoben.
   Beitrag von KiWidaSmil3r.
-- **Schnelleres Rundenende** (Windows): Die Synchronisierungsprüfung sendet eine kurze Prüfsumme statt
-  der ganzen Tabelle. In einer Testpartie mit 152 Mods sank die Dauer einer Runde von 36 s auf 3 s.
-  Beitrag von KiWidaSmil3r.
+- **Schnelleres Rundenende** (Windows): Die Synchronisierungsprüfung sendet eine kurze Prüfsumme
+  statt der ganzen Tabelle. Vor allem mit vielen Mods spürbar. Beitrag von KiWidaSmil3r.
 - **Neuladen aller Spieler**: Der Host startet es erst nach zwei zu großen Reparaturen in Folge. Ein
   Spieler, der fertig geladen hatte, konnte danach ignoriert werden, und die Runde endete nie:
   behoben. Teilweise Beitrag von KiWidaSmil3r.

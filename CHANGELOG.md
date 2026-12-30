@@ -10,34 +10,37 @@ Multiplayer games need every human player on 0.18.0 for the **[all players]** fi
 mixes 0.17.0 and 0.18.0 turns them off.
 
 ### Game options, chosen by the host
-- **Fair Wonders & Great People (BGE)** [all players], off by default: when several players finish the
-  same world wonder at the same turn change, it goes to the one with the most excess production, and a
-  Great Person is offered to the player with the most points. A culture victory is checked once, after
-  everyone's turn. The lobby order only breaks ties. Not yet tried in a real game.
+- **Fair Wonders & Great People (BGE)** [all players], off by default: when several players finish
+  the same world wonder at the same turn change, it goes to the one with the most excess production,
+  and a Great Person is offered to the player with the most points. It also changes the culture
+  victory: defense always goes before attack. Everyone's culture is counted first, then everyone's
+  tourism, and only then does the game check for a winner; if several players qualify, the largest
+  lead in tourists wins. The lobby order only breaks ties. Not yet tried in a real game.
 - **Minimum War Duration (BGE)** [all players]: how long a war must last before peace can be made,
   from 5 to 20 turns at online speed. By default, the value of the game or of its mods is kept. Not
   yet tried in a real game.
 - **Accept teammates' delegations (BGE)**, off by default: in team games, a delegation from a human
-  teammate is accepted at once, without opening the leader screen. Contributed by KiWidaSmil3r.
+  teammate is accepted at once, without opening the leader screen. No effect for Mac players yet.
+  Contributed by KiWidaSmil3r.
 
 ### Multiplayer fixes [all players]
 - **City AI and desyncs**: the AI rated some buildings (the Pyramids, or a mod's Panama Canal) from
   data that was changing meanwhile, differently on each machine. It now reads the state at the start
   of the turn. Contributed by KiWidaSmil3r.
-- **Mod scripts and desyncs**: scripts that react to game events now run in the same order and at the
-  same moment on every machine. Turns take about 1% longer. Contributed by KiWidaSmil3r.
+- **Mod scripts and desyncs**: scripts that react to game events now run in the same order and at
+  the same moment on every machine. Turns take slightly longer. Contributed by KiWidaSmil3r.
 - **World Congress after a load**: the AIs no longer forget how they wanted to vote when a player
   reloads or comes back. Contributed by vonox7.
 
 ### Multiplayer
-- **Fewer full reloads** (Windows): a unit, city, district or trade route that exists on one machine
-  only is now created or removed during the sync check, without reloading the game. City loyalty is
-  checked and repaired too. Repairs hold only if every human player is on 0.18.0. Contributed by
-  KiWidaSmil3r.
+- **Fewer full reloads** (Windows, with a Windows host): a unit, city, district or trade route that
+  exists on one machine only is now created or removed during the sync check, without reloading the
+  game. City loyalty is checked and repaired too. Repairs hold only if every human player is on
+  0.18.0. Contributed by KiWidaSmil3r.
 - **Repairs that last** (Windows): after a repair, ships can enter cities again, the AI keeps its
   plans, and differences that came back every turn stay repaired. Contributed by KiWidaSmil3r.
-- **Faster turn ends** (Windows): the sync check sends a short digest instead of the whole table. In a
-  test game with 152 mods, a turn went from 36 s to 3 s. Contributed by KiWidaSmil3r.
+- **Faster turn ends** (Windows): the sync check sends a short digest instead of the whole table.
+  Mostly noticeable with many mods. Contributed by KiWidaSmil3r.
 - **Reload of everyone**: the host now starts it only after two oversized repairs in a row. A player
   who had finished loading could be ignored afterwards, and the turn never ended: fixed. Contributed
   in part by KiWidaSmil3r.
