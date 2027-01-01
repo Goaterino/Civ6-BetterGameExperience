@@ -425,24 +425,13 @@ Voir [analyses/lobby/README.md](../analyses/lobby/README.md), L2 et L2b.
   1-2-2-1-2-1-1-2 ([src/presets_equipes.lua](src/presets_equipes.lua), ajouté au HostGame.lua de
   MPH). Seulement quand le preset ou le nombre d'emplacements change : une équipe modifiée à la main
   reste.
-- **Hôte au 2e emplacement** (même réglage) pour PPL Duel et PPL Team : dans le salon, l'hôte
-  demande le swap vers l'emplacement 1 (`Network.RequestPlayerIDChange`), une fois par choix du
-  preset, si cet emplacement est ouvert ou tenu par une IA.
-  - Emplacement 1 pris par un humain : abandon pour ce choix du preset. Fermé ou verrouillé : l'hôte
-    attend, le jeu refuserait le swap et garderait la demande.
-  - Pas de demande pendant une arrivée (joueur connecté, emplacement pas encore pris) : un joueur dont
-    la connexion est traitée entre la diffusion du swap et son application chez l'hôte ne le reçoit
-    jamais, et se croit à la place de l'hôte ([analyses/lobby](../analyses/lobby/README.md)).
-  - Demande en cours et emplacement 1 pris, fermé ou verrouillé, ou preset changé : elle est annulée,
-    sans nouvel essai pour ce choix du preset. Une demande faite à la main vers un autre emplacement
-    n'est jamais annulée.
-  - Swap fait : un joueur connecté depuis la demande a pu le manquer. L'hôte le nomme dans le chat, en
-    rouge, et lui demande de quitter le salon et de le rejoindre (`LuaEvents.BGD_SwapArrivee`, écouté par
-    `salon.lua` ; le message attend que son emplacement soit pris, 12 tics au plus).
-
-  Les spectateurs de Better Spectator Mod
-  (`LEADER_SPECTATOR`) sont hors du motif : un 2v2 avec deux spectateurs garde 1-2-2-1 sur les
-  quatre autres.
+  Les spectateurs de Better Spectator Mod (`LEADER_SPECTATOR`) sont hors du motif : un 2v2 avec deux
+  spectateurs garde 1-2-2-1 sur les quatre autres.
+- **Retiré le 2027-01-01 : l'hôte au 2e emplacement** pour PPL Duel et PPL Team (en 0.17.0 et 0.18.0).
+  Un joueur dont la connexion est traitée entre la diffusion du swap et son application chez l'hôte ne
+  le reçoit jamais et se croit à la place de l'hôte ([analyses/lobby](../analyses/lobby/README.md)).
+  L'hôte change de place à la main. Une version qui attend la fin des arrivées et signale le joueur
+  concerné est dans l'historique (commit 3b7fc38), pas essayée en jeu.
 
 Windows et macOS : textes communs dans [src/presets_texte.rs](src/presets_texte.rs), accroches dans
 presets_mph.rs (Windows) et [src/macos_presets.rs](src/macos_presets.rs) (macOS, natives à une seule chaîne et
