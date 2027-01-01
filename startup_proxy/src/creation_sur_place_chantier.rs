@@ -96,6 +96,9 @@ impl Drop for Flux {
 
 // ------------------------------------------------------------------ créations et retraits
 
+/// `{x, y}` of a plot.
+type Place = [i32; 2];
+
 /// Ce qui reste à faire après le gestionnaire d'origine.
 #[derive(Default)]
 pub(super) struct Suite {
@@ -113,6 +116,8 @@ pub(super) struct Suite {
     pub(super) formations_retirees: HashSet<(i32, u32)>,
     /// (joueur, numéro) des formations que l'hôte a encore, quittées par leur dernière unité en trop.
     pub(super) formations_gardees: Vec<(i32, u32)>,
+    /// Plots of the districts this repair removes.
+    pub(super) lieux_quittes: Vec<Place>,
 }
 
 /// Ce que la carte montre d'un quartier : son lieu, son type, et ce qui y est bâti (type, fini).
@@ -223,6 +228,7 @@ impl Chantier<'_> {
                     self.cacher_batiment(archive + DISTRICT_PLACE, b);
                 }
                 self.cacher_quartier(x.cle, archive + DISTRICT_PLACE);
+                suite.lieux_quittes.push(rd::<Place>(archive + DISTRICT_PLACE));
                 self.detruire(x.genre, x.cle);
             }
             Genre::IaVille => {
@@ -239,6 +245,7 @@ impl Chantier<'_> {
                 for id in quartiers_de(archive - CITY_ARCHIVE) {
                     let q = objet(quartiers, id);
                     if q != 0 {
+                        suite.lieux_quittes.push(rd::<Place>(q + DISTRICT_PLACE));
                         self.batiments(q, x.cle).into_iter().filter(|b| !b.1).for_each(|(b, _)| self.cacher_batiment(q + DISTRICT_PLACE, b));
                     }
                 }
@@ -576,6 +583,21 @@ impl Chantier<'_> {
         Ok((carte, non_nul(vfn::<Fn1>(lieu, PLOT_DATA)(lieu))?))
     }
 
+    /// Which units can stand on this plot, worked out again: the game does it when a city is founded or a game
+    /// is loaded, and no archive holds it. Without it, a coastal city created here cannot build ships.
+    unsafe fn domaines(&self, place: Place) {
+        let f = self.o.quartier.domaines;
+        let carte = fonction::<Fn0>(self.o.quartier.carte)();
+        if f == 0 || carte == 0 {
+            return;
+        }
+        let lieu = vfn::<Fn2>(carte, MAP_PLOT)(carte, place.as_ptr() as usize);
+        if lieu != 0 {
+            // The game's object that owns this function is not read by it.
+            fonction::<Fn2>(f)(0, lieu);
+        }
+    }
+
     /// Ce que la dernière étape de la fabrique lit sans le vérifier : le propriétaire du lieu et la ville.
     unsafe fn verifier_quartier(&self, q: usize, cle: u64) -> Result<(), String> {
         if rd::<u8>(q + DISTRICT_NO_CITY) == 0 {
@@ -680,6 +702,8 @@ impl Chantier<'_> {
                 self.cacher_batiment(place, b);
             }
             if quartier {
+                self.domaines(ancien.place);
+                self.domaines(nouveau.place);
                 self.cacher_quartier(cle, place);
                 fonction::<Fn1>(self.o.quartier.afficher)(q);
             }
@@ -734,6 +758,15 @@ impl Chantier<'_> {
         for &cle in &suite.operations {
             if let (Some(a), Ok(j)) = (inscrite(self.mgr, cle), self.joueur(cle)) {
                 completer_operation(a, j);
+            }
+        }
+        // Before the cities and districts are shown: the AI and the panels read it.
+        for &place in &suite.lieux_quittes {
+            self.domaines(place);
+        }
+        for &cle in &suite.quartiers {
+            if let Some(q) = inscrite(self.mgr, cle) {
+                self.domaines(rd::<Place>(q + DISTRICT_PLACE));
             }
         }
         let mut villes = HashSet::new();

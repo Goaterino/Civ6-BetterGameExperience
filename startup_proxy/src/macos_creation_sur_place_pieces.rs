@@ -28,6 +28,7 @@
 //! | formation : unité ôtée (`1801a4450`), unités reliées (`1801a43a0`) | `0x54fee0`, `0x552658` | `0x547650`, `0x54a120` |
 //! | contrats des IA d'un joueur au chargement (`1802f9520`) | `0x9c1de4` | `0x9b8f00` |
 //! | événements d'un quartier, d'un lieu (deux valeurs, une valeur), d'une unité | `0xab20dc`, `0xab2804`, `0xab2704`, `0xab1948` | `0xab8c50`, `0xab9370`, `0xab9270`, `0xab8510` |
+//! | domains of a plot (`180047b80` in the Windows GameCore shipped with the Mac game) | `0x82450c` | `0x8004b0` |
 //!
 //! Les deux architectures font les mêmes appels dans le même ordre et lisent les mêmes champs, aux mêmes
 //! décalages (`creation_sur_place_decalages.rs`).
@@ -89,6 +90,7 @@ struct Jeu {
     quartier_afficher: Fonction,
     carte: Fonction,
     quartier_evenement: Fonction,
+    lieu_domaines: Fonction,
     batiment_ajout: Fonction,
     batiment_lieu: Fonction,
     vue: Fonction,
@@ -154,6 +156,7 @@ const ARM: Jeu = Jeu {
     quartier_afficher: f(0x4e_6f18, 0xf8, 0x0bff_1f43_58a8_b20a),
     carte: f(0x3b_be38, 0x1c, 0xee0d_f415_5c57_fe05),
     quartier_evenement: f(0xab_20dc, 0x130, 0x0925_3ef1_6e53_ac95),
+    lieu_domaines: f(0x82_450c, 0xb0, 0x3542_cb42_76b7_ba38),
     batiment_ajout: f(0xab_2804, 0x120, 0xbdaa_44fa_7bc8_4ffd),
     batiment_lieu: f(0xab_2704, 0x100, 0xc1ca_5da8_bfe8_b71f),
     vue: f(0x3b_bfdc, 0x74, 0xbbb4_dc58_f017_7325),
@@ -221,6 +224,7 @@ const X86: Jeu = Jeu {
     quartier_afficher: f(0x4d_7ca0, 0xe0, 0xb71e_32bc_4fe2_4758),
     carte: f(0x3a_e710, 0x20, 0x70ae_2d63_db0a_5e8f),
     quartier_evenement: f(0xab_8c50, 0x140, 0xad62_82ab_6e0f_b6a1),
+    lieu_domaines: f(0x80_04b0, 0xa6, 0xa837_ccc2_d17f_f224),
     batiment_ajout: f(0xab_9370, 0x130, 0xde70_8502_4895_66f4),
     batiment_lieu: f(0xab_9270, 0x100, 0x4725_45aa_da53_defc),
     vue: f(0x3a_e980, 0x70, 0x6e12_3da7_481f_667f),
@@ -279,6 +283,7 @@ fn fonctions(j: &'static Jeu) -> Vec<(&'static Fonction, std::ops::Range<usize>)
             &j.quartier_afficher,
             &j.carte,
             &j.quartier_evenement,
+            &j.lieu_domaines,
             &j.batiment_ajout,
             &j.batiment_lieu,
             &j.vue,
@@ -446,6 +451,7 @@ fn pieces(fabrique: HashMap<Genre, Fabrique>) -> Outils {
             afficher: a(&j.quartier_afficher),
             carte: a(&j.carte),
             evenement: a(&j.quartier_evenement),
+            domaines: a(&j.lieu_domaines),
         },
         batiment: Batiments { ajout: a(&j.batiment_ajout), lieu: a(&j.batiment_lieu), vue: a(&j.vue) },
         modificateur: Modificateurs { partie: image(j.partie), systeme: a(&j.modificateur_systeme) },

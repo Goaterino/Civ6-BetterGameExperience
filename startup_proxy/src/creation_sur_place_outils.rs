@@ -96,6 +96,8 @@ pub(super) struct Quartiers {
     pub(super) afficher: usize,
     pub(super) carte: usize,
     pub(super) evenement: usize,
+    /// Which units can stand on a plot (`PLOT_DOMAINS`), 0 when not recognised.
+    pub(super) domaines: usize,
 }
 
 /// De quoi montrer un bâtiment sur la carte et l'en retirer (`BUILDING_SHOW`).
