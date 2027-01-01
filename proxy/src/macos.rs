@@ -143,6 +143,8 @@ mod numeros_serie;
 #[allow(dead_code)]
 mod numeros_serie_regle;
 
+#[path = "clearing_ban_mac.rs"]
+mod clearing_ban;
 #[path = "messages_retenus_mac.rs"]
 mod messages_retenus;
 
@@ -472,10 +474,10 @@ unsafe fn poser_essais(base: usize) {
         return;
     }
     if poses != version::POL_BITS {
-        log(&format!("correctifs à bit : macos_essai=off, seuls ceux de MAC_SANS_ESSAI posés ({poses} sur {})", version::POL_BITS));
+        log(&format!("fixes with a bit: {poses} of {} installed (clearing_ban=off, or macos_essai=off on an Intel Mac)", version::POL_BITS));
     }
     // Une ligne par correctif, séparées : les branches des portages se fusionnent sans conflit.
-    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 4] = [
+    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 5] = [
         ("places libres", version::POL_BIT_PLACES_LIBRES, places_libres::installer),
 
         ("numéros de série", version::POL_BIT_NUMEROS_SERIE, numeros_serie::installer),
@@ -483,6 +485,8 @@ unsafe fn poser_essais(base: usize) {
         ("messages retenus", version::POL_BIT_ATTENTE_ECOUTEURS, messages_retenus::installer),
 
         ("analyse des villes", version::POL_BIT_ANALYSE_VILLES, analyse_villes::installer),
+
+        ("ban on clearing", version::POL_BIT_CLEARING_BAN, clearing_ban::install),
     ];
     for (nom, bit, installer) in essais {
         if poses & bit == 0 {
