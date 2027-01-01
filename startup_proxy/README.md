@@ -409,6 +409,7 @@ Voir [analyses/lobby/README.md](../analyses/lobby/README.md), L2 et L2b.
   - PPL Team en taille Small au lieu de Duel (lignes copiées du preset duel) ;
   - niveau de la mer bas pour les deux (MPH : classique en équipe) ;
   - carte Pangée Ultime de BBM (`pangaea_ultima.lua`), si BBM la fournit ;
+  - ridges de BBM (`BBSRidge`) classiques au lieu de standard, si BBM est actif ;
   - nom français de PPL Duel : « Duel PPL » au lieu de « PPL dû » ;
   - Goody Huts de Sailor Cat à 175 %, sans expérience, technologie ni soins, si le mod est actif.
 - **Nombre de cités-États de PPL Team à 0 ou à 12.** `CheckPreset` (HostGame.lua de MPH) écrivait
