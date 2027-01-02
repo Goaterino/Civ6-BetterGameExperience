@@ -409,6 +409,7 @@ Voir [analyses/lobby/README.md](../analyses/lobby/README.md), L2 et L2b.
   - PPL Team en taille Small au lieu de Duel (lignes copiées du preset duel) ;
   - niveau de la mer bas pour les deux (MPH : classique en équipe) ;
   - carte Pangée Ultime de BBM (`pangaea_ultima.lua`), si BBM la fournit ;
+  - ridges de BBM (`BBSRidge`) classiques au lieu de standard, si BBM est actif ;
   - nom français de PPL Duel : « Duel PPL » au lieu de « PPL dû » ;
   - Goody Huts de Sailor Cat à 175 %, sans expérience, technologie ni soins, si le mod est actif.
 - **Nombre de cités-États de PPL Team à 0 ou à 12.** `CheckPreset` (HostGame.lua de MPH) écrivait
@@ -425,11 +426,13 @@ Voir [analyses/lobby/README.md](../analyses/lobby/README.md), L2 et L2b.
   1-2-2-1-2-1-1-2 ([src/presets_equipes.lua](src/presets_equipes.lua), ajouté au HostGame.lua de
   MPH). Seulement quand le preset ou le nombre d'emplacements change : une équipe modifiée à la main
   reste.
-- **Hôte au 2e emplacement** (même réglage) pour PPL Duel et PPL Team : dans le salon, l'hôte
-  demande le swap vers l'emplacement 1 (`Network.RequestPlayerIDChange`), une fois par choix du
-  preset, si cet emplacement est ouvert ou tenu par une IA. Les spectateurs de Better Spectator Mod
-  (`LEADER_SPECTATOR`) sont hors du motif : un 2v2 avec deux spectateurs garde 1-2-2-1 sur les
-  quatre autres.
+  Les spectateurs de Better Spectator Mod (`LEADER_SPECTATOR`) sont hors du motif : un 2v2 avec deux
+  spectateurs garde 1-2-2-1 sur les quatre autres.
+- **Retiré le 2027-01-01 : l'hôte au 2e emplacement** pour PPL Duel et PPL Team (en 0.17.0 et 0.18.0).
+  Un joueur dont la connexion est traitée entre la diffusion du swap et son application chez l'hôte ne
+  le reçoit jamais et se croit à la place de l'hôte ([analyses/lobby](../analyses/lobby/README.md)).
+  L'hôte change de place à la main. Une version qui attend la fin des arrivées et signale le joueur
+  concerné est dans l'historique (commit 3b7fc38), pas essayée en jeu.
 
 Windows et macOS : textes communs dans [src/presets_texte.rs](src/presets_texte.rs), accroches dans
 presets_mph.rs (Windows) et [src/macos_presets.rs](src/macos_presets.rs) (macOS, natives à une seule chaîne et
@@ -480,6 +483,14 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   <version>@<jeton de l'hôte>#<son jeton>~<son identité>`, puis la diffuse
   (`Network.BroadcastPlayerInfo`, sans effet sur le statut « prêt »). Une annonce qui ne porte pas le
   jeton actuel de l'hôte ne compte pas.
+- **Le débit des annonces.** Deux machines qui se croient au même emplacement (swap de l'hôte manqué)
+  se réécrivent sans fin, et les autres suivent. Chaque machine limite donc ses propres diffusions :
+  une réserve de 10, qui en regagne une tous les 4 tics du minuteur (environ 2 s). L'intervalle double
+  chaque fois que la réserve se vide (8 tics après la première rafale, 32 au plus) et revient à 4 quand
+  elle est pleine. Les valeurs sont toujours écrites
+  tout de suite sur la machine ; ce qui n'a pas pu partir part en une seule diffusion au crédit
+  suivant. Au compte à rebours, et dès que le salon se cache, elle part sans égard au débit. Sans le minuteur, pas de limite. Le
+  journal : `salon : announcement broadcasts throttled: one every <n> ticks`.
 - **L'identité.** C'est l'identifiant Steam du joueur, lu dans le nom réseau de son emplacement
   (`NETWORK_NAME = <nom>@<identifiant>`, sinon `GetNetworkIdentifer`). Un swap d'emplacements
   n'échange que le nom réseau et l'état « prêt » : l'emplacement garde ses autres valeurs, annonce
@@ -1697,6 +1708,13 @@ cd startup_proxy && cargo build --release
 
   ```bash
   lua startup_proxy/tests/test_salon.lua
+  ```
+- Le débit des annonces, dans un salon asynchrone où chaque machine a sa propre idée de son
+  emplacement : tous d'accord, joueur qui se croit à la place de l'hôte, annonce retenue puis envoyée,
+  lancement sans crédit, onze arrivées d'un coup.
+
+  ```bash
+  lua startup_proxy/tests/test_salon_conflit.lua
   ```
 - Le bloc de la notification, dans un menu principal simulé : vérification en cours, nouvelle
   version, à jour, autre popup ouvert, Mettre à jour, Plus tard, installeur absent, anglais, erreur.
