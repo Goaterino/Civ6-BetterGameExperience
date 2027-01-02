@@ -3,8 +3,8 @@
 -- depart_tour/README.md), « Disable Advanced UI indicators (BGE) » (BGD_INDICATEURS_OFF), signaux
 -- d'équipe (BGD_TEAM_PINGS), « Fair Wonders & Great People (BGE) » (BGD_PRIORITES_TOUR, voir
 -- analyses/priorites_tour/README.md), « Minimum War Duration (BGE) » (BGD_DUREE_GUERRE, menu
--- déroulant, voir analyses/duree_guerre/README.md) et délégations des coéquipiers acceptées
--- (BGD_DELEGATIONS_EQUIPE), ajoutées à la fin de SetupParameters.lua (ou de son
+-- déroulant, voir analyses/duree_guerre/README.md) et « Auto-accept Delegations
+-- (BGE) » (BGD_DELEGATIONS_EQUIPE), ajoutées à la fin de SetupParameters.lua (ou de son
 -- remplaçant du même nom, celui de MPH) par le proxy de démarrage (startup_proxy/src/salon.rs).
 -- Fonctions natives :
 --   Civ6Proxy_Journal(texte) -> écrit dans RolloverProxy.log
@@ -56,7 +56,7 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 	-- vitesse de partie ; les tours affichés sont ceux de la vitesse en ligne (GameSpeed_Durations
 	-- ONLINE_HALF, sinon valeur * 66 / 100, tronqué). 0 : ne rien changer, valeur du jeu ou d'un mod. Les
 	-- mêmes valeurs sont dans proxy/src/duree_guerre_regle.rs, qui refuse les autres.
-	-- Délégations des coéquipiers humains acceptées d'office (BGD_DELEGATIONS_EQUIPE,
+	-- Délégations et ambassades des coéquipiers humains acceptées d'office (BGD_DELEGATIONS_EQUIPE,
 	-- proxy/src/ui_delegations.lua), décochée par défaut : l'hôte l'active.
 	local OPTIONS = {
 		{
@@ -81,7 +81,7 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 			domaine = "BgdDureeGuerre", choix = { { 0 }, { 5, 5 }, { 10, 8 }, { 15, 10 }, { 19, 12 }, { 23, 15 }, { 30, 20 } },
 		},
 		{
-			id = "BGD_DELEGATIONS_EQUIPE", nom = "LOC_BGD_OPTION_DELEGATIONS_NOM", ordre = 48, defaut = 0,
+			id = "BGD_DELEGATIONS_EQUIPE", nom = "Auto-accept Delegations (BGE)", ordre = 48, defaut = 0,
 			aide = "LOC_BGD_OPTION_DELEGATIONS_AIDE", sansPol = true,
 		},
 	};
@@ -156,7 +156,7 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 			local valeur, tours = a[2][1], a[2][2];
 			DB.ConfigurationQuery("INSERT INTO DomainValues (Domain, Value, Name, SortIndex) VALUES (?1, "
 				.. string.format("%d", valeur) .. ", ?2, " .. string.format("%d", a[1]) .. ")", o.domaine,
-				tours == nil and BGD_Txt("LOC_BGD_OPTION_GUERRE_DEFAUT") or BGD_Txt("LOC_BGD_OPTION_GUERRE_TOURS", tours));
+				tours == nil and BGD_Txt("LOC_BGD_OPTION_GUERRE_DEFAUT") or string.format("%d", tours));
 		end
 		QueryCache = {};
 		return #Absentes() == 0;

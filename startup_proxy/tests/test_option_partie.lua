@@ -135,10 +135,10 @@ do
 	Check("merveilles et personnages : réseau seulement, booléenne, décochée par défaut, figée au lancement",
 		rows[4].sql:find("'bool', 0, 'Game', %?1, 'GameOptions', 0, 0, 0, 0, %?4") ~= nil and rows[4].DefaultValue == 0
 		and rows[4].ChangeableAfterGameStart == 0);
-	Check("délégations des coéquipiers : libellé et aide en français, décochée par défaut, en dernier (48)",
+	Check("délégations des coéquipiers : libellé, aide en français, décochée par défaut, en dernier (48)",
 		rows[6].ParameterId == "BGD_DELEGATIONS_EQUIPE" and rows[6].SortIndex == 48 and rows[6].DefaultValue == 0
-		and rows[6].ChangeableAfterGameStart == 1 and rows[6].Name == "Accepter les délégations des coéquipiers (BGE)"
-		and rows[6].Description:find("^Dans les parties en équipes, une délégation") ~= nil);
+		and rows[6].ChangeableAfterGameStart == 1 and rows[6].Name == "Auto-accept Delegations (BGE)"
+		and rows[6].Description:find("^Dans les parties en équipes, une délégation ou une ambassade") ~= nil);
     Check("position 43 dans les options", rows[1].SortIndex == 43);
 	Check("réseau seulement, option de partie booléenne, cochée par défaut",
 		rows[1].sql:find("'bool', 1, 'Game', %?1, 'GameOptions', 0, 0, 0, 1, %?4") ~= nil and rows[1].DefaultValue == 1);
@@ -166,8 +166,7 @@ do
 	local lus = {};
 	for i, c in ipairs(choix) do lus[i] = c.Value .. "=" .. c.Name; end
 	Check("durée de guerre : choix dans l'ordre, valeur du jeu et tours en ligne", table.concat(lus, "|") ==
-		"0=Par défaut (valeur du jeu ou du mod)|5=5 tours (vitesse en ligne)|10=8 tours (vitesse en ligne)|15=10 tours (vitesse en ligne)"
-		.. "|19=12 tours (vitesse en ligne)|23=15 tours (vitesse en ligne)|30=20 tours (vitesse en ligne)");
+		"0=Par défaut|5=5|10=8|15=10|19=12|23=15|30=20");
 	-- Conversion du jeu : GameSpeed_Durations de ONLINE_HALF, sinon 66 %, tronqué.
 	local exact, bon = { [5] = 5, [10] = 8, [15] = 10, [30] = 20 }, true;
 	for _, c in ipairs(choix) do

@@ -896,11 +896,12 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   lua proxy/tests/test_ui_depart.lua
   ```
 
-## Délégations des coéquipiers (option de partie « Accept teammates' delegations (BGE) »)
+## Délégations et ambassades des coéquipiers (option de partie « Auto-accept Delegations (BGE) »)
 
 [src/ui_delegations.lua](src/ui_delegations.lua), ajouté à `DiplomacyActionView.lua` après
 `ui_diplomatie.lua`. Si l'hôte a coché l'option (`BGD_DELEGATIONS_EQUIPE`, ajoutée au salon par le proxy de
-démarrage, décochée par défaut), une délégation envoyée par un coéquipier humain est acceptée sans ouvrir
+démarrage, décochée par défaut), une délégation ou une ambassade permanente (`RESIDENT_EMBASSY`, qui la
+remplace à partir du dogme Service diplomatique) envoyée par un coéquipier humain est acceptée sans ouvrir
 l'écran du dirigeant, chez chaque joueur qui a BGE. Les correctifs POL ne sont pas nécessaires : la
 réponse part sur le réseau comme un clic. Option absente (hôte Mac ou d'une version précédente) : comme
 décochée.
@@ -909,10 +910,10 @@ décochée.
   `Initiator`, `StatementType`) est activée comme par un clic. Activée quand le joueur a fini son tour,
   elle ne fait rien : elle l'est de nouveau quand il le reprend, ou au début de son tour si elle est
   arrivée avant. Une demande d'un tour passé ne l'est plus : la session de l'envoyeur s'est fermée au
-  passage du tour, une réponse ne crée plus la délégation, et la notification reste comme sans l'option.
+  passage du tour, une réponse ne crée plus rien, et la notification reste comme sans l'option.
 - **La réponse.** La déclaration qui en sort reçoit celle du bouton Accepter
   (`DiplomacyManager.AddResponse`, « POSITIVE »).
-- Délégations d'une IA ou d'un autre camp, autres demandes d'un coéquipier : la notification attend le
+- Délégations et ambassades d'une IA ou d'un autre camp, autres demandes d'un coéquipier : la notification attend le
   clic, l'écran s'ouvre comme avant.
 
 Test hors jeu : `lua proxy/tests/test_ui_delegations.lua`.

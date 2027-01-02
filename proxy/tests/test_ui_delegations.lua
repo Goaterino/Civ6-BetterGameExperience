@@ -1,12 +1,12 @@
--- Test hors jeu de src/ui_delegations.lua (délégations des coéquipiers acceptées) :
+-- Test hors jeu de src/ui_delegations.lua (délégations et ambassades des coéquipiers acceptées) :
 --   lua proxy/tests/test_ui_delegations.lua [DiplomacyActionView.lua]
 -- 1. Le vrai DiplomacyActionView.lua suivi de ui_diplomatie.lua puis du bloc, comme `patch_delegations`
 --    après `patch_diplomacy_action_view`, compile (annotations HavokScript retirées) ; le fichier
 --    définit OnDiplomacyStatement une fois et l'inscrit dans LateInitialize, appelé après le bloc.
--- 2. Le bloc seul, dans un environnement qui imite l'écran : seule la demande de délégation d'un
+-- 2. Le bloc seul, dans un environnement qui imite l'écran : seule la demande de délégation ou d'ambassade d'un
 --    coéquipier humain reçoit la réponse POSITIVE sans ouvrir l'écran, les déclarations suivantes de la
 --    même session aussi ; le reste va à l'écran.
--- 3. Les notifications : seule celle d'une délégation d'un coéquipier humain est activée, à son
+-- 3. Les notifications : seule celle d'une telle demande d'un coéquipier humain est activée, à son
 --    arrivée puis au début du tour et à la reprise du tour, jusqu'à son retrait, l'acceptation ou la
 --    fin de son tour d'arrivée.
 -- 4. L'option de partie, lue à chaque demande : décochée ou absente, tout va à l'écran.
@@ -58,8 +58,8 @@ local function NewEvent()
 	return e;
 end
 
-local KEYS = { [10] = "DIPLOMATIC_DELEGATION", [11] = "DECLARE_FRIENDSHIP", [12] = "MAKE_DEAL", [20] = "NONE", [21] = "HUMAN_ACCEPT_DEAL" };
-local DELEGATION, AMITIE, ACCORD, NONE, ACCEPTE = 10, 11, 12, 20, 21;
+local KEYS = { [10] = "DIPLOMATIC_DELEGATION", [11] = "DECLARE_FRIENDSHIP", [12] = "MAKE_DEAL", [13] = "RESIDENT_EMBASSY", [20] = "NONE", [21] = "HUMAN_ACCEPT_DEAL" };
+local DELEGATION, AMITIE, ACCORD, AMBASSADE, NONE, ACCEPTE = 10, 11, 12, 13, 20, 21;
 local DIPLOMACY_SESSION, AUTRE_NOTIFICATION = 77, 78;
 
 -- Joueur local 0 (équipe 0) ; 1 humain équipe 0 ; 2 IA équipe 0 ; 3 humain équipe 1.
@@ -160,6 +160,11 @@ do
 		{ "humain d'une autre équipe", 3, 0, Stmt(9, 3) },
 		{ "autre déclaration d'un coéquipier", 1, 0, Stmt(10, 1, AMITIE) },
 		{ "délégation avec un sous-type", 1, 0, Stmt(11, 1, DELEGATION, ACCEPTE) },
+		{ "ambassade de l'IA de l'équipe", 2, 0, Stmt(14, 2, AMBASSADE) },
+		{ "ambassade d'un humain d'une autre équipe", 3, 0, Stmt(15, 3, AMBASSADE) },
+		{ "ambassade avec un sous-type", 1, 0, Stmt(16, 1, AMBASSADE, ACCEPTE) },
+		{ "ambassade que le joueur local envoie", 0, 1, Stmt(17, 0, AMBASSADE) },
+		{ "type de déclaration inconnu", 1, 0, Stmt(18, 1, 99) },
 		{ "délégation que le joueur local envoie", 0, 1, Stmt(12, 0) },
 		{ "délégation lancée par un autre joueur", 1, 0, Stmt(13, 3) },
 	};
@@ -190,6 +195,27 @@ do
 		"erreur du test : écran, journal");
 end
 
+-- L'ambassade : même chemin, de la notification à la réponse.
+do
+	local m = NewEnv();
+	Load(m);
+	Notif(m, 50, 0, Demande(30, 1, 0, 1, AMBASSADE));
+	Check(#m.activees == 1 and m.activees[1].id == 50, "ambassade d'un coéquipier humain : notification activée");
+	m.env.OnDiplomacyStatement(1, 0, Stmt(30, 1, AMBASSADE));
+	m.env.OnDiplomacyStatement(0, 1, Stmt(30, 1, AMBASSADE, ACCEPTE));
+	Check(#m.ecran == 0 and #m.responses == 1 and m.responses[1].session == 30 and m.responses[1].response == "POSITIVE",
+		"ambassade d'un coéquipier humain : réponse POSITIVE, écran pas ouvert");
+	Check(m.printed[2] == "BGD délégations : ambassade du coéquipier 1 acceptée (session 30)", "ambassade : journal");
+	m.env.Events.LocalPlayerTurnBegin.Fire();
+	Notif(m, 51, 0, Demande(31, 2, 0, 2, AMBASSADE));
+	Notif(m, 52, 0, Demande(32, 3, 0, 3, AMBASSADE));
+	Check(#m.activees == 1, "ambassade acceptée, d'une IA ou d'une autre équipe : pas activée");
+	m.option = false;
+	Notif(m, 53, 0, Demande(33, 1, 0, 1, AMBASSADE));
+	m.env.OnDiplomacyStatement(1, 0, Stmt(33, 1, AMBASSADE));
+	Check(#m.activees == 1 and #m.responses == 1 and #m.ecran == 1, "ambassade, option décochée : écran");
+end
+
 -- 3. Les notifications.
 do
 	local m = NewEnv();
@@ -197,7 +223,7 @@ do
 	Notif(m, 19, 0, Demande(5, 1, 0, 1));
 	Check(#m.activees == 1 and m.activees[1].id == 19 and m.activees[1].user == true,
 		"demande d'un coéquipier humain : notification activée comme par un clic");
-	Check(m.printed[1] == "BGD délégations : demande du coéquipier 1 ouverte (notification 19)", "journal de l'ouverture");
+	Check(m.printed[1] == "BGD délégations : délégation du coéquipier 1 ouverte (notification 19)", "journal de l'ouverture");
 
 	local ignorees = {
 		{ "notification d'un autre joueur", 30, 1, Demande(6, 1, 0, 1) },
