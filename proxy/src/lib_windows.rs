@@ -36,6 +36,7 @@ mod free_city_pressure;
 mod on_improvement;
 mod leftover_plans;
 mod free_cities_raid;
+mod unanswered_offer;
 mod improvements;
 mod journal_chokepoints;
 mod bsm_texte;

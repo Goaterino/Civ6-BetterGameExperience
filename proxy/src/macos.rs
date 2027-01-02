@@ -104,6 +104,8 @@ mod on_improvement;
 mod leftover_plans;
 #[path = "free_cities_raid_mac.rs"]
 mod free_cities_raid;
+#[path = "unanswered_offer_mac.rs"]
+mod unanswered_offer;
 #[path = "partie_chargee_mac.rs"]
 mod partie_chargee;
 #[path = "conversions_mac.rs"]
@@ -502,7 +504,7 @@ unsafe fn poser_essais(base: usize, calculs: bool) {
         log(&format!("fixes with a bit: {poses} of {} installed (clearing_ban=off, or macos_essai=off on an Intel Mac)", version::POL_BITS));
     }
     // Une ligne par correctif, séparées : les branches des portages se fusionnent sans conflit.
-    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 13] = [
+    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 14] = [
         ("places libres", version::POL_BIT_PLACES_LIBRES, places_libres::installer),
 
         ("numéros de série", version::POL_BIT_NUMEROS_SERIE, numeros_serie::installer),
@@ -525,6 +527,7 @@ unsafe fn poser_essais(base: usize, calculs: bool) {
 
         ("leftover plans", version::POL_BIT_LEFTOVER_PLANS, leftover_plans::install),
         ("raid of the free cities", version::POL_BIT_FREE_CITIES_RAID, free_cities_raid::install),
+        ("unanswered offers", version::POL_BIT_UNANSWERED_OFFER, unanswered_offer::install),
 
         // Last: the others compare code of the game with what they know.
         ("arithmetic", version::POL_BIT_ARITHMETIC, arithmetic::install),
