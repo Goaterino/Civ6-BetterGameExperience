@@ -10,11 +10,6 @@
 -- dans l'ordre des emplacements : 1v1 1-2 (Est contre Ouest de PPL Duel), 2v2 1-2-2-1, 3v3 1-2-2-1-1-2, 4v4 1-2-2-1-2-1-1-2. Hors de ces
 -- changements, rien n'est réécrit : une équipe modifiée à la main reste. L'hôte seul écrit et
 -- diffuse ; le contexte HostGame vit tout le salon et reçoit ses événements.
---
--- PPL Duel (8) et PPL Team (9) : dans le salon, l'hôte passe au 2e emplacement (identifiant 1). Il
--- en fait la demande comme le bouton de swap (Network.RequestPlayerIDChange), une fois par choix du
--- preset, si l'emplacement est ouvert ou tenu par une IA ; le jeu l'exécute à sa mise à jour
--- suivante. Un emplacement pris par un humain : rien (le swap demanderait son accord).
 -- ===========================================================================
 (function()
 local ok, err = pcall(function()
@@ -56,36 +51,6 @@ local ok, err = pcall(function()
 		return ids;
 	end
 
-	local HOTE_DEUXIEME = { [8] = true, [9] = true };
-	local hoteDeplace = nil;
-
-	-- Hôte au 2e emplacement pour les presets PPL, une fois par choix du preset dans le salon.
-	local function PlacerHote(preset)
-		if not HOTE_DEUXIEME[preset] then
-			hoteDeplace = nil;
-			return;
-		end
-		-- Hors salon : la demande sera faite dans le prochain salon.
-		if not Network.IsInSession() then
-			hoteDeplace = nil;
-			return;
-		end
-		if hoteDeplace == preset or Network.RequestPlayerIDChange == nil then return; end
-		local moi = Network.GetLocalPlayerID();
-		if moi == 1 then
-			hoteDeplace = preset;
-			return;
-		end
-		if moi ~= 0 or Network.GetChangePlayerID(moi) == 1 then return; end
-		local pc = PlayerConfigurations[1];
-		if pc == nil or pc:GetCivilizationLevelTypeID() ~= CivilizationLevelTypes.CIVILIZATION_LEVEL_FULL_CIV then return; end
-		local s = pc:GetSlotStatus();
-		if (s ~= SlotStatus.SS_OPEN and s ~= SlotStatus.SS_COMPUTER) or (pc.IsLocked ~= nil and pc:IsLocked()) then return; end
-		hoteDeplace = preset;
-		Network.RequestPlayerIDChange(1);
-		J("preset " .. tostring(preset) .. ", hôte demandé au 2e emplacement");
-	end
-
 	-- Dernière composition traitée : preset et emplacements. Posée avant d'écrire, pour que les
 	-- PlayerInfoChanged de nos propres SetTeam ne relancent rien.
 	local signature = nil;
@@ -101,7 +66,6 @@ local ok, err = pcall(function()
 		if GameConfiguration.GetGameState() ~= GameStateTypes.GAMESTATE_PREGAME then return; end
 
 		local preset = GameConfiguration.GetValue("MPH_PRESET");
-		PlacerHote(preset);
 		local ids = Emplacements();
 		local motif = PRESETS[preset] and MOTIFS[#ids] or nil;
 		local sig = motif and (tostring(preset) .. ":" .. table.concat(ids, ",")) or nil;
