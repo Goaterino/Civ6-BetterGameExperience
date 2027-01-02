@@ -71,8 +71,6 @@ local function NewSalon(n)
 		reglage = function(v) reglage = v; end,
 		client = function() hote = false; end,
 		demandes = demandes,
-		session = function(v) session = v; end,
-		swap = function() moi = 1; demandes[#demandes + 1] = -1; end,
 		equipes = function()
 			local t = {};
 			for id = 0, participants - 1 do t[#t + 1] = joueurs[id].team + 1; end
@@ -129,42 +127,12 @@ do
 	Check("spectateurs hors du motif : 2v2 sur les 4 autres", s.equipes() == "012210");
 end
 
--- Hôte au 2e emplacement pour PPL Duel et PPL Team.
-do
-	local s = NewSalon(2);
-	s.preset(8);
-	Check("PPL Duel : hôte demandé au 2e emplacement", #s.demandes == 1 and s.demandes[1] == 1);
-	s.taille(2);
-	Check("pas de nouvelle demande au rafraîchissement suivant", #s.demandes == 1);
-	s.swap();
-	s.preset(9);
-	Check("déjà au 2e emplacement : rien", #s.demandes == 2);
-	s.preset(0);
-	s.preset(9);
-	Check("hôte déjà au 2e emplacement après un nouveau choix : rien", #s.demandes == 2);
-
-	s = NewSalon(4);
-	s.joueurs[1].statut = SS.SS_COMPUTER;
-	s.preset(9);
-	Check("2e emplacement tenu par une IA : demande", #s.demandes == 1);
-	s = NewSalon(2);
-	s.preset(1);
-	Check("autre preset : pas de demande", #s.demandes == 0);
-	s = NewSalon(2);
-	s.joueurs[1].statut = SS.SS_TAKEN;
-	s.preset(8);
-	Check("2e emplacement pris par un humain : pas de demande", #s.demandes == 0);
-	s = NewSalon(2);
-	s.session(false);
-	s.preset(8);
-	Check("avant le salon : pas de demande", #s.demandes == 0);
-	s.session(true);
-	s.taille(2);
-	Check("à l'ouverture du salon : demande", #s.demandes == 1);
-	s = NewSalon(2);
-	s.reglage(0);
-	s.preset(8);
-	Check("réglage coupé : pas de demande", #s.demandes == 0);
+-- L'hôte garde son emplacement : aucun preset ne demande de swap (retiré, voir startup_proxy/README.md).
+for _, preset in ipairs({ 1, 3, 4, 8, 9 }) do
+	local s = NewSalon(4);
+	s.preset(preset);
+	s.taille(6);
+	Check("preset " .. preset .. " : pas de swap demandé", #s.demandes == 0 and s.equipes() == "122112");
 end
 
 -- Taille de carte : bornes Duel 0-6 (défaut 3), Small 0-14 (défaut 9), Standard 0-18 (défaut 12).
