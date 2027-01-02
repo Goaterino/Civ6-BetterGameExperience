@@ -695,12 +695,17 @@ do
 	local env, valeur, journal, lignes = NewPresets(true, false, false);
 	env.SetupParameters.Data_DiscoverParameters({});
 	local function Compte()
-		local n, zeros = 0, true;
-		for _, l in ipairs(lignes) do if l[3] == GUERRE then n = n + 1; zeros = zeros and l[4] == 0; end end
-		return n, zeros;
+		local n = 0;
+		for _, l in ipairs(lignes) do if l[3] == GUERRE then n = n + 1; end end
+		return n;
 	end
-	local n, zeros = Compte();
-	Check("presets de guerre : dix lignes, toutes à 0 pour l'instant, y compris sans ligne MAP_SIZE", n == 10 and zeros);
+	Check("presets de guerre : dix lignes, y compris sans ligne MAP_SIZE", Compte() == 10);
+	for _, p in ipairs({ "1", "3", "4", "7", "9" }) do
+		Check("preset d'équipe " .. p .. " : durée par défaut", valeur(p, "Game", GUERRE) == 0);
+	end
+	for _, p in ipairs({ "2", "5", "6", "8", "10" }) do
+		Check("preset FFA ou duel " .. p .. " : 8 tours", valeur(p, "Game", GUERRE) == 10);
+	end
 	Check("presets de guerre : pas de ligne pour « aucun »", valeur("0", "Game", GUERRE) == nil);
 	Check("presets de guerre : journal", table.concat(journal, "\n"):find("option : durée de guerre : 10 preset(s) de MPH réglé(s)", 1, true) ~= nil);
 	env.QueryCache = { garde = true };
@@ -715,8 +720,8 @@ do
 	env, valeur, journal, lignes = NewPresets(true, false, false, nil, Bloc({ [4] = 10, [9] = 23 }));
 	table.insert(lignes, { "4", "Game", GUERRE, 0 });
 	env.SetupParameters.Data_DiscoverParameters({});
-	Check("presets de guerre : 4 à 10 (ligne mise à jour), 9 à 23, les autres à 0", valeur("4", "Game", GUERRE) == 10
-		and valeur("9", "Game", GUERRE) == 23 and valeur("1", "Game", GUERRE) == 0 and valeur("10", "Game", GUERRE) == 0);
+	Check("presets de guerre : 4 à 10 (ligne mise à jour), 9 à 23, les autres inchangés", valeur("4", "Game", GUERRE) == 10
+		and valeur("9", "Game", GUERRE) == 23 and valeur("1", "Game", GUERRE) == 0 and valeur("10", "Game", GUERRE) == 10);
 	Check("presets de guerre : pas de doublon", (Compte()) == 10);
 
 	-- Passage d'un preset à 8 tours à un preset par défaut, puis choix manuel (Config_Write du jeu).

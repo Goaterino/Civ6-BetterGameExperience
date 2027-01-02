@@ -100,17 +100,18 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 	-- depuis (mise à jour de BGE) : l'hôte doit reprendre le preset. Voulu : forcer la valeur
 	-- effacerait un choix fait exprès dans le menu.
 	-- =======================================================================
+	-- Équipes : défaut (12 tours avec BBG). Duel et chacun pour soi : 8 tours.
 	local PRESETS_GUERRE = {
-		[1] = 0,   -- Civilization World Cup
-		[2] = 0,   -- CPL FFA
-		[3] = 0,   -- Squadron CivFR
-		[4] = 0,   -- CPL Premier League
-		[5] = 0,   -- 1v1 Royal Rumble
-		[6] = 0,   -- FFA CivFR
-		[7] = 0,   -- CLC Chinese League Cup
-		[8] = 0,   -- PPL Duel
+		[1] = 0,   -- Civilization World Cup (équipes)
+		[2] = 10,  -- CPL FFA
+		[3] = 0,   -- Squadron CivFR (équipes)
+		[4] = 0,   -- CPL Premier League (équipes)
+		[5] = 10,  -- 1v1 Royal Rumble
+		[6] = 10,  -- FFA CivFR
+		[7] = 0,   -- CLC Chinese League Cup (équipes, d'après ses réglages dans MPH)
+		[8] = 10,  -- PPL Duel
 		[9] = 0,   -- PPL Team
-		[10] = 0,  -- CPL G.O.A.T
+		[10] = 10, -- CPL G.O.A.T (chacun pour soi, d'après ses réglages dans MPH)
 	};
 
 	-- Un nombre entier, ou nil (clé absente, booléen, texte, nombre à virgule).
