@@ -43,8 +43,13 @@ sans BGE arrivé ensuite), elle reste, et le menu ne propose plus qu'elle et le 
 
 ### Presets de Multiplayer Helper
 
-La table `PRESETS_GUERRE` d'`option_partie.lua` donne une valeur à chaque preset (`MPH_PRESET` 1 à 10), toutes à 0
-pour l'instant. Changer un nombre suffit. Chaque preset a une ligne `ConfigurationUpdates`, y compris à 0 : c'est
+La table `PRESETS_GUERRE` d'`option_partie.lua` donne une valeur à chaque preset (`MPH_PRESET` 1 à 10) :
+
+- duel et FFA (2, 5, 6, 8, 10) : 10, soit 8 tours en vitesse en ligne ;
+- équipes (1, 3, 4, 7, 9) : 0, la valeur par défaut, soit 12 tours avec BBG (8 sans lui).
+
+Le type de CLC (7) et de G.O.A.T (10) est déduit de leurs réglages dans MPH (alliances, échanges), qui ne le
+nomme pas. Changer un nombre suffit. Chaque preset a une ligne `ConfigurationUpdates`, y compris à 0 : c'est
 elle qui remet le défaut quand l'hôte passe d'un preset à un autre.
 
 - `SetupParameters.lua` applique ces lignes dans `Config_Write`, au moment où l'hôte écrit `MPH_PRESET`. Un choix

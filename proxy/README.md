@@ -1373,7 +1373,8 @@ pour macOS) ; il pose et annonce ceux de `MAC_SANS_ESSAI` (version.rs) : en arm6
 ([analyses/macos/TESTS.md](../analyses/macos/TESTS.md), section 4 bis). Ceux qu'un Mac de la partie
 ne pose pas (tous sur un Mac Intel, sans ce réglage) sont coupés pour tous et les autres correctifs POL restent
 actifs. Un portage qui reçoit un de ces correctifs ajoute son bit à son `POL_BITS`. Proxy de démarrage absent ou sans cet export :
-coupés. Journal : `pol: POL bits <bits> of <bits du portage>` à chaque changement.
+coupés. Sous Windows, tous sont posés en 1.0.12.74, 1.0.12.58 et 1.0.12.54 (Epic) ; une version inconnue garde
+les plus anciens seulement (`pol_bits_for`). Journal : `pol: POL bits <bits> of <bits du portage>` à chaque changement.
 
 ## Limites du prototype
 

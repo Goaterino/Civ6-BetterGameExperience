@@ -93,7 +93,10 @@ mod tests {
         };
         let image = pe::Image::file(&bytes).unwrap();
         let p = places(&image).unwrap();
-        assert_eq!((p.call, p.plan, p.human), (0x56_3a25, 0x54_43a0, 0x2f_9830));
+        // 1.0.12.74, 1.0.12.58, 1.0.12.54 (Epic).
+        let known = [(0x56_3a25, 0x54_43a0, 0x2f_9830), (0x56_39e5, 0x54_4360, 0x2f_9820), (0x56_3a15, 0x54_43a0, 0x2f_8eb0)];
+        let found = (p.call, p.plan, p.human);
+        assert!(known.contains(&found), "{found:x?}");
         assert_eq!((image.at(p.plan + MANAGER as u32, 4), image.at(p.plan + PLAYER as u32, 4)), (Some(&[0x28, 2, 0, 0][..]), Some(&[0x30, 3, 0, 0][..])));
     }
 }

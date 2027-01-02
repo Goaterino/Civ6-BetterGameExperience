@@ -591,7 +591,7 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   la remet aussi à 0 quand `LoadScreen.lua` est compilé, avant le chargement de GameCore. Une valeur hors du
   menu compte pour 0. Dans l'empreinte des réglages, 0 et une clé absente ne comptent pas, et 10,
   10.0 et « 10 » s'écrivent pareil. Sa durée pour chaque preset de Multiplayer Helper est dans la table
-  `PRESETS_GUERRE` d'`option_partie.lua`, toutes à 0 pour l'instant. Analyse :
+  `PRESETS_GUERRE` d'`option_partie.lua` : 8 tours en duel et en FFA, le défaut en équipes. Analyse :
   [duree_guerre](../analyses/duree_guerre/README.md). Pas encore essayé en partie.
 - **En cours de partie : reconnexions.** Un joueur qui rejoint ou se reconnecte repasse par le salon
   et tire un nouveau jeton, que l'hôte, en jeu, ne verrait pas. `partie.lua`, ajouté à la fin de

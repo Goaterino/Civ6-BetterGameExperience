@@ -89,6 +89,13 @@ mod tests {
             return;
         };
         let image = pe::Image::file(&bytes).unwrap();
-        assert_eq!(places(&image), Ok([0x2a_93a5, 0x2a_66ab, 0x2a_67a0, 0x1a_ffd0, 0x65_2f90]));
+        // 1.0.12.74, 1.0.12.58, 1.0.12.54 (Epic).
+        let known = [
+            [0x2a_93a5, 0x2a_66ab, 0x2a_67a0, 0x1a_ffd0, 0x65_2f90],
+            [0x2a_9ab5, 0x2a_6dbb, 0x2a_6eb0, 0x1a_f910, 0x65_2f50],
+            [0x2a_9425, 0x2a_672b, 0x2a_6820, 0x1a_fc30, 0x65_2410],
+        ];
+        let found = places(&image).unwrap();
+        assert!(known.contains(&found), "{found:x?}");
     }
 }
