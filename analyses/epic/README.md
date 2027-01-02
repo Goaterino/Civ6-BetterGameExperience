@@ -122,6 +122,26 @@ seulement, à chaque lancement, « menu texts not hooked (menu text call: 0 matc
 introuvable reste une erreur. Cette cause de deuxième configuration n'existe donc pas sur Epic ; pas
 vérifié en jeu.
 
+### Complément du 2027-01-02 : correctifs POL à bit récents
+
+Neuf bits (`pol_bits_for`, proxy/src/version.rs) n'étaient posés qu'en 1.0.12.74. Ils le sont aussi en
+1.0.12.58 (GameCore du 2023-11-11) et en 1.0.12.54 depuis cette vérification, statique : chaque motif est
+trouvé, les fonctions détournées et appelées sont les mêmes aux déplacements relatifs près, comme les
+décalages de champs, les entrées de vtable et les prologues. Rien n'a été essayé en jeu sur ces versions.
+
+| Correctif | .74 | .58 | .54 |
+|---|---|---|---|
+| `clearing_ban` | `2f7580` | `2f7570` | `2f6cc0` |
+| `remembered_map` | `35d810`, `35ae60`, `360f30`, `25d250`, `44d40` | `35df50`, `35b5a0`, `361670`, `25d270`, `44d40` | `35b9e0`, `359030`, `35efc0`, `25e160`, `44360` |
+| `raid_trigger` | `48df00`, `42e40`, `43030`, `66b80` | `48df10`, `42e40`, `43030`, `66b80` | `48c4f0`, `42180`, `425f0`, `66500` |
+| `razed_city` | `8ef2a0`, `95cc00` | `8ef260`, `95cbc0` | `8eca30`, `95bcd0` |
+| `free_city_pressure` | `113c26` | `113c26` | `112526` |
+| `shared_sight` | `359d70`, `357450`, `3573f0`, `356d70` | `35a4b0`, `357b90`, `357b30`, `3574b0` | `358090`, `3550a0`, `355040`, `3549c0` |
+
+`on_improvement`, `leftover_plans`, `free_cities_raid`, `unanswered_offer`, `trade_window_windows` et
+`gouverneur_parti` ont leurs adresses des trois versions dans leurs tests (RVA, comme ci-dessus). Le
+GameCore 1.0.12.58 du 2024-06-26 n'a pas été relu : il manque à `binaires_jeu`, et reçoit les mêmes bits.
+
 ## Vérification complète du GameCore (2026-12-20)
 
 Reprise de fond, sur les fonctions entières et non plus sur les seuls octets vérifiés : les 59 082

@@ -708,9 +708,11 @@ mod tests {
         // Windows a tous ces correctifs ; un nombre Lua passe intact (entier ou flottant).
         assert_eq!(POL_BITS, tous.iter().fold(0, |a, b| a | b));
         assert!(POL_BITS < 1 << 24, "exact dans un nombre Lua même flottant simple");
-        assert_eq!(pol_bits_for(Some("1.0.12.74")), POL_BITS);
-        for older in [Some("1.0.12.54"), Some("1.0.12.58"), None] {
-            assert_eq!(pol_bits_for(older), POL_BITS & !(POL_BIT_CLEARING_BAN | POL_BIT_LOADED_GAME | POL_BIT_RAZED_CITY | POL_BIT_FREE_CITY_PRESSURE | POL_BIT_SHARED_SIGHT | POL_BIT_ON_IMPROVEMENT | POL_BIT_LEFTOVER_PLANS | POL_BIT_FREE_CITIES_RAID | POL_BIT_UNANSWERED_OFFER), "{older:?}");
+        for known in ["1.0.12.74", "1.0.12.58", "1.0.12.54"] {
+            assert_eq!(pol_bits_for(Some(known)), POL_BITS, "{known}");
+        }
+        for unknown in [Some("1.0.12.72"), Some("1.0.12.5"), None] {
+            assert_eq!(pol_bits_for(unknown), POL_BITS & !(POL_BIT_CLEARING_BAN | POL_BIT_LOADED_GAME | POL_BIT_RAZED_CITY | POL_BIT_FREE_CITY_PRESSURE | POL_BIT_SHARED_SIGHT | POL_BIT_ON_IMPROVEMENT | POL_BIT_LEFTOVER_PLANS | POL_BIT_FREE_CITIES_RAID | POL_BIT_UNANSWERED_OFFER), "{unknown:?}");
         }
         assert_eq!(bits_du_texte("31"), 31 & POL_BITS);
         assert_eq!(bits_du_texte(" 5.0 "), 5);
