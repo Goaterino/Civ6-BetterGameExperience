@@ -94,12 +94,20 @@ mod remembered_map_rules;
 mod raid_trigger;
 #[path = "razed_city_mac.rs"]
 mod razed_city;
+#[path = "gouverneur_parti_mac.rs"]
+mod gouverneur_parti;
 #[path = "shared_sight_mac.rs"]
 mod shared_sight;
 #[path = "arithmetic_mac.rs"]
 mod arithmetic;
 #[path = "on_improvement_mac.rs"]
 mod on_improvement;
+#[path = "leftover_plans_mac.rs"]
+mod leftover_plans;
+#[path = "free_cities_raid_mac.rs"]
+mod free_cities_raid;
+#[path = "unanswered_offer_mac.rs"]
+mod unanswered_offer;
 #[path = "partie_chargee_mac.rs"]
 mod partie_chargee;
 #[path = "conversions_mac.rs"]
@@ -337,7 +345,7 @@ unsafe fn poser_correctifs() {
             tous = false;
         }
     }
-    poser_essais(base);
+    poser_essais(base, false);
     // La suite, pour la carte et les joueurs, avec sa propre vérification : pas POL. Après
     // `poser_essais` : en x86_64, `analyse_villes` vérifie en entier une fonction dont elle détourne l'entrée.
     match relecture_carte::installer(base, &cfg) {
@@ -411,6 +419,10 @@ unsafe fn poser_correctifs() {
             tous = false;
         }
     }
+    // `arithmetic`, après `delaunay` et `priorites`, qui vérifient en entier une fonction où il réécrit
+    // des instructions : posé avant eux, il les faisait refuser, et ST_POL avec. Avant ST_POL, qui dit
+    // que les refus sont connus.
+    poser_essais(base, true);
     if tous {
         STATUS.fetch_or(ST_POL, Ordering::Relaxed);
     }
@@ -478,20 +490,23 @@ pub extern "C" fn BgdPolBitsRefuses() -> u32 {
 /// Ce proxy n'étant chargé qu'au lancement de la première partie, le premier salon de la session a
 /// déjà annoncé ce bit : dans cette partie, le Mac s'en passe et les PC l'appliquent, comme pour un
 /// `ST_POL` manqué.
-unsafe fn poser_essais(base: usize) {
+/// `calculs` : pose seulement `arithmetic`, sinon tous les autres (`poser_correctifs` appelle deux fois).
+unsafe fn poser_essais(base: usize, calculs: bool) {
     if version::POL_BITS == 0 {
         return;
     }
     let poses = bits_du_chargeur();
     if poses == 0 {
-        log(&format!("correctifs à bit : macos_essai=off, aucun posé (portés : {})", version::POL_BITS));
+        if !calculs {
+            log(&format!("correctifs à bit : macos_essai=off, aucun posé (portés : {})", version::POL_BITS));
+        }
         return;
     }
-    if poses != version::POL_BITS {
+    if poses != version::POL_BITS && !calculs {
         log(&format!("fixes with a bit: {poses} of {} installed (clearing_ban=off, or macos_essai=off on an Intel Mac)", version::POL_BITS));
     }
     // Une ligne par correctif, séparées : les branches des portages se fusionnent sans conflit.
-    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 11] = [
+    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 15] = [
         ("places libres", version::POL_BIT_PLACES_LIBRES, places_libres::installer),
 
         ("numéros de série", version::POL_BIT_NUMEROS_SERIE, numeros_serie::installer),
@@ -508,15 +523,21 @@ unsafe fn poser_essais(base: usize) {
 
         ("razed city", version::POL_BIT_RAZED_CITY, razed_city::install),
 
+        ("governor", version::POL_BIT_GOUVERNEUR_PARTI, gouverneur_parti::install),
+
         ("shared sight", version::POL_BIT_SHARED_SIGHT, shared_sight::install),
 
         ("on improvement", version::POL_BIT_ON_IMPROVEMENT, on_improvement::install),
+
+        ("leftover plans", version::POL_BIT_LEFTOVER_PLANS, leftover_plans::install),
+        ("raid of the free cities", version::POL_BIT_FREE_CITIES_RAID, free_cities_raid::install),
+        ("unanswered offers", version::POL_BIT_UNANSWERED_OFFER, unanswered_offer::install),
 
         // Last: the others compare code of the game with what they know.
         ("arithmetic", version::POL_BIT_ARITHMETIC, arithmetic::install),
     ];
     for (nom, bit, installer) in essais {
-        if poses & bit == 0 {
+        if poses & bit == 0 || (bit == version::POL_BIT_ARITHMETIC) != calculs {
             continue;
         }
         // Un correctif confirmé (`MAC_SANS_ESSAI`) ne se dit plus à l'essai.

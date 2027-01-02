@@ -116,14 +116,27 @@ pub(crate) fn real_module() -> usize {
             crate::remembered_map::on_gamecore_loaded(h);
             crate::raid_trigger::on_gamecore_loaded(h);
         }
+        crate::trade_window_windows::on_gamecore_loaded(h);
         if bits & crate::version::POL_BIT_RAZED_CITY != 0 {
             crate::razed_city::on_gamecore_loaded(h);
+        }
+        if bits & crate::version::POL_BIT_GOUVERNEUR_PARTI != 0 {
+            crate::gouverneur_parti::on_gamecore_loaded(h);
         }
         if bits & crate::version::POL_BIT_FREE_CITY_PRESSURE != 0 {
             crate::free_city_pressure::on_gamecore_loaded(h);
         }
         if bits & crate::version::POL_BIT_ON_IMPROVEMENT != 0 {
             crate::on_improvement::on_gamecore_loaded(h);
+        }
+        if bits & crate::version::POL_BIT_LEFTOVER_PLANS != 0 {
+            crate::leftover_plans::on_gamecore_loaded(h);
+        }
+        if bits & crate::version::POL_BIT_FREE_CITIES_RAID != 0 {
+            crate::free_cities_raid::on_gamecore_loaded(h);
+        }
+        if bits & crate::version::POL_BIT_UNANSWERED_OFFER != 0 {
+            crate::unanswered_offer::on_gamecore_loaded(h);
         }
         if bits & crate::version::POL_BIT_SHARED_SIGHT != 0 {
             crate::shared_sight::on_gamecore_loaded(h);
