@@ -94,6 +94,8 @@ mod remembered_map_rules;
 mod raid_trigger;
 #[path = "razed_city_mac.rs"]
 mod razed_city;
+#[path = "gouverneur_parti_mac.rs"]
+mod gouverneur_parti;
 #[path = "shared_sight_mac.rs"]
 mod shared_sight;
 #[path = "arithmetic_mac.rs"]
@@ -491,7 +493,7 @@ unsafe fn poser_essais(base: usize) {
         log(&format!("fixes with a bit: {poses} of {} installed (clearing_ban=off, or macos_essai=off on an Intel Mac)", version::POL_BITS));
     }
     // Une ligne par correctif, séparées : les branches des portages se fusionnent sans conflit.
-    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 11] = [
+    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 12] = [
         ("places libres", version::POL_BIT_PLACES_LIBRES, places_libres::installer),
 
         ("numéros de série", version::POL_BIT_NUMEROS_SERIE, numeros_serie::installer),
@@ -507,6 +509,8 @@ unsafe fn poser_essais(base: usize) {
         ("trigger of a raid", version::POL_BIT_LOADED_GAME, raid_trigger::install),
 
         ("razed city", version::POL_BIT_RAZED_CITY, razed_city::install),
+
+        ("governor", version::POL_BIT_GOUVERNEUR_PARTI, gouverneur_parti::install),
 
         ("shared sight", version::POL_BIT_SHARED_SIGHT, shared_sight::install),
 
